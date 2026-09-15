@@ -53,6 +53,11 @@ with the payments epic.
   off-screen.
 
 ### Changed
+- The owner Floor Plan canvas is infinite per floor (#237). It fills the
+  page width and grows past the farthest table, so tables can be dragged
+  anywhere right or down (the canvas scrolls along at the edge). Pan by
+  dragging empty space or scrolling; zoom with −, %, + and Fit, or
+  Ctrl/⌘ + scroll. Each floor keeps its own pan and zoom.
 - The settle screen's **Bill finalised** panel no longer shows Back to table
   map, Refund… or Print invoice (#226); it's just the confirmation. Refund
   has no other entry point until one is added.
