@@ -7,6 +7,11 @@ with the payments epic.
 ## [Unreleased]
 
 ### Fixed
+- Owner Menu **Import** (#239) opens as a dialog over the menu instead of a
+  separate full-page screen. You can download the sample, upload, review and
+  commit without leaving the page. After you commit, the dialog closes, the
+  list reloads with the new items, and a toast confirms how many were added.
+  `/admin/menu/import` stays for the setup checklist.
 - **Print bill** on settle and counter (#224) sends the bill straight to the
   POS's printer (linked, else the outlet's shared one) and says "Sent to
   printer" / "Couldn't print". It used to open the invoice page in a new tab,

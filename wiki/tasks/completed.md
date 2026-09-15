@@ -1,5 +1,11 @@
 # Completed
 
+- **2026-09-16** - Fix: Menu Import as a dialog (issue #239). `menu-management.tsx` opens
+  `MenuImport` in a radix `Dialog` from the header and empty-state buttons. `MenuImport` takes
+  `onCommitted(itemCount)`, which the Menu page uses to close the dialog, refetch items and
+  categories, and show a toast. The standalone `/admin/menu/import` (onboarding checklist link) is
+  unchanged. 4 new component tests.
+
 - **2026-09-15** - Settle screen: removed Back to table map / Refund… / Print invoice from the
   Bill finalised panel (issue #226, owner request). Refund lost its only entry point.
 
