@@ -7,11 +7,28 @@ with the payments epic.
 ## [Unreleased]
 
 ### Fixed
+- Menu items can be deleted (#248). The item drawer has a **Delete**
+  button with a confirmation step. The item disappears from the Menu list,
+  POS, QR and kiosk; past bills keep it (the backend archives the row), and
+  its name can be reused for a new item.
+- Menu import commit names the items that clash (#247). It used to fail
+  with "duplicate item names within a category" even when the clash was
+  with an item already on the menu, and never said which one. Now the
+  error lists them ("Already on your menu: Paneer Tikka (Starters)"), the
+  rows are highlighted, and each review row has a Remove button so you
+  can drop them and commit the rest.
+- Menu import no longer invents items from photos and PDFs (#246). The
+  backend has no photo/PDF reader yet and used to return the same 3 sample
+  items for every file. The dropzone now takes CSV or XLSX only and says
+  why, and the backend refuses photos and PDFs with a clear message.
 - Owner Menu **Import** (#239) opens as a dialog over the menu instead of a
   separate full-page screen. You can download the sample, upload, review and
   commit without leaving the page. After you commit, the dialog closes, the
   list reloads with the new items, and a toast confirms how many were added.
-  `/admin/menu/import` stays for the setup checklist.
+  `/admin/menu/import` stays for the setup checklist. Its success screen now
+  says **Back to setup** only when you came from the checklist; otherwise it
+  says **Go to your menu**, so an owner whose setup is done is no longer sent
+  back to setup.
 - **Print bill** on settle and counter (#224) sends the bill straight to the
   POS's printer (linked, else the outlet's shared one) and says "Sent to
   printer" / "Couldn't print". It used to open the invoice page in a new tab,
