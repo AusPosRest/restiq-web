@@ -7,6 +7,10 @@ with the payments epic.
 ## [Unreleased]
 
 ### Fixed
+- Floor plan: dropping a table on another no longer snaps it back with
+  stacked "overlaps another table" toasts (#258). It stays red while it
+  overlaps, and on release it settles in the nearest free spot beside the
+  table it landed on. Arrow-key nudges behave the same way.
 - Menu items can be deleted (#248). The item drawer has a **Delete**
   button with a confirmation step. The item disappears from the Menu list,
   POS, QR and kiosk; past bills keep it (the backend archives the row), and
