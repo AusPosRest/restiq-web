@@ -6,6 +6,9 @@ with the payments epic.
 
 ## [Unreleased]
 
+### Changed
+- **Home page is now a marketing landing page** (#262): what RESTIQ is, the five surfaces (tablet POS, kitchen display, QR ordering, kiosk, owner console), offline-first operation, payments, the four go-live steps and an FAQ, with calls to action into the live demo. The demo portal that used to be the home page (sign-in doors, demo logins, live devices) moved unchanged to **/demo** and is linked from the nav, hero, final call to action and footer. The install-app banner no longer shows on the marketing page.
+
 ### Fixed
 - Floor plan: dropping a table on another no longer snaps it back with
   stacked "overlaps another table" toasts (#258). It stays red while it
