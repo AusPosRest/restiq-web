@@ -248,14 +248,26 @@ function TableMapLoaded({
             <SummaryPill testId="floor-summary-total">Open total {formatMinor(openTotalMinor)}</SummaryPill>
             {stale && <SummaryPill testId="floor-summary-stale">Reconnecting...</SummaryPill>}
           </div>
-          <button
-            type="button"
-            data-testid="table-map-refresh"
-            onClick={onReload}
-            className="ml-auto whitespace-nowrap rounded-md border border-border px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-          >
-            Refresh
-          </button>
+          <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
+            <input
+              type="search"
+              data-testid="floor-search"
+              aria-label="Search tables"
+              placeholder="Search tables"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              className="min-w-0 flex-1 rounded-lg border border-border bg-input px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-56 sm:flex-none"
+            />
+            <FloorFilterMenu filter={filter} onFilter={setFilter} counts={filterCount} floors={floors} selectedFloor={selectedFloor} onFloor={setSelectedFloor} />
+            <button
+              type="button"
+              data-testid="table-map-refresh"
+              onClick={onReload}
+              className="whitespace-nowrap rounded-md border border-border px-3 py-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+            >
+              Refresh
+            </button>
+          </div>
         </header>
 
         {actionError && (
@@ -274,19 +286,6 @@ function TableMapLoaded({
         )}
 
         <NeedsActionStrip items={attention} onSelect={(item) => handleTap(item.tableId)} />
-
-        <div className="flex items-center gap-2">
-          <input
-            type="search"
-            data-testid="floor-search"
-            aria-label="Search tables"
-            placeholder="Search tables"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            className="min-w-0 max-w-xs flex-1 rounded-lg border border-border bg-input px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
-          <FloorFilterMenu filter={filter} onFilter={setFilter} counts={filterCount} floors={floors} selectedFloor={selectedFloor} onFloor={setSelectedFloor} />
-        </div>
 
         {filteredTiles.length === 0 ? (
           <p data-testid="floor-empty" className="text-sm text-muted-foreground">
