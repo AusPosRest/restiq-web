@@ -61,6 +61,7 @@ with the payments epic.
   printer" / "Couldn't print". It used to open the invoice page in a new tab,
   which in an installed app lands in the browser, signed out, so nothing
   printed. The invoice page keeps its own Send to printer / Print buttons.
+- POS Floor (#276): the status and floor chips fold into one **Filter** button (icon, active-count badge, Clear) beside the search box, and the summary pills sit next to the title, so the tables start about 200px higher.
 - POS Orders (#275): the title, tabs and column headings stay put and only the rows scroll, with the headings sticky above them.
 - POS: the order, settle and refund screens keep the nav rail / tab bar and shift bar (#274); they used to sit outside the shell, so the navigation vanished after tapping a table.
 - POS text overflow (#240):

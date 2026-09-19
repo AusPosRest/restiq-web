@@ -32,6 +32,7 @@ import {
   type TableMapEntry,
   type TableStatus,
 } from "./table-map-state";
+import { FloorFilterMenu } from "./floor-filter-menu";
 import { NeedsActionStrip } from "./needs-action-strip";
 import { TableQuickPanel } from "./table-quick-panel";
 import { TableTile } from "./table-shape";
@@ -39,12 +40,6 @@ import { TransferOwnershipDialog } from "./transfer-ownership-dialog";
 
 const POLL_MS = 15000;
 const NOW_REFRESH_MS = 30000;
-
-const FILTERS: { key: FloorFilter; label: string }[] = [
-  { key: "all", label: "All" },
-  { key: "mine", label: "Mine" },
-  { key: "needs_action", label: "Needs action" },
-];
 
 export function TableMap({
   outletId,
@@ -245,16 +240,20 @@ function TableMapLoaded({
 
   return (
     <div className="flex flex-1">
-      <div data-testid="table-map" className="flex min-w-0 flex-1 flex-col gap-6 p-4 sm:p-6">
-        <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-          <div className="shrink-0">
-            <p className="font-headline whitespace-nowrap text-xl font-bold text-primary">Floor</p>
+      <div data-testid="table-map" className="flex min-w-0 flex-1 flex-col gap-4 p-4 sm:p-6">
+        <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p className="font-headline shrink-0 whitespace-nowrap text-xl font-bold text-primary">Floor</p>
+          <div data-testid="floor-summary" className="flex flex-wrap gap-2 text-xs">
+            <SummaryPill testId="floor-summary-open">{openTiles.length} open</SummaryPill>
+            <SummaryPill testId="floor-summary-mine">Mine {mineCount}</SummaryPill>
+            <SummaryPill testId="floor-summary-total">Open total {formatMinor(openTotalMinor)}</SummaryPill>
+            {stale && <SummaryPill testId="floor-summary-stale">Reconnecting...</SummaryPill>}
           </div>
           <button
             type="button"
             data-testid="table-map-refresh"
             onClick={onReload}
-            className="whitespace-nowrap rounded-md border border-border px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+            className="ml-auto whitespace-nowrap rounded-md border border-border px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:bg-accent hover:text-accent-foreground"
           >
             Refresh
           </button>
@@ -269,13 +268,6 @@ function TableMapLoaded({
           </div>
         )}
 
-        <div data-testid="floor-summary" className="flex flex-wrap gap-2 text-xs">
-          <SummaryPill testId="floor-summary-open">{openTiles.length} open</SummaryPill>
-          <SummaryPill testId="floor-summary-mine">Mine {mineCount}</SummaryPill>
-          <SummaryPill testId="floor-summary-total">Open total {formatMinor(openTotalMinor)}</SummaryPill>
-          {stale && <SummaryPill testId="floor-summary-stale">Reconnecting...</SummaryPill>}
-        </div>
-
         {ordersFailed && (
           <p data-testid="floor-orders-hint" className="text-xs text-muted-foreground">
             Live details unavailable
@@ -284,41 +276,7 @@ function TableMapLoaded({
 
         <NeedsActionStrip items={attention} onSelect={(item) => handleTap(item.tableId)} />
 
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap gap-2">
-            {FILTERS.map(({ key, label }) => (
-              <Button
-                key={key}
-                type="button"
-                size="sm"
-                variant={filter === key ? "default" : "outline"}
-                data-testid={`floor-filter-${key}`}
-                onClick={() => setFilter(key)}
-              >
-                {label} ({filterCount[key]})
-              </Button>
-            ))}
-          </div>
-
-          {floors.length > 1 && (
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant={selectedFloor === null ? "default" : "outline"} data-testid="floor-chip-all" onClick={() => setSelectedFloor(null)}>
-                All floors
-              </Button>
-              {floors.map((f) => (
-                <Button
-                  key={f.floorId}
-                  size="sm"
-                  variant={selectedFloor === f.floorId ? "default" : "outline"}
-                  data-testid={`floor-chip-${f.floorId}`}
-                  onClick={() => setSelectedFloor(f.floorId)}
-                >
-                  {f.floorName}
-                </Button>
-              ))}
-            </div>
-          )}
-
+        <div className="flex items-center gap-2">
           <input
             type="search"
             data-testid="floor-search"
@@ -326,8 +284,9 @@ function TableMapLoaded({
             placeholder="Search tables"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            className="w-full max-w-xs rounded-lg border border-border bg-input px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="min-w-0 max-w-xs flex-1 rounded-lg border border-border bg-input px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
+          <FloorFilterMenu filter={filter} onFilter={setFilter} counts={filterCount} floors={floors} selectedFloor={selectedFloor} onFloor={setSelectedFloor} />
         </div>
 
         {filteredTiles.length === 0 ? (
