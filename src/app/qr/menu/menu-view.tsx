@@ -11,7 +11,11 @@
 // `aria-live` on the item list, unavailable items carry a text label (never
 // color-only), and the "+" is a separate, named button (never nested).
 import { Plus } from "lucide-react";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { ComboPicker, type ComboPickerConfirmValue } from "@/components/combo-picker";
+import { combosFor, comboSavingsMinor, type ComboItemInfo, type ComboMenuView } from "@/lib/combo";
+import { GuestApiError } from "../api-client";
+import { addCartCombo } from "../cart/cart-api";
 import { useRouter } from "next/navigation";
 import { CartPill } from "../cart-pill";
 import { isKioskTab } from "../kiosk-session";
@@ -59,6 +63,32 @@ export function MenuView() {
   const [notice, setNotice] = useState<Notice | null>(null);
   // Bumped after a quick add: remounting the pill makes it re-read the cart now instead of on its next poll.
   const [cartKey, setCartKey] = useState(0);
+  const [activeCombo, setActiveCombo] = useState<ComboMenuView | null>(null);
+  const [addingCombo, setAddingCombo] = useState(false);
+  const itemsById = useMemo<ReadonlyMap<string, ComboItemInfo>>(
+    () => new Map(state.kind === "loaded" ? state.menu.categories.flatMap((c) => c.items).map((item) => [item.id, item]) : []),
+    [state],
+  );
+
+  // restiq-web#264: a combo lands in the shared cart the same way a quick add does.
+  async function handleConfirmCombo(value: ComboPickerConfirmValue) {
+    if (!activeCombo) return;
+    setAddingCombo(true);
+    try {
+      await addCartCombo({ comboId: activeCombo.id, ...value });
+      setNotice({ kind: "added", text: `${activeCombo.name} added to your cart` });
+      setCartKey((k) => k + 1);
+      setActiveCombo(null);
+    } catch (error) {
+      if (error instanceof GuestApiError && error.status === 410) {
+        setState({ kind: "session-ended" });
+        return;
+      }
+      setNotice({ kind: "error", text: error instanceof Error ? error.message : "Couldn't add this combo - please try again" });
+    } finally {
+      setAddingCombo(false);
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -160,8 +190,12 @@ export function MenuView() {
     );
   }
 
-  const categories = nonEmptyCategories(state.menu.categories);
+  const allCombos = state.menu.combos ?? [];
+  // A category holding only combos still gets a tab.
+  const categories = state.menu.categories.filter((c) => nonEmptyCategories([c]).length > 0 || allCombos.some((combo) => combo.categoryId === c.id));
   const items = visibleItems(state.menu.categories, activeCategoryId, query);
+  const combos = combosFor(allCombos, activeCategoryId, query);
+  const currency = allCombos[0]?.currency ?? "INR";
   const showTabs = query.trim() === "" && categories.length > 0;
 
   const tabs = showTabs && (
@@ -213,7 +247,10 @@ export function MenuView() {
       <div className={kiosk ? "flex flex-1" : "contents"}>
         {kiosk && tabs}
         <div aria-live="polite" className={kiosk ? "grid min-w-0 flex-1 grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] content-start gap-3 p-3" : "flex flex-col gap-3 px-4 pt-4"}>
-          {items.length === 0 ? (
+          {combos.map((combo) => (
+            <ComboCard key={combo.id} combo={combo} kiosk={kiosk} savingsMinor={comboSavingsMinor(combo, itemsById)} onOpen={() => setActiveCombo(combo)} />
+          ))}
+          {items.length === 0 && combos.length === 0 ? (
             <p data-testid="qr-menu-empty" className="col-span-full mt-8 text-center text-sm text-muted-foreground">
               {query.trim() !== "" ? "No dishes match your search" : "Nothing here yet"}
             </p>
@@ -245,7 +282,57 @@ export function MenuView() {
       )}
 
       <CartPill key={cartKey} />
+
+      {activeCombo && (
+        <ComboPicker
+          combo={activeCombo}
+          itemsById={itemsById}
+          formatPrice={(minor) => formatPriceMinor(minor, currency)}
+          themeClass="qr-theme"
+          busy={addingCombo}
+          confirmLabel="Add to cart"
+          onCancel={() => setActiveCombo(null)}
+          onConfirm={(value) => void handleConfirmCombo(value)}
+        />
+      )}
     </main>
+  );
+}
+
+/** A combo in the guest menu (restiq-web#264): what's in it, its price, and what it saves. */
+function ComboCard({ combo, kiosk, savingsMinor, onOpen }: Readonly<{ combo: ComboMenuView; kiosk: boolean; savingsMinor: number; onOpen: () => void }>) {
+  const summary = combo.slots.map((s) => (s.options.length === 1 ? s.options[0].itemName : `${s.pickCount > 1 ? `${s.pickCount} ` : ""}${s.name.toLowerCase()} of your choice`)).join(" + ");
+  return (
+    <button
+      type="button"
+      data-testid={`qr-menu-combo-${combo.id}`}
+      disabled={!combo.available}
+      onClick={onOpen}
+      className={`flex border border-primary/40 bg-card text-left hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50 disabled:grayscale ${
+        kiosk ? "flex-col overflow-hidden rounded-2xl" : "items-center gap-4 rounded-xl p-3"
+      }`}
+    >
+      <span
+        aria-hidden="true"
+        className={`flex shrink-0 items-center justify-center bg-primary/15 text-xs font-bold uppercase tracking-wider text-primary ${kiosk ? "aspect-[4/3] w-full text-base" : "size-20 rounded-lg"}`}
+      >
+        Combo
+      </span>
+      <span className={`block min-w-0 flex-1 ${kiosk ? "w-full p-3" : ""}`}>
+        <span className={`block font-headline font-semibold text-foreground ${kiosk ? "line-clamp-2 text-lg leading-tight" : "truncate text-base"}`}>{combo.name}</span>
+        <span className="mt-0.5 line-clamp-2 block text-xs text-muted-foreground">{summary}</span>
+        <span className="mt-1 flex flex-wrap items-baseline gap-x-2 text-sm font-semibold tabular-nums">
+          {combo.available ? (
+            <>
+              <span className="text-foreground">{formatPriceMinor(combo.priceMinor, combo.currency)}</span>
+              {savingsMinor > 0 && <span className="text-xs font-medium text-status-healthy">Save {formatPriceMinor(savingsMinor, combo.currency)}</span>}
+            </>
+          ) : (
+            <span className="text-muted-foreground">Unavailable today</span>
+          )}
+        </span>
+      </span>
+    </button>
   );
 }
 
