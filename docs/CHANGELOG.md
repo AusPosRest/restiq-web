@@ -22,6 +22,7 @@ with the payments epic.
   - **Real connectivity:** the top bar shows the browser's actual Online / Offline state instead of a mocked pill.
 
 ### Fixed
+- POS Orders (#275): the title, tabs and column headings stay put and only the rows scroll, with the headings sticky above them.
 - POS: the order, settle and refund screens keep the nav rail / tab bar and shift bar (#274); they used to sit outside the shell, so the navigation vanished after tapping a table.
 - POS text overflow (#240):
   - **Payment method buttons** (settle and counter) now fit as many as the column holds - two per row in the counter's narrow tender column - so "Card terminal" / "External" no longer spill past their buttons.

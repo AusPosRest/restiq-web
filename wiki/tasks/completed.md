@@ -1,5 +1,7 @@
 # Completed
 
+- **2026-09-19** - POS Orders sticky header, issue #275. The screen is height-bounded (`min-h-0` down from the shell) and the table sits in its own scroll box (`open-orders-scroll`) with sticky `th` cells; title, tabs, banner and summary stay fixed.
+
 - **2026-09-19** - POS release table and nav on order screens, issue #274. Release table for an empty, unsent, own order (quick panel and order screen); order/settle/refund screens reuse the shell layout so the nav stays. Backend half: restiq-backend#164.
 
 - **2026-09-15** - Fix: POS text overflow (issue #240). `tender-keypad.tsx`'s method grid is
