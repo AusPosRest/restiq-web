@@ -11,7 +11,6 @@
 // and Refresh.
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
 import { markOrderServed, releaseOrder, startOrder, transferOrder, PosApiError } from "../../api";
 import { LoadErrorPanel, Skeleton } from "../../data-states";
 import { useLiveLoad } from "../../use-live-pos-load";
