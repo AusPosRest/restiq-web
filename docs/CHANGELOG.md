@@ -6,6 +6,15 @@ with the payments epic.
 
 ## [Unreleased]
 
+### Added
+- POS live service screen (#268), needs restiq-backend#162 for the kitchen states:
+  - **One nav shell:** a left rail on tablets and desktops, a bottom tab bar on phones - Floor, Counter, Orders, Shift, Status. The header text links are gone, and the table map and counter now sit inside the shell.
+  - **Live floor:** each table shows its state (Available, Taking order, In kitchen, Ready to serve, Served, QR order), how long it has been open (red after 60 minutes), the running total, and a "You" chip on your own tables. It refreshes every 15 seconds without flashing.
+  - **Needs action strip:** food ready, guest QR orders nobody has taken over, and long-open tables, one tap to the table.
+  - **Filters:** All / Mine / Needs action, floor chips when there is more than one floor, and search by table.
+  - **Quick panel:** tap an occupied table for its lines, total and actions (Open order, Take over, Mark served) in a side panel on tablets or a bottom sheet on phones. An empty table still starts an order in one tap.
+  - **Real connectivity:** the top bar shows the browser's actual Online / Offline state instead of a mocked pill.
+
 ### Fixed
 - POS text overflow (#240):
   - **Payment method buttons** (settle and counter) now fit as many as the column holds - two per row in the counter's narrow tender column - so "Card terminal" / "External" no longer spill past their buttons.

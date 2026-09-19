@@ -283,15 +283,12 @@ function CounterLoaded({
   const intents = terminal.intent ? [terminal.intent] : [];
 
   return (
-    <div data-testid="counter-view" className="flex h-dvh flex-col overflow-hidden">
+    <div data-testid="counter-view" className="flex h-full min-h-0 flex-col overflow-hidden">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border/60 px-4 py-3 sm:px-6">
         <div>
           <p className="font-headline text-lg font-bold text-primary">RESTIQ POS</p>
           <p className="font-label text-xs font-semibold uppercase tracking-wider text-muted-foreground">QSR Counter</p>
         </div>
-        <Link href="/pos/table-map" data-testid="switch-to-table-mode" className="text-sm text-primary underline-offset-4 hover:underline">
-          Switch to Table Mode
-        </Link>
         {!readOnly && (
           <div className="relative ml-auto w-80 max-w-full">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />

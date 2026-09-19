@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { parsePosStaffDisplay, POS_STAFF_COOKIE } from "@/lib/pos-session";
+import { PosNav } from "./pos-nav";
 import { ShiftBar } from "./shift-bar";
 
 // Post-login POS shell (EXPERIENCE.md "Shift chrome"): a persistent top bar
@@ -22,9 +23,12 @@ export default async function PosShellLayout({
   const display = parsePosStaffDisplay(cookieStore.get(POS_STAFF_COOKIE)?.value);
 
   return (
-    <div className="flex min-h-screen flex-1 flex-col">
-      <ShiftBar initial={display} />
-      <main className="flex flex-1 flex-col p-4 sm:p-6 lg:p-8">{children}</main>
+    <div className="flex h-dvh">
+      <PosNav />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <ShiftBar initial={display} />
+        <main className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-16 md:pb-0">{children}</main>
+      </div>
     </div>
   );
 }

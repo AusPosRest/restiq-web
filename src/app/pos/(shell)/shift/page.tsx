@@ -9,5 +9,9 @@ import { ShiftScreen } from "./shift-screen";
 export default async function PosShiftPage() {
   const cookieStore = await cookies();
   const display = parsePosStaffDisplay(cookieStore.get(POS_STAFF_COOKIE)?.value);
-  return <ShiftScreen outletId={display?.outlet.id ?? ""} />;
+  return (
+    <div className="flex flex-1 flex-col p-4 sm:p-6 lg:p-8">
+      <ShiftScreen outletId={display?.outlet.id ?? ""} />
+    </div>
+  );
 }
