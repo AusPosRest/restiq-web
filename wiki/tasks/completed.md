@@ -1,5 +1,7 @@
 # Completed
 
+- **2026-09-19** - POS counter resumes its order and centres the settled panel, issue #280. `counter-view.tsx` keeps the current order id in `sessionStorage` (`restiq.counter-order.<outlet>.<staff>`), reloads it once the menu is in (fresh order if the fetch fails), and the settled panel is `flex-1` centred instead of a fixed `lg:w-80` column.
+
 - **2026-09-19** - POS invoice stays in the shell, issue #279. `pos/bills/layout.tsx` re-exports the (shell) layout (same trick as `orders/layout.tsx`); `bill-invoice-view.tsx` `BackButton` uses `router.back()` (floor only when there is no history) and the line columns get `pl-4` / `whitespace-nowrap`; `PosNav`, `ShiftBar` and the shell wrapper are `print:` hidden / unclipped.
 
 - **2026-09-19** - POS order screen, no control flicker, issue #278. `withLineQuantity` (order-taking-state.ts) gives the optimistic order; `order-taking-view.tsx`'s `changeLine` applies it, sends absolute quantities, only lets the last in-flight answer replace local state, and reloads the order on failure. `busyLineId` is gone from `OrderPanel`. Counter view still uses the busy pattern.

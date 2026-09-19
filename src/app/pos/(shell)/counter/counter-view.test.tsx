@@ -287,6 +287,44 @@ describe("CounterView - ring up and settle in one continuous flow", () => {
     expect(screen.getByTestId("bill-line-line-1").textContent).toContain("2");
   });
 
+  it("coming back to the counter shows the same settled order, not a new one (#280)", async () => {
+    let started = 0;
+    const settled = bill("order-47", { status: "finalized", finalizedAt: "2026-08-25T09:05:00.000Z", tenders: [{ id: "t1", method: "cash", amountMinor: 0, createdAt: "2026-08-25T09:05:00.000Z" }] });
+    stubFetch({
+      "GET menu": () => jsonResponse(MENU),
+      [`POST outlets/${OUTLET_ID}/counter-orders`]: () => {
+        started += 1;
+        return jsonResponse(counterOrder({ id: "order-47", tokenNumber: 47 }), 201);
+      },
+      "GET orders/order-47": () => jsonResponse(counterOrder({ id: "order-47", tokenNumber: 47 })),
+      "POST orders/order-47/bill": () => jsonResponse(settled, 201),
+    });
+
+    const first = render(<CounterView outletId={OUTLET_ID} currentStaffId={CURRENT_STAFF_ID} />);
+    await screen.findByTestId("counter-settled-panel");
+    first.unmount();
+
+    render(<CounterView outletId={OUTLET_ID} currentStaffId={CURRENT_STAFF_ID} />);
+    await screen.findByTestId("counter-settled-panel");
+
+    expect(started).toBe(1);
+    expect(screen.getByTestId("token-badge-number").textContent).toBe("#47");
+  });
+
+  it("starts a fresh order when the remembered one is gone (#280)", async () => {
+    sessionStorage.setItem(`restiq.counter-order.${OUTLET_ID}.${CURRENT_STAFF_ID}`, "order-gone");
+    stubFetch({
+      "GET menu": () => jsonResponse(MENU),
+      "GET orders/order-gone": () => jsonResponse({ error: { code: "not_found", message: "gone" } }, 404),
+      [`POST outlets/${OUTLET_ID}/counter-orders`]: () => jsonResponse(counterOrder({ id: "order-47", tokenNumber: 47 }), 201),
+      "POST orders/order-47/bill": () => jsonResponse(bill("order-47"), 201),
+    });
+
+    render(<CounterView outletId={OUTLET_ID} currentStaffId={CURRENT_STAFF_ID} />);
+
+    expect((await screen.findByTestId("token-badge-number")).textContent).toBe("#47");
+  });
+
   it("starting the next order after settling issues a fresh token number", async () => {
     const user = userEvent.setup();
     let orderCount = 0;

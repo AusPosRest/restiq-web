@@ -42,6 +42,7 @@ import {
   finalizeBill,
   getBill,
   PosApiError,
+  posApi,
   removeOrderLine,
   startCounterOrder,
   updateOrderLineQuantity,
@@ -65,6 +66,7 @@ import {
   type OrderView,
   type PosMenuItemView,
   type PosMenuView,
+  type RawOrder,
 } from "../../orders/[orderId]/order-taking-state";
 import { BillSummary } from "../../orders/[orderId]/settle/bill-summary";
 import { TenderKeypad } from "../../orders/[orderId]/settle/tender-keypad";
@@ -81,22 +83,53 @@ export function CounterView({ outletId, currentStaffId }: Readonly<{ outletId: s
   const [orderError, setOrderError] = useState(false);
   const startedRef = useRef(false);
 
+  // The counter order in hand survives leaving this screen (the invoice, another tab):
+  // coming back shows it again - the settled panel included - instead of starting a new one.
+  const storageKey = `restiq.counter-order.${outletId}.${currentStaffId}`;
+
+  function remember(orderId: string) {
+    try {
+      sessionStorage.setItem(storageKey, orderId);
+    } catch {
+      // storage blocked: the next visit just starts a fresh order
+    }
+  }
+
   function beginNewOrder() {
     setOrderStarting(true);
     setOrderError(false);
     setOrder(null);
     startCounterOrder(outletId)
-      .then((raw) => setOrder(toOrderView(raw, menuLoad.data ?? undefined)))
+      .then((raw) => {
+        remember(raw.id);
+        setOrder(toOrderView(raw, menuLoad.data ?? undefined));
+      })
       .catch(() => setOrderError(true))
       .finally(() => setOrderStarting(false));
   }
 
   useEffect(() => {
-    if (startedRef.current) return;
+    // Waits for the menu: a resumed order's lines need it for their item names.
+    if (startedRef.current || !menuLoad.data) return;
     startedRef.current = true;
-    beginNewOrder();
+    let savedId: string | null = null;
+    try {
+      savedId = sessionStorage.getItem(storageKey);
+    } catch {
+      // storage blocked
+    }
+    if (!savedId) {
+      beginNewOrder();
+      return;
+    }
+    posApi<RawOrder>(`orders/${savedId}`)
+      .then((raw) => {
+        setOrder(toOrderView(raw, menuLoad.data ?? undefined));
+        setOrderStarting(false);
+      })
+      .catch(beginNewOrder);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [menuLoad.data]);
 
   if (menuLoad.loading || orderStarting) return <LoadingShell />;
   if (menuLoad.failed || !menuLoad.data) {
@@ -407,12 +440,12 @@ function CounterLoaded({
         />
 
         {readOnly ? (
-          <section data-testid="counter-settled-panel" className="flex w-full shrink-0 flex-col items-center justify-center gap-3 p-6 text-center lg:w-80">
+          <section data-testid="counter-settled-panel" className="flex w-full flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
             <p className="font-headline text-xl font-semibold text-status-available">Order settled</p>
-            <p className="text-sm text-muted-foreground">
+            <p className="max-w-xs text-sm text-muted-foreground">
               {bill.tenders.length} tender{bill.tenders.length === 1 ? "" : "s"} captured · no further changes are possible.
             </p>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap justify-center gap-2">
               <Button size="lg" data-testid="counter-start-next-order" onClick={onStartNextOrder}>
                 Start next order
               </Button>
