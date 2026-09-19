@@ -10,7 +10,7 @@ import { sendBillToPrinter } from "./api";
 
 const LABEL = { idle: "Print bill", sending: "Printing…", sent: "Sent to printer", failed: "Couldn't print" } as const;
 
-export function PrintBillButton({ billId }: Readonly<{ billId: string }>) {
+export function PrintBillButton({ billId, label = LABEL.idle }: Readonly<{ billId: string; label?: string }>) {
   const [state, setState] = useState<keyof typeof LABEL>("idle");
 
   function print() {
@@ -23,7 +23,7 @@ export function PrintBillButton({ billId }: Readonly<{ billId: string }>) {
 
   return (
     <Button size="lg" variant="outline" data-testid="print-bill" aria-live="polite" disabled={state === "sending"} onClick={print}>
-      {LABEL[state]}
+      {state === "idle" ? label : LABEL[state]}
     </Button>
   );
 }

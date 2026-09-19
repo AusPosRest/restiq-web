@@ -197,6 +197,47 @@ describe("BillSettleView - tenders", () => {
   });
 });
 
+describe("BillSettleView - paid state (issue #277)", () => {
+  const paidBill = () =>
+    makeBill({
+      status: "finalized",
+      finalizedAt: "2026-08-25T10:05:00.000Z",
+      tenders: [{ id: "t1", method: "external", amountMinor: 81900, reference: "1234", createdAt: "2026-08-25T10:05:00.000Z" }],
+    });
+
+  it("shows Paid with the receipt actions and a single Done - no Back to order", async () => {
+    stubFetch({ [`POST orders/${ORDER_ID}/bill`]: () => jsonResponse(paidBill(), 200) });
+    render(<BillSettleView orderId={ORDER_ID} />);
+
+    await screen.findByTestId("bill-finalised-panel");
+    expect(screen.getByTestId("paid-title").textContent).toContain("819.00");
+    expect(screen.getByTestId("paid-tenders").textContent).toBe("External · ref 1234");
+    expect(screen.getByTestId("paid-done").getAttribute("href")).toBe("/pos/table-map");
+    expect(screen.getByTestId("view-invoice").getAttribute("href")).toBe("/pos/bills/bill-1/invoice");
+    expect(screen.getByTestId("paid-refund").getAttribute("href")).toBe(`/pos/orders/${ORDER_ID}/refund?billId=bill-1`);
+    expect(screen.getByTestId("print-bill").textContent).toBe("Print receipt");
+    expect(screen.queryByTestId("back-to-order")).toBeNull();
+  });
+
+  it("sends a counter order's Done to a fresh counter order", async () => {
+    stubFetch({
+      [`POST orders/${ORDER_ID}/bill`]: () => jsonResponse(paidBill(), 200),
+      [`GET orders/${ORDER_ID}`]: () => jsonResponse(rawOrder({ tableId: null, tableLabel: null, tokenNumber: 7 })),
+    });
+    render(<BillSettleView orderId={ORDER_ID} />);
+
+    await screen.findByTestId("bill-finalised-panel");
+    expect(screen.getByTestId("paid-done").getAttribute("href")).toBe("/pos/counter");
+  });
+
+  it("keeps Back to order while the bill is still being paid", async () => {
+    stubFetch();
+    render(<BillSettleView orderId={ORDER_ID} />);
+    await screen.findByTestId("bill-summary");
+    expect(screen.getByTestId("back-to-order")).toBeTruthy();
+  });
+});
+
 describe("BillSettleView - print bill (issues #160, #224)", () => {
   it("sends the open bill straight to the printer - no invoice page in between", async () => {
     const fetchMock = stubFetch({ "POST bills/bill-1/print": () => jsonResponse({ id: "job-1" }, 201) });

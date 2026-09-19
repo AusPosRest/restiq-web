@@ -56,6 +56,7 @@ export function OrderPanel({
 }: Readonly<OrderPanelProps>) {
   const totalMinor = computeOrderTotalMinor(lines);
   const canSend = canSendToKitchen({ lines, status });
+  const closed = status === "closed";
   const sendButtonLabel = status === "closed" ? "Closed" : status === "sent" ? "Sent to kitchen" : sendingToKitchen ? "Sending…" : "Send to kitchen";
 
   return (
@@ -66,6 +67,13 @@ export function OrderPanel({
           <p className="text-xs text-muted-foreground">{orderOriginLabel({ tableId, tableLabel })}</p>
         </div>
       </header>
+
+      {closed && (
+        <p data-testid="order-panel-paid" className="flex items-center justify-between bg-status-available/15 px-4 py-2 text-xs font-semibold text-status-available">
+          <span>Paid</span>
+          <span className="tabular-nums">{formatPriceMinor(totalMinor, currency)}</span>
+        </p>
+      )}
 
       <div data-testid="order-panel-lines" className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
         {lines.length === 0 ? (
@@ -99,50 +107,56 @@ export function OrderPanel({
                   </div>
                   <p className="tabular-nums text-sm font-semibold text-foreground">{formatPriceMinor(line.lineTotalMinor, currency)}</p>
                 </div>
-                <div className="flex items-center gap-2">
-                  {/* A combo is changed by removing it and adding it again (restiq-backend#160). */}
-                  {line.comboId ? (
-                    <span data-testid={`order-line-qty-${line.id}`} className="text-sm font-semibold tabular-nums">
-                      {line.quantity}×
-                    </span>
-                  ) : (
-                    <>
-                      <button
-                        type="button"
-                        data-testid={`order-line-decrement-${line.id}`}
-                        aria-label="Decrease quantity"
-                        disabled={isBusy}
-                        onClick={() => onDecrement(line)}
-                        className="flex size-7 items-center justify-center rounded-md border border-border text-foreground hover:bg-accent disabled:opacity-40"
-                      >
-                        <Minus className="size-3.5" aria-hidden="true" />
-                      </button>
-                      <span data-testid={`order-line-qty-${line.id}`} className="w-5 text-center text-sm font-semibold tabular-nums">
-                        {line.quantity}
+                {closed ? (
+                  <p data-testid={`order-line-qty-${line.id}`} className="text-sm font-semibold tabular-nums">
+                    {line.quantity}×
+                  </p>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    {/* A combo is changed by removing it and adding it again (restiq-backend#160). */}
+                    {line.comboId ? (
+                      <span data-testid={`order-line-qty-${line.id}`} className="text-sm font-semibold tabular-nums">
+                        {line.quantity}×
                       </span>
-                      <button
-                        type="button"
-                        data-testid={`order-line-increment-${line.id}`}
-                        aria-label="Increase quantity"
-                        disabled={isBusy}
-                        onClick={() => onIncrement(line)}
-                        className="flex size-7 items-center justify-center rounded-md border border-border text-foreground hover:bg-accent disabled:opacity-40"
-                      >
-                        <Plus className="size-3.5" aria-hidden="true" />
-                      </button>
-                    </>
-                  )}
-                  <button
-                    type="button"
-                    data-testid={`order-line-remove-${line.id}`}
-                    aria-label="Remove line"
-                    disabled={isBusy}
-                    onClick={() => onRemove(line)}
-                    className="ml-auto flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-status-alert disabled:opacity-40"
-                  >
-                    <Trash2 className="size-3.5" aria-hidden="true" />
-                  </button>
-                </div>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          data-testid={`order-line-decrement-${line.id}`}
+                          aria-label="Decrease quantity"
+                          disabled={isBusy}
+                          onClick={() => onDecrement(line)}
+                          className="flex size-7 items-center justify-center rounded-md border border-border text-foreground hover:bg-accent disabled:opacity-40"
+                        >
+                          <Minus className="size-3.5" aria-hidden="true" />
+                        </button>
+                        <span data-testid={`order-line-qty-${line.id}`} className="w-5 text-center text-sm font-semibold tabular-nums">
+                          {line.quantity}
+                        </span>
+                        <button
+                          type="button"
+                          data-testid={`order-line-increment-${line.id}`}
+                          aria-label="Increase quantity"
+                          disabled={isBusy}
+                          onClick={() => onIncrement(line)}
+                          className="flex size-7 items-center justify-center rounded-md border border-border text-foreground hover:bg-accent disabled:opacity-40"
+                        >
+                          <Plus className="size-3.5" aria-hidden="true" />
+                        </button>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      data-testid={`order-line-remove-${line.id}`}
+                      aria-label="Remove line"
+                      disabled={isBusy}
+                      onClick={() => onRemove(line)}
+                      className="ml-auto flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-status-alert disabled:opacity-40"
+                    >
+                      <Trash2 className="size-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
               </div>
             );
           })
@@ -156,6 +170,12 @@ export function OrderPanel({
             {formatPriceMinor(totalMinor, currency)}
           </span>
         </div>
+        {closed ? (
+          <Button asChild variant="outline" size="lg" className="mt-3 w-full" data-testid="view-receipt">
+            <Link href={`/pos/orders/${orderId}/settle`}>View receipt</Link>
+          </Button>
+        ) : (
+          <>
         <p className="mt-1 text-[11px] text-muted-foreground">Tax and discounts apply at Bill &amp; Settle.</p>
 
         <button
@@ -176,6 +196,8 @@ export function OrderPanel({
           <Button asChild size="lg" className="mt-3 w-full" data-testid="go-to-settle">
             <Link href={`/pos/orders/${orderId}/settle`}>Settle</Link>
           </Button>
+        )}
+          </>
         )}
       </footer>
     </aside>

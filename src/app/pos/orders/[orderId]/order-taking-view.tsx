@@ -78,6 +78,7 @@ function OrderTakingLoaded({
   const [sendingToKitchen, setSendingToKitchen] = useState(false);
   const [releasing, setReleasing] = useState(false);
   const router = useRouter();
+  const closed = order.status === "closed";
   const canRelease = order.tableId !== null && order.status === "open" && order.lines.length === 0 && order.ownerStaffName === currentStaffId;
 
   const sortedCategories = useMemo(() => [...menu.categories].sort((a, b) => a.sortOrder - b.sortOrder), [menu.categories]);
@@ -204,26 +205,34 @@ function OrderTakingLoaded({
         <div>
           <p className="font-label text-xs font-semibold uppercase tracking-wider text-muted-foreground">{orderOriginLabel(order)}</p>
         </div>
-        <Link href="/pos/table-map" data-testid="back-to-table-map" className="text-sm text-primary underline-offset-4 hover:underline">
-          ← Back to table map
-        </Link>
+        {closed ? (
+          <span data-testid="order-paid-chip" className="rounded-full bg-status-available/15 px-2.5 py-0.5 text-xs font-semibold text-status-available">
+            Paid
+          </span>
+        ) : (
+          <Link href="/pos/table-map" data-testid="back-to-table-map" className="text-sm text-primary underline-offset-4 hover:underline">
+            ← Back to table map
+          </Link>
+        )}
         {canRelease && (
           <Button data-testid="release-table" variant="outline" size="sm" disabled={releasing} onClick={handleRelease}>
             Release table
           </Button>
         )}
-        <div className="relative ml-auto w-80 max-w-full">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <input
-            type="search"
-            data-testid="menu-search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search menu"
-            className="w-full rounded-lg border border-border bg-input py-2 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
-        </div>
-        <p data-testid="order-owner" className="text-sm text-muted-foreground">
+        {!closed && (
+          <div className="relative ml-auto w-80 max-w-full">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <input
+              type="search"
+              data-testid="menu-search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search menu"
+              className="w-full rounded-lg border border-border bg-input py-2 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+          </div>
+        )}
+        <p data-testid="order-owner" className={`text-sm text-muted-foreground ${closed ? "ml-auto" : ""}`}>
           Owned by <span className="font-semibold text-foreground">{order.ownerStaffName === currentStaffId ? "You" : order.ownerStaffName}</span>
         </p>
       </header>
@@ -240,49 +249,58 @@ function OrderTakingLoaded({
       {/* Below lg (issue #229): categories become a scrolling row and the menu and
           order panel stack, the whole column scrolling; three columns from lg up. */}
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
-        <nav
-          data-testid="category-tabs"
-          className="flex shrink-0 gap-1 overflow-x-auto border-b border-border/60 p-3 lg:w-36 lg:flex-col lg:overflow-y-auto lg:border-b-0 lg:border-r"
-        >
-          {sortedCategories.map((category) => (
-            <button
-              key={category.id}
-              type="button"
-              data-testid={`category-tab-${category.id}`}
-              aria-pressed={category.id === effectiveCategoryId}
-              onClick={() => {
-                setSelectedCategoryId(category.id);
-                setQuery("");
-              }}
-              className={`shrink-0 whitespace-nowrap rounded-md px-3 py-2 text-left text-sm font-semibold transition-colors lg:whitespace-normal ${
-                category.id === effectiveCategoryId ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground"
-              }`}
-            >
-              {category.name}
-            </button>
-          ))}
-        </nav>
+        {closed ? (
+          <div data-testid="order-paid-notice" className="flex flex-1 flex-col items-center justify-center gap-1 p-6 text-center">
+            <p className="font-headline text-base font-semibold text-foreground">This table is paid</p>
+            <p className="max-w-xs text-sm text-muted-foreground">Orders can&apos;t be changed after payment. Pick the next table from Floor.</p>
+          </div>
+        ) : (
+          <>
+          <nav
+            data-testid="category-tabs"
+            className="flex shrink-0 gap-1 overflow-x-auto border-b border-border/60 p-3 lg:w-36 lg:flex-col lg:overflow-y-auto lg:border-b-0 lg:border-r"
+          >
+            {sortedCategories.map((category) => (
+              <button
+                key={category.id}
+                type="button"
+                data-testid={`category-tab-${category.id}`}
+                aria-pressed={category.id === effectiveCategoryId}
+                onClick={() => {
+                  setSelectedCategoryId(category.id);
+                  setQuery("");
+                }}
+                className={`shrink-0 whitespace-nowrap rounded-md px-3 py-2 text-left text-sm font-semibold transition-colors lg:whitespace-normal ${
+                  category.id === effectiveCategoryId ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                }`}
+              >
+                {category.name}
+              </button>
+            ))}
+          </nav>
 
-        <main className="p-4 lg:min-w-0 lg:flex-1 lg:overflow-y-auto">
-          <h2 className="mb-3 font-headline text-base font-semibold text-foreground">
-            {query.trim() ? "Search results" : activeCategory?.name} <span className="font-normal text-muted-foreground">· {visibleItems.length} items</span>
-          </h2>
-          {visibleItems.length === 0 && visibleCombos.length === 0 ? (
-            <p data-testid="menu-empty" className="text-sm text-muted-foreground">
-              No items match.
-            </p>
-          ) : (
-            <div data-testid="item-grid" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              {visibleCombos.map((combo) => (
-                <PosComboTile key={combo.id} combo={combo} itemsById={itemsById} currency={menu.currency} onTap={() => !addingLine && setActiveCombo(combo)} />
-              ))}
-              {visibleItems.map((item) => (
-                <PosItemTile key={item.id} item={item} currency={menu.currency} onTap={() => item.available && handleTapItem(item)} />
-              ))}
-            </div>
-          )}
-        </main>
+          <main className="p-4 lg:min-w-0 lg:flex-1 lg:overflow-y-auto">
+            <h2 className="mb-3 font-headline text-base font-semibold text-foreground">
+              {query.trim() ? "Search results" : activeCategory?.name} <span className="font-normal text-muted-foreground">· {visibleItems.length} items</span>
+            </h2>
+            {visibleItems.length === 0 && visibleCombos.length === 0 ? (
+              <p data-testid="menu-empty" className="text-sm text-muted-foreground">
+                No items match.
+              </p>
+            ) : (
+              <div data-testid="item-grid" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                {visibleCombos.map((combo) => (
+                  <PosComboTile key={combo.id} combo={combo} itemsById={itemsById} currency={menu.currency} onTap={() => !addingLine && setActiveCombo(combo)} />
+                ))}
+                {visibleItems.map((item) => (
+                  <PosItemTile key={item.id} item={item} currency={menu.currency} onTap={() => item.available && handleTapItem(item)} />
+                ))}
+              </div>
+            )}
+          </main>
 
+          </>
+        )}
         <OrderPanel
           orderId={order.id}
           tableId={order.tableId}

@@ -1579,3 +1579,9 @@ Reimagines the POS from three disconnected modes into one shell and a live floor
 
 - **Nav:** `src/app/pos/orders/layout.tsx` re-exports the `(shell)` layout, so order taking, settle and refund show the nav rail (tab bar on phones) and shift bar like the floor. The duplicated "RESTIQ POS" brand in their headers is gone.
 - **Release table:** `releaseOrder()` calls `DELETE orders/:id` (restiq-backend#164). Offered as `quick-panel-release` in the floor quick panel and `release-table` in the order screen header, only for the signed-in staff's own `open` order with no items. The backend enforces the same rule (409 otherwise).
+
+## Paid state (restiq-web#277, 2026-09-19)
+
+- **Settle, once finalised:** `PaidPanel` (Paid + total, tenders with any external reference, `PrintBillButton` labelled "Print receipt", View invoice, `paid-done`, quiet `paid-refund`). Done goes to `/pos/table-map` for a table order and `/pos/counter` for a counter order. The header's "Back to order" is only rendered while the bill is still open.
+- **Order screen, once the order is `closed`:** read-only - `order-paid-notice` replaces the menu, lines show quantity only, a Paid strip and `view-receipt` replace the stepper controls, Send to kitchen and Settle; no back link and no search. The side rail is the way out.
+- Reverses part of #226, which had removed every action from the finalised panel.

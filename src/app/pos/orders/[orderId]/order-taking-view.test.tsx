@@ -477,6 +477,32 @@ describe("OrderTakingView", () => {
     expect(screen.queryByTestId("release-table")).toBeNull();
   });
 
+  it("shows a closed order read-only: paid notice, no steppers, no back link, View receipt (#277)", async () => {
+    stubFetch((url) =>
+      url.includes("/menu")
+        ? jsonResponse(MENU)
+        : jsonResponse(
+            order({
+              status: "closed",
+              lines: [{ id: "line-1", orderId: ORDER_ID, itemId: "item-naan", variantId: null, quantity: 2, unitPriceMinor: 14000, seatNumber: null, addedByStaffId: CURRENT_STAFF_ID, createdAt: new Date().toISOString(), modifiers: [] }],
+            }),
+          ),
+    );
+    renderView();
+    await screen.findByTestId("order-paid-notice");
+
+    expect(screen.getByTestId("order-paid-chip")).toBeTruthy();
+    expect(screen.getByTestId("order-panel-paid").textContent).toContain("Paid");
+    expect(screen.getByTestId("order-line-qty-line-1").textContent).toBe("2×");
+    expect(screen.queryByTestId("order-line-increment-line-1")).toBeNull();
+    expect(screen.queryByTestId("order-line-remove-line-1")).toBeNull();
+    expect(screen.queryByTestId("back-to-table-map")).toBeNull();
+    expect(screen.queryByTestId("menu-search")).toBeNull();
+    expect(screen.queryByTestId("send-to-kitchen")).toBeNull();
+    expect(screen.queryByTestId("release-table")).toBeNull();
+    expect(screen.getByTestId("view-receipt").getAttribute("href")).toBe(`/pos/orders/${ORDER_ID}/settle`);
+  });
+
   it("searching finds an item outside the active category tab", async () => {
     const user = userEvent.setup();
     stubFetch((url) => (url.includes("/menu") ? jsonResponse(MENU) : jsonResponse(order())));

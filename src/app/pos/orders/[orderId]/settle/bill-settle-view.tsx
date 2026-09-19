@@ -32,6 +32,7 @@ import { PrintBillButton } from "../../../print-bill-button";
 import { usePosLoad } from "../../../use-pos-load";
 import { orderOriginLabel, toOrderView, type PosMenuView, type RawOrder } from "../order-taking-state";
 import { BillSummary } from "./bill-summary";
+import { PaidPanel } from "./paid-panel";
 import { TenderKeypad } from "./tender-keypad";
 import { DiscountDialog } from "./discount-dialog";
 import { billTotalMinor, isBillReadOnly, type BillView } from "./bill-state";
@@ -147,11 +148,14 @@ function BillSettleLoaded({
 
   return (
     <div data-testid="bill-settle-view" className="flex flex-1 flex-col">
-      <header className="flex items-center gap-4 border-b border-border/60 px-4 py-3 sm:px-6">
-        <Link href={`/pos/orders/${orderId}`} data-testid="back-to-order" className="text-sm text-primary underline-offset-4 hover:underline">
-          ← Back to order
-        </Link>
-      </header>
+      {/* Only while paying: once the bill is paid the panel's Done (and the side rail) are the way out. */}
+      {!readOnly && (
+        <header className="flex items-center gap-4 border-b border-border/60 px-4 py-3 sm:px-6">
+          <Link href={`/pos/orders/${orderId}`} data-testid="back-to-order" className="text-sm text-primary underline-offset-4 hover:underline">
+            ← Back to order
+          </Link>
+        </header>
+      )}
 
       {/* Below md (issue #229) the bill stacks above the keypad and the column scrolls. */}
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
@@ -165,15 +169,7 @@ function BillSettleLoaded({
         />
 
         {readOnly ? (
-          <section data-testid="bill-finalised-panel" className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
-            <p className="font-headline text-xl font-semibold text-status-available">Bill finalised</p>
-            <p className="text-sm text-muted-foreground">
-              {bill.tenders.length} tender{bill.tenders.length === 1 ? "" : "s"} captured · no further changes are possible.
-            </p>
-            {/* issue #226: no actions here - Back to table map, Refund… and
-                Print invoice were removed at the owner's request. Refund
-                (/pos/orders/:id/refund?billId=) has no other entry point now. */}
-          </section>
+          <PaidPanel bill={bill} orderId={orderId} currency={menu.currency} tableLabel={order.tableLabel} />
         ) : (
           <div className="flex flex-1 flex-col">
             {terminal.intent ? (

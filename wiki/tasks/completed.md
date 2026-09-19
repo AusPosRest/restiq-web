@@ -1,5 +1,7 @@
 # Completed
 
+- **2026-09-19** - POS paid state, issue #277. New `settle/paid-panel.tsx` replaces the bare "Bill finalised" text (Print receipt via `PrintBillButton label`, View invoice, Done, Refund… link); the settle header's Back to order shows only while unpaid. `order-panel.tsx` / `order-taking-view.tsx` render a closed order read-only (`order-paid-notice`, `order-panel-paid`, `view-receipt`). Reverses part of #226.
+
 - **2026-09-16** - Menu import and delete fixes (issues #246, #247, #248, each with a restiq-backend
   half). #246: photos/PDFs are refused (backend 422 `extraction_unavailable`; the dropzone takes
   CSV/XLSX) instead of a fixed 3-item sample. #247: commit returns 409 `duplicate_items` naming each
