@@ -12,12 +12,12 @@
 // other /pos screen (usePosLoad).
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ComboPicker, type ComboPickerConfirmValue } from "@/components/combo-picker";
 import { combosFor, type ComboMenuView } from "@/lib/combo";
-import { addComboLine, addOrderLine, PosApiError, releaseOrder, removeOrderLine, sendOrderToKitchen, updateOrderLineQuantity } from "../../api";
+import { addComboLine, addOrderLine, PosApiError, posApi, releaseOrder, removeOrderLine, sendOrderToKitchen, updateOrderLineQuantity } from "../../api";
 import { LoadErrorPanel, Skeleton } from "../../data-states";
 import { usePosLoad } from "../../use-pos-load";
 import { ModifierSheet, type ModifierSheetConfirmValue } from "./modifier-sheet";
@@ -31,6 +31,7 @@ import {
   itemNeedsModifierSheet,
   orderOriginLabel,
   toOrderView,
+  withLineQuantity,
   type OrderLineView,
   type OrderView,
   type PosMenuItemView,
@@ -73,7 +74,7 @@ function OrderTakingLoaded({
   const [activeItem, setActiveItem] = useState<PosMenuItemView | null>(null);
   const [activeCombo, setActiveCombo] = useState<ComboMenuView | null>(null);
   const [addingLine, setAddingLine] = useState(false);
-  const [busyLineId, setBusyLineId] = useState<string | null>(null);
+  const inFlight = useRef(0);
   const [actionError, setActionError] = useState<string | null>(null);
   const [sendingToKitchen, setSendingToKitchen] = useState(false);
   const [releasing, setReleasing] = useState(false);
@@ -111,7 +112,7 @@ function OrderTakingLoaded({
   }
 
   function handleTapItem(item: PosMenuItemView) {
-    if (addingLine || busyLineId !== null) return;
+    if (addingLine) return;
     if (itemNeedsModifierSheet(item)) {
       setActiveItem(item);
       return;
@@ -149,32 +150,44 @@ function OrderTakingLoaded({
       .finally(() => setAddingLine(false));
   }
 
-  function handleIncrement(line: OrderLineView) {
-    setBusyLineId(line.id);
+  /**
+   * A +/-/remove tap updates the screen at once and the request runs behind
+   * it (issue #278) - no disabled/dimmed controls, and repeat taps are never
+   * dropped. Taps send absolute quantities, so the last one wins on the
+   * server; the server's answer only replaces local state once the last
+   * in-flight request lands, and a failure reloads the real order.
+   */
+  function changeLine(lineId: string, quantity: number, request: Promise<OrderView>, fallback: string) {
     setActionError(null);
-    updateOrderLineQuantity(orderId, line.id, line.quantity + 1, menu)
-      .then(setOrder)
-      .catch((error: unknown) => setActionError(errorMessage(error, "Couldn't update that line.")))
-      .finally(() => setBusyLineId(null));
+    setOrder((current) => withLineQuantity(current, lineId, quantity));
+    inFlight.current += 1;
+    request
+      .then((updated) => {
+        if (inFlight.current === 1) setOrder(updated);
+      })
+      .catch((error: unknown) => {
+        setActionError(errorMessage(error, fallback));
+        return posApi<RawOrder>(`orders/${orderId}`)
+          .then((raw) => setOrder(toOrderView(raw, menu)))
+          .catch(() => undefined);
+      })
+      .finally(() => {
+        inFlight.current -= 1;
+      });
+  }
+
+  function handleIncrement(line: OrderLineView) {
+    changeLine(line.id, line.quantity + 1, updateOrderLineQuantity(orderId, line.id, line.quantity + 1, menu), "Couldn't update that line.");
   }
 
   function handleDecrement(line: OrderLineView) {
-    setBusyLineId(line.id);
-    setActionError(null);
-    const request = line.quantity <= 1 ? removeOrderLine(orderId, line.id, menu) : updateOrderLineQuantity(orderId, line.id, line.quantity - 1, menu);
-    request
-      .then(setOrder)
-      .catch((error: unknown) => setActionError(errorMessage(error, "Couldn't update that line.")))
-      .finally(() => setBusyLineId(null));
+    const quantity = line.quantity - 1;
+    const request = quantity <= 0 ? removeOrderLine(orderId, line.id, menu) : updateOrderLineQuantity(orderId, line.id, quantity, menu);
+    changeLine(line.id, quantity, request, "Couldn't update that line.");
   }
 
   function handleRemove(line: OrderLineView) {
-    setBusyLineId(line.id);
-    setActionError(null);
-    removeOrderLine(orderId, line.id, menu)
-      .then(setOrder)
-      .catch((error: unknown) => setActionError(errorMessage(error, "Couldn't remove that line.")))
-      .finally(() => setBusyLineId(null));
+    changeLine(line.id, 0, removeOrderLine(orderId, line.id, menu), "Couldn't remove that line.");
   }
 
   function handleSendToKitchen() {
@@ -309,7 +322,6 @@ function OrderTakingLoaded({
           lines={order.lines}
           status={order.status}
           currentStaffId={currentStaffId}
-          busyLineId={busyLineId}
           onIncrement={handleIncrement}
           onDecrement={handleDecrement}
           onRemove={handleRemove}

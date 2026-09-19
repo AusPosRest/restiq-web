@@ -31,7 +31,6 @@ export interface OrderPanelProps {
   status: OrderView["status"];
   /** The signed-in staff member's own id - shows "You" instead of a raw id on a line this staff member added, same convention as open-orders-screen.tsx's isOwnOrder. */
   currentStaffId: string;
-  busyLineId: string | null;
   onIncrement: (line: OrderLineView) => void;
   onDecrement: (line: OrderLineView) => void;
   onRemove: (line: OrderLineView) => void;
@@ -47,7 +46,6 @@ export function OrderPanel({
   lines,
   status,
   currentStaffId,
-  busyLineId,
   onIncrement,
   onDecrement,
   onRemove,
@@ -82,7 +80,6 @@ export function OrderPanel({
           </p>
         ) : (
           lines.map((line) => {
-            const isBusy = busyLineId === line.id;
             return (
               <div key={line.id} data-testid={`order-line-${line.id}`} className="flex flex-col gap-1.5 rounded-lg border border-border/60 p-3">
                 <div className="flex items-start justify-between gap-2">
@@ -124,7 +121,6 @@ export function OrderPanel({
                           type="button"
                           data-testid={`order-line-decrement-${line.id}`}
                           aria-label="Decrease quantity"
-                          disabled={isBusy}
                           onClick={() => onDecrement(line)}
                           className="flex size-7 items-center justify-center rounded-md border border-border text-foreground hover:bg-accent disabled:opacity-40"
                         >
@@ -137,7 +133,6 @@ export function OrderPanel({
                           type="button"
                           data-testid={`order-line-increment-${line.id}`}
                           aria-label="Increase quantity"
-                          disabled={isBusy}
                           onClick={() => onIncrement(line)}
                           className="flex size-7 items-center justify-center rounded-md border border-border text-foreground hover:bg-accent disabled:opacity-40"
                         >
@@ -149,7 +144,6 @@ export function OrderPanel({
                       type="button"
                       data-testid={`order-line-remove-${line.id}`}
                       aria-label="Remove line"
-                      disabled={isBusy}
                       onClick={() => onRemove(line)}
                       className="ml-auto flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-status-alert disabled:opacity-40"
                     >

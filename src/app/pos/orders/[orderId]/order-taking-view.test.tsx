@@ -322,6 +322,55 @@ describe("OrderTakingView", () => {
     expect(screen.getByTestId("order-panel-total").textContent).toBe("₹280");
   });
 
+  it("updates a line before the server answers and never disables the +/- controls (#278)", async () => {
+    const user = userEvent.setup();
+    const oneLine = order({
+      lines: [
+        { id: "line-naan", orderId: ORDER_ID, itemId: "item-naan", variantId: null, quantity: 1, unitPriceMinor: 14000, seatNumber: null, addedByStaffId: CURRENT_STAFF_ID, createdAt: new Date().toISOString(), modifiers: [] },
+      ],
+    });
+    let answer: (response: Response) => void = () => undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string, init?: RequestInit) => {
+        if (url.includes("/menu")) return Promise.resolve(jsonResponse(MENU));
+        if (url.endsWith("/lines/line-naan") && init?.method === "PATCH") return new Promise<Response>((resolve) => (answer = resolve));
+        return Promise.resolve(jsonResponse(oneLine));
+      }),
+    );
+    renderView();
+    await waitFor(() => expect(screen.getByTestId("order-line-line-naan")).toBeTruthy());
+
+    await user.click(screen.getByTestId("order-line-increment-line-naan"));
+
+    expect(screen.getByTestId("order-line-qty-line-naan").textContent).toBe("2");
+    expect(screen.getByTestId("order-panel-total").textContent).toBe("₹280");
+    expect((screen.getByTestId("order-line-increment-line-naan") as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByTestId("order-line-decrement-line-naan") as HTMLButtonElement).disabled).toBe(false);
+    answer(jsonResponse({ ...oneLine, lines: [{ ...oneLine.lines[0], quantity: 2 }] }));
+  });
+
+  it("puts the line back and says so when the server refuses the change (#278)", async () => {
+    const user = userEvent.setup();
+    const oneLine = order({
+      lines: [
+        { id: "line-naan", orderId: ORDER_ID, itemId: "item-naan", variantId: null, quantity: 1, unitPriceMinor: 14000, seatNumber: null, addedByStaffId: CURRENT_STAFF_ID, createdAt: new Date().toISOString(), modifiers: [] },
+      ],
+    });
+    stubFetch((url, init) => {
+      if (url.includes("/menu")) return jsonResponse(MENU);
+      if (url.endsWith("/lines/line-naan") && init?.method === "PATCH") return jsonResponse({ error: { code: "conflict", message: "Already sent" } }, 409);
+      return jsonResponse(oneLine);
+    });
+    renderView();
+    await waitFor(() => expect(screen.getByTestId("order-line-line-naan")).toBeTruthy());
+
+    await user.click(screen.getByTestId("order-line-increment-line-naan"));
+
+    await waitFor(() => expect(screen.getByTestId("order-taking-action-error").textContent).toContain("Already sent"));
+    await waitFor(() => expect(screen.getByTestId("order-line-qty-line-naan").textContent).toBe("1"));
+  });
+
   it("decrementing a line to zero removes it via the delete endpoint", async () => {
     const user = userEvent.setup();
     const oneLine = order({

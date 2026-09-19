@@ -31,6 +31,7 @@ with the payments epic.
   - **Real connectivity:** the top bar shows the browser's actual Online / Offline state instead of a mocked pill.
 
 ### Fixed
+- POS order screen (#278): tapping an item already on the order, or the +/- / delete controls, updates the line at once and the request runs behind it. The controls no longer dim and re-enable on every tap, and repeat taps are no longer dropped. A refused change puts the line back and shows the reason. (The counter screen's steppers still wait for the server.)
 - Floor plan: dropping a table on another no longer snaps it back with
   stacked "overlaps another table" toasts (#258). It stays red while it
   overlaps, and on release it settles in the nearest free spot beside the

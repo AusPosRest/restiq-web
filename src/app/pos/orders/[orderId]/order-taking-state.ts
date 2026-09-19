@@ -420,6 +420,21 @@ export function computeOrderTotalMinor(lines: readonly OrderLineView[]): number 
   return lines.reduce((sum, line) => sum + line.lineTotalMinor, 0);
 }
 
+/**
+ * The order as it will look once a line's quantity changes (0 removes the
+ * line), so the screen can update at once instead of waiting for the server
+ * (issue #278). A stepped line is linear in quantity, so its unit total is
+ * lineTotalMinor / quantity; the server's answer replaces this either way.
+ */
+export function withLineQuantity(order: OrderView, lineId: string, quantity: number): OrderView {
+  const lines = order.lines.flatMap((line) => {
+    if (line.id !== lineId) return [line];
+    if (quantity <= 0) return [];
+    return [{ ...line, quantity, lineTotalMinor: Math.round((line.lineTotalMinor / line.quantity) * quantity) }];
+  });
+  return { ...order, lines, totalMinor: computeOrderTotalMinor(lines) };
+}
+
 // --- Send-to-kitchen gate. Product decision (2026-09-02, restiq-web#120):
 // the CAP-4 "every line needs a seat before fire" rule this used to enforce
 // is removed - seats are optional metadata only (restiq-backend's matching

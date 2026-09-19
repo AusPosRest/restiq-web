@@ -3,6 +3,7 @@ import {
   canConfirmSelection,
   canSendToKitchen,
   computeOrderTotalMinor,
+  withLineQuantity,
   computeUnitTotalMinor,
   emptyModifierSelection,
   filterMenuItems,
@@ -18,6 +19,7 @@ import {
   variantSatisfied,
   type ModifierSelection,
   type OrderLineView,
+  type OrderView,
   type PosMenuItemView,
   type PosMenuView,
   type RawOrder,
@@ -381,5 +383,28 @@ describe("combo lines on an order (restiq-web#264)", () => {
     expect(view.lines.map((l) => l.id)).toEqual(["p", "x"]);
     expect(view.lines[0]).toMatchObject({ itemName: "Thali Meal", comboId: "thali", quantity: 2, lineTotalMinor: 2 * 34900 + 2 * 3000, components: ["2× Garlic naan", "Mango lassi (Less sugar)"] });
     expect(view.totalMinor).toBe(2 * 34900 + 2 * 3000 + 9000);
+  });
+});
+
+describe("withLineQuantity (issue #278)", () => {
+  const order = {
+    id: "o1",
+    lines: [
+      { id: "a", quantity: 2, lineTotalMinor: 28000 },
+      { id: "b", quantity: 1, lineTotalMinor: 9000 },
+    ],
+    totalMinor: 37000,
+  } as unknown as OrderView;
+
+  it("rescales the line and the order total", () => {
+    const next = withLineQuantity(order, "a", 3);
+    expect(next.lines[0]).toMatchObject({ quantity: 3, lineTotalMinor: 42000 });
+    expect(next.totalMinor).toBe(51000);
+  });
+
+  it("removes the line at zero and leaves the other lines alone", () => {
+    const next = withLineQuantity(order, "a", 0);
+    expect(next.lines.map((line) => line.id)).toEqual(["b"]);
+    expect(next.totalMinor).toBe(9000);
   });
 });
