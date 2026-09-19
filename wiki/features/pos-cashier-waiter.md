@@ -1570,3 +1570,8 @@ Reimagines the POS from three disconnected modes into one shell and a live floor
 - **Names and labels:** `serverLabel` never shows an id - "You", "Unclaimed" (no owner), the backend `ownerName` (restiq-backend#163), or "Staff" if an older backend omits it. `elapsedLabel` switches to days from 24h.
 - **Abandoned orders:** open + empty + 24h+ (`ABANDONED_AFTER_MINUTES`, a documented assumption with no tenant setting) are hidden behind a toggle. They are only hidden - the POS has no way to void or close them yet.
 - **Not built:** bill/paid status column (needs `billStatus` on the order view), voiding abandoned orders.
+
+## Release table and nav on order screens (restiq-web#274, 2026-09-19)
+
+- **Nav:** `src/app/pos/orders/layout.tsx` re-exports the `(shell)` layout, so order taking, settle and refund show the nav rail (tab bar on phones) and shift bar like the floor. The duplicated "RESTIQ POS" brand in their headers is gone.
+- **Release table:** `releaseOrder()` calls `DELETE orders/:id` (restiq-backend#164). Offered as `quick-panel-release` in the floor quick panel and `release-table` in the order screen header, only for the signed-in staff's own `open` order with no items. The backend enforces the same rule (409 otherwise).

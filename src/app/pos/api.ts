@@ -112,6 +112,11 @@ export function markOrderServed(orderId: string): Promise<RawOrder> {
   return posApi<RawOrder>(`orders/${orderId}/served`, { method: "POST" });
 }
 
+/** DELETE /pos/v1/orders/:id (restiq-backend#164) - frees a table opened by mistake; the backend only allows it for an owned, unsent order with no items. */
+export function releaseOrder(orderId: string): Promise<void> {
+  return posApi<void>(`orders/${orderId}`, { method: "DELETE" });
+}
+
 /** GET /pos/v1/menu - items/categories/modifier groups with a single dine-in price already resolved server-side. */
 export function fetchMenu(): Promise<PosMenuView> {
   return posApi<PosMenuView>("menu");

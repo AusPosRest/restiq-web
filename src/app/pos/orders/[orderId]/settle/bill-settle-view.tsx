@@ -150,7 +150,6 @@ function BillSettleLoaded({
         <Link href={`/pos/orders/${orderId}`} data-testid="back-to-order" className="text-sm text-primary underline-offset-4 hover:underline">
           ← Back to order
         </Link>
-        <p className="font-headline text-lg font-bold text-primary">RESTIQ POS</p>
       </header>
 
       {/* Below md (issue #229) the bill stacks above the keypad and the column scrolls. */}

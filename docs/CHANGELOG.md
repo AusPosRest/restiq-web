@@ -7,6 +7,7 @@ with the payments epic.
 ## [Unreleased]
 
 ### Added
+- POS: **Release table** (#274, needs restiq-backend#164): a waiter who opens a table and takes no order can free it from the floor quick panel or the order screen. Offered only for their own unsent order with no items.
 - POS Orders tabs by origin (#271), staff names need restiq-backend#163:
   - **Tabs** for All, Dine-in, Counter, QR and Kiosk, each with a count and its own columns (table or token, cashier or owner, guests for QR, status, kitchen state, age, items, total). Kiosk orders no longer show as counter orders, and QR orders are told apart from unowned table orders.
   - **Readable cells:** staff names instead of raw ids, "Unclaimed" instead of a blank server, ages as "10d 10h".
@@ -21,6 +22,7 @@ with the payments epic.
   - **Real connectivity:** the top bar shows the browser's actual Online / Offline state instead of a mocked pill.
 
 ### Fixed
+- POS: the order, settle and refund screens keep the nav rail / tab bar and shift bar (#274); they used to sit outside the shell, so the navigation vanished after tapping a table.
 - POS text overflow (#240):
   - **Payment method buttons** (settle and counter) now fit as many as the column holds - two per row in the counter's narrow tender column - so "Card terminal" / "External" no longer spill past their buttons.
   - **Bill panel lines** get column padding and keep the amount on one line, so a long item name ("Soup of the Day") wraps instead of running into its price.

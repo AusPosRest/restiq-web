@@ -7,7 +7,14 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { OrderTakingView } from "./order-taking-view";
+
 import type { PosMenuView, RawOrder } from "./order-taking-state";
+
+const push = vi.fn();
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push }),
+}));
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -446,6 +453,28 @@ describe("OrderTakingView", () => {
     expect(screen.queryByTestId("split-by-seat-toggle")).toBeNull();
     expect((screen.getByTestId("send-to-kitchen") as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByTestId("send-to-kitchen-blocked")).toBeNull();
+  });
+
+  it("releases an empty table and goes back to the floor (#274)", async () => {
+    const fetchMock = stubFetch((url, init) =>
+      url.includes("/menu") ? jsonResponse(MENU) : init?.method === "DELETE" ? new Response(null, { status: 204 }) : jsonResponse(order()),
+    );
+    renderView();
+    await userEvent.click(await screen.findByTestId("release-table"));
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/pos/table-map"));
+    expect(fetchMock).toHaveBeenCalledWith(`/pos/api/orders/${ORDER_ID}`, expect.objectContaining({ method: "DELETE" }));
+  });
+
+  it("offers no release once the order has items", async () => {
+    stubFetch((url) =>
+      url.includes("/menu")
+        ? jsonResponse(MENU)
+        : jsonResponse(order({ lines: [{ id: "line-1", orderId: ORDER_ID, itemId: "item-naan", variantId: null, quantity: 1, unitPriceMinor: 14000, seatNumber: null, addedByStaffId: CURRENT_STAFF_ID, createdAt: new Date().toISOString(), modifiers: [] }] })),
+    );
+    renderView();
+    await waitFor(() => expect(screen.getByTestId("order-taking-view")).toBeTruthy());
+    expect(screen.queryByTestId("release-table")).toBeNull();
   });
 
   it("searching finds an item outside the active category tab", async () => {

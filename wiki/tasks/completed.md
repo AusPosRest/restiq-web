@@ -1,5 +1,7 @@
 # Completed
 
+- **2026-09-19** - POS release table and nav on order screens, issue #274. Release table for an empty, unsent, own order (quick panel and order screen); order/settle/refund screens reuse the shell layout so the nav stays. Backend half: restiq-backend#164.
+
 - **2026-09-15** - Fix: POS text overflow (issue #240). `tender-keypad.tsx`'s method grid is
   `repeat(auto-fit,minmax(6.5rem,1fr))` (two per row in the counter's w-80 column); `bill-summary.tsx`
   lines get `pr-3` column padding and a no-wrap amount so long names wrap.

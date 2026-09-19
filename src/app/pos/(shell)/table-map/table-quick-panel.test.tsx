@@ -92,6 +92,18 @@ afterEach(() => {
 });
 
 describe("TableQuickPanel", () => {
+  it("shows Release table only when the caller passes onRelease, and calls it (#274)", async () => {
+    stubFetch((url) => (url.includes("/menu") ? jsonResponse(MENU) : jsonResponse(rawOrder())));
+    const onRelease = vi.fn();
+    const first = renderPanel({ tile: tile({ state: "open", itemCount: 0, totalMinor: 0 }), onRelease });
+    await userEvent.click(screen.getByTestId("quick-panel-release"));
+    expect(onRelease).toHaveBeenCalledTimes(1);
+    first.unmount();
+
+    renderPanel({ tile: tile({ state: "open", itemCount: 0, totalMinor: 0 }) });
+    expect(screen.queryByTestId("quick-panel-release")).toBeNull();
+  });
+
   it("renders order lines and the running total", async () => {
     stubFetch((url) =>
       url.includes("/menu")
