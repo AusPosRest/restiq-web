@@ -9,6 +9,9 @@ import type { InvoiceView } from "../../../api";
 
 const BILL_ID = "bill-9001";
 
+const router = { back: vi.fn(), push: vi.fn() };
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
@@ -94,6 +97,9 @@ function auInvoice(overrides: Partial<InvoiceView> = {}): InvoiceView {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  router.back.mockClear();
+  router.push.mockClear();
 });
 
 describe("BillInvoiceView - IN invoice (GSTIN, CGST+SGST)", () => {
@@ -137,6 +143,29 @@ describe("BillInvoiceView - IN invoice (GSTIN, CGST+SGST)", () => {
     await userEvent.click(screen.getByTestId("invoice-print"));
 
     expect(printSpy).toHaveBeenCalledOnce();
+  });
+
+  it("goes back to the screen that opened it, not a fixed page (#279)", async () => {
+    stubFetch(() => jsonResponse(inInvoice()));
+    vi.spyOn(window.history, "length", "get").mockReturnValue(3);
+    render(<BillInvoiceView billId={BILL_ID} />);
+
+    await screen.findByTestId("bill-invoice-view");
+    await userEvent.click(screen.getByTestId("invoice-back"));
+
+    expect(router.back).toHaveBeenCalledOnce();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the floor when there is no history to go back to (#279)", async () => {
+    stubFetch(() => jsonResponse(inInvoice()));
+    vi.spyOn(window.history, "length", "get").mockReturnValue(1);
+    render(<BillInvoiceView billId={BILL_ID} />);
+
+    await screen.findByTestId("bill-invoice-view");
+    await userEvent.click(screen.getByTestId("invoice-back"));
+
+    expect(router.push).toHaveBeenCalledWith("/pos/table-map");
   });
 
   it("POSTs the bill to the printer spool from Send to printer and confirms inline", async () => {

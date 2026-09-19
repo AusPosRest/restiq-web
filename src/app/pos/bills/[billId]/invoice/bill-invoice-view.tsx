@@ -19,7 +19,7 @@
 // settled (`counter-view.tsx`/`bill-settle-view.tsx`). `InvoiceLoaded` shows
 // an "Unpaid" badge and omits the invoice number for that case; the payments
 // section already stays hidden on its own since `tenders` is empty.
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { fetchInvoice, PosApiError, sendBillToPrinter, type InvoiceView } from "../../../api";
@@ -74,9 +74,7 @@ export function BillInvoiceView({ billId }: Readonly<{ billId: string }>) {
     return (
       <section data-testid="invoice-not-finalized" className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
         <p className="text-sm text-muted-foreground">This bill isn&apos;t finalized yet.</p>
-        <Link href="/pos/table-map" data-testid="invoice-back" className="text-sm text-primary underline-offset-4 hover:underline">
-          ← Back to table map
-        </Link>
+        <BackButton />
       </section>
     );
   }
@@ -86,6 +84,21 @@ export function BillInvoiceView({ billId }: Readonly<{ billId: string }>) {
   }
 
   return <InvoiceLoaded invoice={load.invoice} billId={billId} />;
+}
+
+/** Returns to whichever screen opened the invoice (paid panel, counter, order); the floor only when there is nothing to go back to. */
+function BackButton() {
+  const router = useRouter();
+  return (
+    <button
+      type="button"
+      data-testid="invoice-back"
+      onClick={() => (window.history.length > 1 ? router.back() : router.push("/pos/table-map"))}
+      className="text-sm text-primary underline-offset-4 hover:underline"
+    >
+      ← Back
+    </button>
+  );
 }
 
 function InvoiceLoaded({ invoice, billId }: Readonly<{ invoice: InvoiceView; billId: string }>) {
@@ -103,9 +116,7 @@ function InvoiceLoaded({ invoice, billId }: Readonly<{ invoice: InvoiceView; bil
   return (
     <div data-testid="bill-invoice-view" className="mx-auto flex max-w-2xl flex-1 flex-col gap-6 p-6 print:max-w-none print:gap-4 print:p-0">
       <div className="flex items-center justify-between gap-2 print:hidden">
-        <Link href="/pos/table-map" data-testid="invoice-back" className="text-sm text-primary underline-offset-4 hover:underline">
-          ← Back to table map
-        </Link>
+        <BackButton />
         <div className="flex items-center gap-2">
           <Button size="sm" variant="outline" data-testid="invoice-send-to-printer" disabled={sendState === "sending"} onClick={sendToPrinter}>
             {sendState === "sent" ? "Sent to printer" : sendState === "failed" ? "Couldn't send" : "Send to printer"}
@@ -167,9 +178,9 @@ export function InvoiceReceipt({ invoice }: Readonly<{ invoice: InvoiceView }>) 
         <thead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           <tr>
             <th className="pb-2">Item</th>
-            <th className="pb-2 text-right">Qty</th>
-            <th className="pb-2 text-right">Unit price</th>
-            <th className="pb-2 text-right">Amount</th>
+            <th className="pb-2 pl-4 text-right">Qty</th>
+            <th className="pb-2 pl-4 text-right">Unit price</th>
+            <th className="pb-2 pl-4 text-right">Amount</th>
           </tr>
         </thead>
         <tbody>
@@ -183,9 +194,9 @@ export function InvoiceReceipt({ invoice }: Readonly<{ invoice: InvoiceView }>) 
                   </span>
                 )}
               </td>
-              <td className="py-1 text-right tabular-nums">{line.quantity}</td>
-              <td className="py-1 text-right tabular-nums">{formatMinor(line.unitPriceMinor, invoice.currency)}</td>
-              <td className="py-1 text-right tabular-nums">{formatMinor(line.lineTotalMinor, invoice.currency)}</td>
+              <td className="py-1 pl-4 text-right tabular-nums">{line.quantity}</td>
+              <td className="whitespace-nowrap py-1 pl-4 text-right tabular-nums">{formatMinor(line.unitPriceMinor, invoice.currency)}</td>
+              <td className="whitespace-nowrap py-1 pl-4 text-right tabular-nums">{formatMinor(line.lineTotalMinor, invoice.currency)}</td>
             </tr>
           ))}
         </tbody>

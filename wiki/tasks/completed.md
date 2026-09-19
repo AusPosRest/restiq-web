@@ -1,5 +1,7 @@
 # Completed
 
+- **2026-09-19** - POS invoice stays in the shell, issue #279. `pos/bills/layout.tsx` re-exports the (shell) layout (same trick as `orders/layout.tsx`); `bill-invoice-view.tsx` `BackButton` uses `router.back()` (floor only when there is no history) and the line columns get `pl-4` / `whitespace-nowrap`; `PosNav`, `ShiftBar` and the shell wrapper are `print:` hidden / unclipped.
+
 - **2026-09-19** - POS order screen, no control flicker, issue #278. `withLineQuantity` (order-taking-state.ts) gives the optimistic order; `order-taking-view.tsx`'s `changeLine` applies it, sends absolute quantities, only lets the last in-flight answer replace local state, and reloads the order on failure. `busyLineId` is gone from `OrderPanel`. Counter view still uses the busy pattern.
 
 - **2026-09-19** - POS paid state, issue #277. New `settle/paid-panel.tsx` replaces the bare "Bill finalised" text (Print receipt via `PrintBillButton label`, View invoice, Done, Refund… link); the settle header's Back to order shows only while unpaid. `order-panel.tsx` / `order-taking-view.tsx` render a closed order read-only (`order-paid-notice`, `order-panel-paid`, `view-receipt`). Reverses part of #226.

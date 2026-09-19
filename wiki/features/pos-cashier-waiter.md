@@ -1168,6 +1168,7 @@ done now, this is what actually happened:
 
 ## Printable tax invoice (issue #137, restiq-backend#103/PR #105)
 
+- **In the shell (#279):** the invoice route sits under `pos/bills/layout.tsx`, which re-exports the (shell) layout, so the nav rail and shift bar stay (both `print:hidden`, and the shell wrapper stops clipping to one screen when printing). **Back** is `router.back()` - the paid panel, counter or order that opened it - and only falls back to the floor with no history.
 - **Intent:** a printable tax invoice for a finalised bill - the actual GST/ABN-compliant
   document a guest takes away, distinct from the in-app `BillSummary` line-item panel used
   while settling. Built against the real, merged `GET /pos/v1/bills/:id/invoice` contract

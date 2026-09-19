@@ -19,7 +19,7 @@ export function PosNav() {
   const pathname = usePathname();
 
   return (
-    <nav aria-label="POS sections">
+    <nav aria-label="POS sections" className="print:hidden">
       {/* md+: vertical rail */}
       <div className="hidden h-full w-16 shrink-0 flex-col items-center gap-1 border-r border-border/40 bg-card py-3 md:flex lg:w-20">
         {navItems.map((item) => (

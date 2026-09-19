@@ -23,11 +23,11 @@ export default async function PosShellLayout({
   const display = parsePosStaffDisplay(cookieStore.get(POS_STAFF_COOKIE)?.value);
 
   return (
-    <div className="flex h-dvh">
+    <div className="flex h-dvh print:block print:h-auto">
       <PosNav />
       <div className="flex min-w-0 flex-1 flex-col">
         <ShiftBar initial={display} />
-        <main className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-16 md:pb-0">{children}</main>
+        <main className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-16 md:pb-0 print:block print:overflow-visible print:pb-0">{children}</main>
       </div>
     </div>
   );

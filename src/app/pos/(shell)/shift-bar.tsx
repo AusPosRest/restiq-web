@@ -70,7 +70,7 @@ export function ShiftBar({ initial }: Readonly<{ initial: PosStaffDisplay | null
   }
 
   return (
-    <header data-testid="pos-shift-bar" className="flex h-14 items-center justify-between gap-3 border-b border-border/40 bg-card px-3 sm:px-6">
+    <header data-testid="pos-shift-bar" className="flex h-14 items-center justify-between gap-3 print:hidden border-b border-border/40 bg-card px-3 sm:px-6">
       <div className="flex items-center gap-4">
         <p className="font-headline text-sm font-bold tracking-tight text-primary">RESTIQ</p>
         {online ? (
