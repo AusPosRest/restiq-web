@@ -115,7 +115,7 @@ function OpenOrdersLoaded({
   }
 
   return (
-    <div data-testid="open-orders" className="flex flex-1 flex-col gap-6">
+    <div data-testid="open-orders" className="flex min-h-0 flex-1 flex-col gap-6">
       <header className="flex items-center justify-between">
         <h1 className="font-headline text-2xl font-semibold">Open &amp; held orders</h1>
         <button
@@ -191,7 +191,7 @@ function OpenOrdersLoaded({
             </p>
           ) : (
             <>
-              <div className="overflow-x-auto rounded-lg border border-border/40">
+              <div data-testid="open-orders-scroll" className="min-h-0 flex-1 overflow-auto rounded-lg border border-border/40">
                 <table className="w-full text-left text-sm">
                   <TableHead tab={tab} />
                   <tbody>
@@ -245,17 +245,20 @@ const COLUMNS: Record<TabKey, string[]> = {
   kiosk: ["Token", "Status", "Kitchen", "Age", "Items", "Total"],
 };
 
+// Sticky on each th (not the thead) and the rule drawn as a shadow: the table is border-collapse, so a border on a sticky thead would scroll away.
+const HEAD_CELL = "sticky top-0 z-10 bg-background px-4 py-3 shadow-[0_1px_0_0_var(--border)]";
+
 function TableHead({ tab }: Readonly<{ tab: TabKey }>) {
   const hasAction = tab !== "kiosk";
   return (
-    <thead className="border-b border-border/40 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+    <thead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
       <tr>
         {COLUMNS[tab].map((label) => (
-          <th key={label} className="px-4 py-3">
+          <th key={label} className={HEAD_CELL}>
             {label}
           </th>
         ))}
-        {hasAction && <th className="px-4 py-3" />}
+        {hasAction && <th className={HEAD_CELL} />}
       </tr>
     </thead>
   );
