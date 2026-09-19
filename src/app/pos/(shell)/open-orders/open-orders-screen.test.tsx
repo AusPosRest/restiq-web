@@ -19,6 +19,7 @@ function order(overrides: Partial<RawOpenOrder> = {}): RawOpenOrder {
     tableId: "table-4",
     tableLabel: "T4",
     ownerId: CURRENT_STAFF_ID,
+    ownerName: "Me",
     status: "open",
     createdAt: new Date().toISOString(),
     lines: [],
@@ -56,7 +57,7 @@ describe("OpenOrdersScreen", () => {
     await waitFor(() => expect(screen.getByTestId("open-orders-error")).toBeTruthy());
   });
 
-  it("shows the empty state when there are no open orders", async () => {
+  it("shows the empty state when there are no open orders at all", async () => {
     stubFetch(() => jsonResponse([]));
     render(<OpenOrdersScreen outletId="outlet-1" currentStaffId={CURRENT_STAFF_ID} />);
     await waitFor(() => expect(screen.getByTestId("open-orders-empty")).toBeTruthy());
@@ -69,29 +70,114 @@ describe("OpenOrdersScreen", () => {
     expect(screen.getByTestId("open-order-order-1")).toBeTruthy();
   });
 
-  it("renders every open order with its origin, server, status and elapsed time - the real table label, never the raw table id (regression for #96)", async () => {
+  it("shows a tab per origin, All selected by default, with counts", async () => {
     const orders = [
-      order({ id: "order-1", tableId: "table-4", tableLabel: "T4" }),
-      order({ id: "order-2", tableId: null, tableLabel: null, ownerId: "staff-priya" }),
+      order({ id: "dine", tableId: "table-4", tableLabel: "T4" }),
+      order({ id: "counter", tableId: null, source: undefined, tokenNumber: 3, ownerId: null, ownerName: null }),
+      order({ id: "qr", tableId: "table-9", tableLabel: "T9", source: "qr", ownerId: null, ownerName: null }),
+      order({ id: "kiosk", tableId: null, source: "kiosk", tokenNumber: 7, ownerId: null, ownerName: null }),
     ];
     stubFetch(() => jsonResponse(orders));
     render(<OpenOrdersScreen outletId="outlet-1" currentStaffId={CURRENT_STAFF_ID} />);
     await waitFor(() => expect(screen.getByTestId("open-orders")).toBeTruthy());
 
-    expect(screen.getByTestId("open-order-order-1").textContent).toContain("Table T4");
-    expect(screen.getByTestId("open-order-order-1").textContent).not.toContain("table-4");
-    expect(screen.getByTestId("open-order-order-2").textContent).toContain("Counter");
-    expect(screen.getByTestId("open-order-order-2").textContent).toContain("staff-priya");
+    expect(screen.getByTestId("orders-tab-all").getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByTestId("orders-tab-all").textContent).toContain("4");
+    expect(screen.getByTestId("orders-tab-dine_in").textContent).toContain("1");
+    expect(screen.getByTestId("orders-tab-counter").textContent).toContain("1");
+    expect(screen.getByTestId("orders-tab-qr").textContent).toContain("1");
+    expect(screen.getByTestId("orders-tab-kiosk").textContent).toContain("1");
+    expect(screen.getByTestId("orders-tab-desc").textContent).toContain("origin badge");
+
+    // All tab shows the origin badge column.
+    expect(screen.getByTestId("open-order-origin-dine")).toBeTruthy();
   });
 
-  it('shows "You" for the signed-in staff\'s own order, not their raw id', async () => {
-    stubFetch(() => jsonResponse([order({ id: "order-1", ownerId: CURRENT_STAFF_ID })]));
+  it("switching tabs filters the rows and swaps the columns (no origin badge outside All)", async () => {
+    const user = userEvent.setup();
+    const orders = [order({ id: "dine", tableId: "table-4", tableLabel: "T4" }), order({ id: "counter", tableId: null, tokenNumber: 3 })];
+    stubFetch(() => jsonResponse(orders));
     render(<OpenOrdersScreen outletId="outlet-1" currentStaffId={CURRENT_STAFF_ID} />);
     await waitFor(() => expect(screen.getByTestId("open-orders")).toBeTruthy());
 
-    const row = screen.getByTestId("open-order-order-1");
-    expect(row.textContent).toContain("You");
-    expect(row.textContent).not.toContain(CURRENT_STAFF_ID);
+    await user.click(screen.getByTestId("orders-tab-dine_in"));
+    expect(screen.getByTestId("orders-tab-dine_in").getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByTestId("open-order-dine")).toBeTruthy();
+    expect(screen.queryByTestId("open-order-counter")).toBeNull();
+    expect(screen.queryByTestId("open-order-origin-dine")).toBeNull();
+    expect(screen.getByTestId("orders-tab-desc").textContent).toContain("Staff-opened");
+  });
+
+  it("QR tab shows guest names and Unclaimed for a guest order nobody's taken over", async () => {
+    const orders = [
+      order({
+        id: "qr-1",
+        tableId: "table-9",
+        tableLabel: "T9",
+        source: "qr",
+        ownerId: null,
+        ownerName: null,
+        lines: [{ quantity: 1, unitPriceMinor: 100, modifiers: [], guestName: "Amy" }],
+      }),
+    ];
+    stubFetch(() => jsonResponse(orders));
+    render(<OpenOrdersScreen outletId="outlet-1" currentStaffId={CURRENT_STAFF_ID} />);
+    await waitFor(() => expect(screen.getByTestId("open-orders")).toBeTruthy());
+
+    await userEvent.setup().click(screen.getByTestId("orders-tab-qr"));
+    const row = screen.getByTestId("open-order-qr-1");
+    expect(row.textContent).toContain("Amy");
+    expect(row.textContent).toContain("Unclaimed");
+  });
+
+  it("kiosk rows have no take-over or resume action", async () => {
+    const user = userEvent.setup();
+    stubFetch(() => jsonResponse([order({ id: "kiosk-1", tableId: null, source: "kiosk", tokenNumber: 7, ownerId: null, ownerName: null })]));
+    render(<OpenOrdersScreen outletId="outlet-1" currentStaffId={CURRENT_STAFF_ID} />);
+    await waitFor(() => expect(screen.getByTestId("open-orders")).toBeTruthy());
+
+    await user.click(screen.getByTestId("orders-tab-kiosk"));
+    const row = screen.getByTestId("open-order-kiosk-1");
+    expect(row.textContent).toContain("7");
+    expect(screen.queryByTestId("open-order-take-over-kiosk-1")).toBeNull();
+    expect(screen.queryByTestId("open-order-resume-kiosk-1")).toBeNull();
+  });
+
+  it("kiosk rows have no action on the All tab either", async () => {
+    stubFetch(() => jsonResponse([order({ id: "kiosk-2", tableId: null, source: "kiosk", tokenNumber: 8, ownerId: null, ownerName: null })]));
+    render(<OpenOrdersScreen outletId="outlet-1" currentStaffId={CURRENT_STAFF_ID} />);
+    await waitFor(() => expect(screen.getByTestId("open-orders")).toBeTruthy());
+
+    expect(screen.getByTestId("open-order-origin-kiosk-2").textContent).toBe("Kiosk");
+    expect(screen.queryByTestId("open-order-take-over-kiosk-2")).toBeNull();
+    expect(screen.queryByTestId("open-order-resume-kiosk-2")).toBeNull();
+  });
+
+  it("kitchen state shows when the backend provides it, and - for tables where it isn't shown yet", async () => {
+    stubFetch(() => jsonResponse([order({ id: "order-1", kitchenState: "ready" }), order({ id: "order-2", tableId: null })]));
+    render(<OpenOrdersScreen outletId="outlet-1" currentStaffId={CURRENT_STAFF_ID} />);
+    await waitFor(() => expect(screen.getByTestId("open-orders")).toBeTruthy());
+
+    expect(screen.getByTestId("open-order-order-1").textContent).toContain("Ready");
+    expect(screen.getByTestId("open-order-order-2").textContent).toContain("-");
+  });
+
+  it("taking over an unclaimed order transfers straight away, no dialog", async () => {
+    const user = userEvent.setup();
+    stubFetch((url) => {
+      if (url.endsWith("/pos/api/outlets/outlet-1/orders")) {
+        return jsonResponse([order({ id: "qr-1", tableId: "table-9", source: "qr", ownerId: null, ownerName: null })]);
+      }
+      if (url.endsWith("/pos/api/orders/qr-1/transfer")) return jsonResponse({});
+      throw new Error(`unexpected fetch ${url}`);
+    });
+    render(<OpenOrdersScreen outletId="outlet-1" currentStaffId={CURRENT_STAFF_ID} />);
+    await waitFor(() => expect(screen.getByTestId("open-orders")).toBeTruthy());
+
+    await user.click(screen.getByTestId("open-order-take-over-qr-1"));
+
+    expect(screen.queryByTestId("transfer-ownership-dialog")).toBeNull();
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/pos/orders/qr-1"));
   });
 
   it("shows Resume, not a transfer action, for the signed-in staff's own orders", async () => {
@@ -103,43 +189,11 @@ describe("OpenOrdersScreen", () => {
     expect(screen.queryByTestId("open-order-take-over-order-1")).toBeNull();
   });
 
-  it("shows Take over, not Resume, for someone else's order", async () => {
-    stubFetch(() => jsonResponse([order({ id: "order-1", ownerId: "staff-priya" })]));
-    render(<OpenOrdersScreen outletId="outlet-1" currentStaffId={CURRENT_STAFF_ID} />);
-    await waitFor(() => expect(screen.getByTestId("open-orders")).toBeTruthy());
-
-    expect(screen.getByTestId("open-order-take-over-order-1")).toBeTruthy();
-    expect(screen.queryByTestId("open-order-resume-order-1")).toBeNull();
-  });
-
-  it("labels the transfer dialog by real origin - no double/wrong prefix for a table or counter order", async () => {
-    const user = userEvent.setup();
-    stubFetch(() =>
-      jsonResponse([
-        order({ id: "order-table", tableId: "table-4", tableLabel: "T4", ownerId: "staff-priya" }),
-        order({ id: "order-counter", tableId: null, tableLabel: null, ownerId: "staff-priya" }),
-      ]),
-    );
-    render(<OpenOrdersScreen outletId="outlet-1" currentStaffId={CURRENT_STAFF_ID} />);
-    await waitFor(() => expect(screen.getByTestId("open-orders")).toBeTruthy());
-
-    await user.click(screen.getByTestId("open-order-take-over-order-table"));
-    let dialog = await screen.findByTestId("transfer-ownership-dialog");
-    expect(dialog.textContent).toContain("Table T4");
-    expect(dialog.textContent).not.toContain("Table Table");
-    await user.click(screen.getByTestId("transfer-cancel"));
-
-    await user.click(screen.getByTestId("open-order-take-over-order-counter"));
-    dialog = await screen.findByTestId("transfer-ownership-dialog");
-    expect(dialog.textContent).toContain("Counter");
-    expect(dialog.textContent).not.toContain("Table Counter");
-  });
-
-  it("taking over someone else's order goes through the reused transfer-ownership dialog, never a silent switch", async () => {
+  it("taking over someone else's owned order goes through the reused transfer-ownership dialog, never a silent switch", async () => {
     const user = userEvent.setup();
     stubFetch((url) => {
       if (url.endsWith("/pos/api/outlets/outlet-1/orders")) {
-        return jsonResponse([order({ id: "order-1", ownerId: "staff-priya" })]);
+        return jsonResponse([order({ id: "order-1", ownerId: "staff-priya", ownerName: "Priya" })]);
       }
       if (url.endsWith("/pos/api/orders/order-1/transfer")) return jsonResponse({});
       throw new Error(`unexpected fetch ${url}`);
@@ -149,7 +203,7 @@ describe("OpenOrdersScreen", () => {
 
     await user.click(screen.getByTestId("open-order-take-over-order-1"));
     const dialog = await screen.findByTestId("transfer-ownership-dialog");
-    expect(dialog.textContent).toContain("staff-priya");
+    expect(dialog.textContent).toContain("Priya");
     expect(push).not.toHaveBeenCalled();
 
     await user.click(screen.getByTestId("transfer-confirm"));
@@ -160,7 +214,7 @@ describe("OpenOrdersScreen", () => {
 
   it("cancelling the transfer dialog leaves the order untouched", async () => {
     const user = userEvent.setup();
-    const fetchMock = stubFetch(() => jsonResponse([order({ id: "order-1", ownerId: "staff-priya" })]));
+    const fetchMock = stubFetch(() => jsonResponse([order({ id: "order-1", ownerId: "staff-priya", ownerName: "Priya" })]));
     render(<OpenOrdersScreen outletId="outlet-1" currentStaffId={CURRENT_STAFF_ID} />);
     await waitFor(() => expect(screen.getByTestId("open-orders")).toBeTruthy());
 
@@ -173,6 +227,31 @@ describe("OpenOrdersScreen", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("hides empty orders open 24h+ by default and reveals them with the toggle", async () => {
+    const user = userEvent.setup();
+    const stale = new Date(Date.now() - 25 * 60 * 60000).toISOString();
+    stubFetch(() => jsonResponse([order({ id: "fresh" }), order({ id: "stale", lines: [], createdAt: stale })]));
+    render(<OpenOrdersScreen outletId="outlet-1" currentStaffId={CURRENT_STAFF_ID} />);
+    await waitFor(() => expect(screen.getByTestId("open-orders")).toBeTruthy());
+
+    expect(screen.getByTestId("open-order-fresh")).toBeTruthy();
+    expect(screen.queryByTestId("open-order-stale")).toBeNull();
+    expect(screen.getByTestId("open-orders-abandoned").textContent).toContain("1 empty order");
+
+    await user.click(screen.getByTestId("open-orders-show-abandoned"));
+    expect(screen.getByTestId("open-order-stale")).toBeTruthy();
+  });
+
+  it("shows the tab-specific empty state when a tab has no orders", async () => {
+    const user = userEvent.setup();
+    stubFetch(() => jsonResponse([order({ id: "dine" })]));
+    render(<OpenOrdersScreen outletId="outlet-1" currentStaffId={CURRENT_STAFF_ID} />);
+    await waitFor(() => expect(screen.getByTestId("open-orders")).toBeTruthy());
+
+    await user.click(screen.getByTestId("orders-tab-kiosk"));
+    expect(screen.getByTestId("open-orders-tab-empty").textContent).toContain("No Kiosk orders open");
+  });
+
   it("shows a true zero item count/total for an order with no lines yet, without crashing", async () => {
     stubFetch(() => jsonResponse([order({ id: "order-1", lines: [] })]));
     render(<OpenOrdersScreen outletId="outlet-1" currentStaffId={CURRENT_STAFF_ID} />);
@@ -183,7 +262,7 @@ describe("OpenOrdersScreen", () => {
     expect(screen.getByTestId("open-orders-summary").textContent).toBe("1 open order · ₹0.00 in progress");
   });
 
-  it("sums the footer total from every order's lines", async () => {
+  it("sums the footer total from every order's lines for the selected tab", async () => {
     const orders = [
       order({ id: "order-1", lines: [{ quantity: 1, unitPriceMinor: 100000, modifiers: [] }] }),
       order({ id: "order-2", lines: [{ quantity: 1, unitPriceMinor: 50000, modifiers: [] }] }),

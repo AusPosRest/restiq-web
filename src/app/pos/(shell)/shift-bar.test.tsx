@@ -29,13 +29,25 @@ describe("ShiftBar", () => {
     expect(screen.getByTestId("pos-shift-bar-staff-name").textContent).toBe("Priya Nair");
     expect(screen.getByTestId("pos-shift-bar-clock-status").textContent).toBe("Spice Route - Indiranagar");
     expect(screen.getByTestId("pos-shift-bar-clock-out")).toBeTruthy();
-    expect(screen.getByTestId("pos-shift-bar-shift-link")).toHaveProperty("href", expect.stringContaining("/pos/shift"));
-    expect(screen.getByTestId("pos-shift-bar-open-orders-link")).toHaveProperty(
-      "href",
-      expect.stringContaining("/pos/open-orders"),
-    );
-    expect(screen.getByTestId("pos-shift-bar-status-link")).toHaveProperty("href", expect.stringContaining("/pos/status"));
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("shows online by default and switches on offline/online window events", async () => {
+    const onLineSpy = vi.spyOn(window.navigator, "onLine", "get");
+    onLineSpy.mockReturnValue(true);
+    render(<ShiftBar initial={DISPLAY} />);
+
+    expect(screen.getByTestId("pos-status-online").textContent).toContain("Online");
+
+    onLineSpy.mockReturnValue(false);
+    window.dispatchEvent(new Event("offline"));
+    await waitFor(() => expect(screen.getByTestId("pos-status-online").textContent).toContain("Offline"));
+
+    onLineSpy.mockReturnValue(true);
+    window.dispatchEvent(new Event("online"));
+    await waitFor(() => expect(screen.getByTestId("pos-status-online").textContent).toContain("Online"));
+
+    onLineSpy.mockRestore();
   });
 
   it("clocks out, signs out, and redirects to login", async () => {

@@ -1553,3 +1553,24 @@ exactly this gap:
   other story in this doc - verified by reading restiq-backend's real, merged
   `src/pos/bills/{bill-core.ts,bills.service.ts,bills.controller.ts}` and
   `src/guest/bills/{bills.service.ts,bills.controller.ts}` directly.
+
+
+## Live service screen (restiq-web#268, 2026-09-19)
+
+Reimagines the POS from three disconnected modes into one shell and a live floor.
+
+- **Shell** (`(shell)/layout.tsx`, `pos-nav.tsx`): `PosNav` is a vertical rail at `md+` and a fixed bottom tab bar below it (Floor, Counter, Orders, Shift, Status). `table-map/` and `counter/` moved under `(shell)`; `<main>` no longer pads, each page owns its padding. `shift-bar.tsx` lost its nav links and shows real `navigator.onLine` connectivity (no mocked pill, so no "(demo)" marker).
+- **Live floor** (`table-map/live-floor-state.ts`, pure, tested): `buildFloorTiles` joins `GET outlets/:id/table-map` with `GET outlets/:id/orders` (via `useLiveLoad`, 15 s silent polling, paused while the tab is hidden) into one `FloorTile` per table. State precedence: no order -> `available`; `ownerId` null -> `unclaimed` (guest QR order); `kitchenState` ready -> `ready`, cooking -> `in_kitchen`, served -> `served`; else `sent` -> `in_kitchen`, otherwise `open`. `kitchenState`/`servedAt` come from restiq-backend#162 and are optional, so the floor still works against an older backend.
+- **Documented assumption:** a table open >= 60 minutes is flagged red (`AGED_AFTER_MINUTES`); no tenant setting backs it yet.
+- **Needs-action strip** (`needs-action-strip.tsx`, `buildAttention`): ready, then unclaimed QR orders, then aged tables; one chip per table.
+- **Quick panel** (`table-quick-panel.tsx`): tapping an occupied table opens it (side column at `md+`, bottom sheet below). Lines come from `orders/:id` + `menu` through `toOrderView`. Actions: Open order (mine), Take over (someone else's or unclaimed; unclaimed takes over with no dialog, others go through the transfer dialog), Mark served (`POST orders/:id/served`, only when ready). An empty table skips the panel and starts an order in one tap.
+- **Not built yet:** needs-bill state (table-map status is still two-valued), 86'd/payment/printer chips, move/merge tables, discounts/voids, counter ready board, Payments nav entry (waiting on #253), reservations, customers.
+- **Test note:** RTL component tests need `NODE_ENV=test` in shells that export `NODE_ENV=production`.
+
+## Orders tabs by origin (restiq-web#271, 2026-09-19)
+
+- **Origin** is derived, not stored (`open-orders-state.ts` `deriveOrigin`): `source: "kiosk"` -> kiosk, `"qr"` -> QR, else a table -> dine-in, otherwise counter. Unknown future sources fall back by table vs token. All the fields it needs (`source`, `tableLabel`, `tokenNumber`, line `guestName`) are already on the backend `OrderView`.
+- **Tabs** (`open-orders-screen.tsx`): All / Dine-in / Counter / QR / Kiosk with counts of the visible orders; one row component switches its cells per tab. QR shows guest names and the owner; kiosk rows are view-only (no staff owner, so no take-over).
+- **Names and labels:** `serverLabel` never shows an id - "You", "Unclaimed" (no owner), the backend `ownerName` (restiq-backend#163), or "Staff" if an older backend omits it. `elapsedLabel` switches to days from 24h.
+- **Abandoned orders:** open + empty + 24h+ (`ABANDONED_AFTER_MINUTES`, a documented assumption with no tenant setting) are hidden behind a toggle. They are only hidden - the POS has no way to void or close them yet.
+- **Not built:** bill/paid status column (needs `billStatus` on the order view), voiding abandoned orders.

@@ -1375,3 +1375,7 @@ faked.
   and card payments, poll with `?deviceId=`, and heartbeat every 30 s
   (`pos/device-heartbeat.tsx`). Tests: `topology.test.tsx`,
   `devices-state.test.ts` (`connectionState`), `terminal-binding.test.ts`.
+
+- 2026-09-19 - POS live service screen (#268): nav rail / bottom tab bar shell, live floor tiles (state, elapsed, total), needs-action strip, filters and search, table quick panel, Mark served, real connectivity pill. Backend half: restiq-backend#162. See [wiki/features/pos-cashier-waiter.md](../features/pos-cashier-waiter.md).
+
+- 2026-09-19 - POS Orders tabs by origin (#271): All / Dine-in / Counter / QR / Kiosk, per-tab columns, staff names, "Unclaimed", day-aware ages, abandoned orders hidden by default, 15 s polling. Backend half: restiq-backend#163. See [wiki/features/pos-cashier-waiter.md](../features/pos-cashier-waiter.md).

@@ -8,5 +8,9 @@ import { DeviceStatusScreen } from "./device-status-screen";
 export default async function PosStatusPage() {
   const cookieStore = await cookies();
   const display = parsePosStaffDisplay(cookieStore.get(POS_STAFF_COOKIE)?.value);
-  return <DeviceStatusScreen outletId={display?.outlet.id ?? ""} />;
+  return (
+    <div className="flex flex-1 flex-col p-4 sm:p-6 lg:p-8">
+      <DeviceStatusScreen outletId={display?.outlet.id ?? ""} />
+    </div>
+  );
 }

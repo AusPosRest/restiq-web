@@ -108,6 +108,11 @@ export function transferOrder(orderId: string, newOwnerStaffId: string, reason?:
   });
 }
 
+/** POST /pos/v1/orders/:id/served (restiq-backend#162) - marks the kitchen's finished food as delivered to the table; any staff, idempotent. */
+export function markOrderServed(orderId: string): Promise<RawOrder> {
+  return posApi<RawOrder>(`orders/${orderId}/served`, { method: "POST" });
+}
+
 /** GET /pos/v1/menu - items/categories/modifier groups with a single dine-in price already resolved server-side. */
 export function fetchMenu(): Promise<PosMenuView> {
   return posApi<PosMenuView>("menu");

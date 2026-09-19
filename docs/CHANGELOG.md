@@ -14,6 +14,19 @@ with the payments epic.
   - **POS order and counter screens:** combos show as "Combo" tiles in their category with what they save. Tapping one opens a picker where fixed items show as included, each choice is a tap, and a chosen item's modifiers (spice, extra butter) show inline. Add stays disabled until every slot is filled. The order panel, bill and invoice show the combo as one line with its items listed underneath; a combo can be removed but not stepped.
   - **QR ordering and kiosk:** the same combo cards and picker in the guest menu, added to the shared cart; the cart lists the combo's items.
   - **Kitchen display:** each item goes to its own station tagged with its combo's name, on the station and expo screens.
+### Added
+- POS Orders tabs by origin (#271), staff names need restiq-backend#163:
+  - **Tabs** for All, Dine-in, Counter, QR and Kiosk, each with a count and its own columns (table or token, cashier or owner, guests for QR, status, kitchen state, age, items, total). Kiosk orders no longer show as counter orders, and QR orders are told apart from unowned table orders.
+  - **Readable cells:** staff names instead of raw ids, "Unclaimed" instead of a blank server, ages as "10d 10h".
+  - **Abandoned orders** (open, empty, 24h+) are hidden behind a "Show abandoned" toggle with a count.
+  - The list now refreshes every 15 seconds. Taking over an unclaimed QR order needs no confirmation dialog.
+- POS live service screen (#268), needs restiq-backend#162 for the kitchen states:
+  - **One nav shell:** a left rail on tablets and desktops, a bottom tab bar on phones - Floor, Counter, Orders, Shift, Status. The header text links are gone, and the table map and counter now sit inside the shell.
+  - **Live floor:** each table shows its state (Available, Taking order, In kitchen, Ready to serve, Served, QR order), how long it has been open (red after 60 minutes), the running total, and a "You" chip on your own tables. It refreshes every 15 seconds without flashing.
+  - **Needs action strip:** food ready, guest QR orders nobody has taken over, and long-open tables, one tap to the table.
+  - **Filters:** All / Mine / Needs action, floor chips when there is more than one floor, and search by table.
+  - **Quick panel:** tap an occupied table for its lines, total and actions (Open order, Take over, Mark served) in a side panel on tablets or a bottom sheet on phones. An empty table still starts an order in one tap.
+  - **Real connectivity:** the top bar shows the browser's actual Online / Offline state instead of a mocked pill.
 
 ### Fixed
 - Floor plan: dropping a table on another no longer snaps it back with

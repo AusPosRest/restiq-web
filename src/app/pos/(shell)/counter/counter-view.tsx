@@ -48,13 +48,13 @@ import {
   type PostableTenderMethod,
   type BillView,
   type PendingTender,
-} from "../api";
-import { LoadErrorPanel, Skeleton } from "../data-states";
-import { PrintBillButton } from "../print-bill-button";
-import { usePosLoad } from "../use-pos-load";
-import { ModifierSheet, type ModifierSheetConfirmValue } from "../orders/[orderId]/modifier-sheet";
-import { PosComboTile } from "../orders/[orderId]/pos-combo-tile";
-import { PosItemTile } from "../orders/[orderId]/pos-item-tile";
+} from "../../api";
+import { LoadErrorPanel, Skeleton } from "../../data-states";
+import { PrintBillButton } from "../../print-bill-button";
+import { usePosLoad } from "../../use-pos-load";
+import { ModifierSheet, type ModifierSheetConfirmValue } from "../../orders/[orderId]/modifier-sheet";
+import { PosComboTile } from "../../orders/[orderId]/pos-combo-tile";
+import { PosItemTile } from "../../orders/[orderId]/pos-item-tile";
 import {
   filterMenuItems,
   formatPriceMinor,
@@ -65,13 +65,13 @@ import {
   type OrderView,
   type PosMenuItemView,
   type PosMenuView,
-} from "../orders/[orderId]/order-taking-state";
-import { BillSummary } from "../orders/[orderId]/settle/bill-summary";
-import { TenderKeypad } from "../orders/[orderId]/settle/tender-keypad";
-import { billTotalMinor, isBillReadOnly } from "../orders/[orderId]/settle/bill-state";
-import { canFinalizeWithElectronic, isElectronicMethod, remainingToTenderMinor } from "../orders/[orderId]/settle/electronic-tender-state";
-import { TerminalIntentPanel } from "../orders/[orderId]/settle/terminal-intent-panel";
-import { useTerminalIntent } from "../orders/[orderId]/settle/use-terminal-intent";
+} from "../../orders/[orderId]/order-taking-state";
+import { BillSummary } from "../../orders/[orderId]/settle/bill-summary";
+import { TenderKeypad } from "../../orders/[orderId]/settle/tender-keypad";
+import { billTotalMinor, isBillReadOnly } from "../../orders/[orderId]/settle/bill-state";
+import { canFinalizeWithElectronic, isElectronicMethod, remainingToTenderMinor } from "../../orders/[orderId]/settle/electronic-tender-state";
+import { TerminalIntentPanel } from "../../orders/[orderId]/settle/terminal-intent-panel";
+import { useTerminalIntent } from "../../orders/[orderId]/settle/use-terminal-intent";
 import { TokenBadge } from "./token-badge";
 
 export function CounterView({ outletId, currentStaffId }: Readonly<{ outletId: string; currentStaffId: string }>) {
@@ -308,15 +308,12 @@ function CounterLoaded({
   const intents = terminal.intent ? [terminal.intent] : [];
 
   return (
-    <div data-testid="counter-view" className="flex h-dvh flex-col overflow-hidden">
+    <div data-testid="counter-view" className="flex h-full min-h-0 flex-col overflow-hidden">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border/60 px-4 py-3 sm:px-6">
         <div>
           <p className="font-headline text-lg font-bold text-primary">RESTIQ POS</p>
           <p className="font-label text-xs font-semibold uppercase tracking-wider text-muted-foreground">QSR Counter</p>
         </div>
-        <Link href="/pos/table-map" data-testid="switch-to-table-mode" className="text-sm text-primary underline-offset-4 hover:underline">
-          Switch to Table Mode
-        </Link>
         {!readOnly && (
           <div className="relative ml-auto w-80 max-w-full">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
