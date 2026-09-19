@@ -262,6 +262,7 @@ describe("TableMap", () => {
     renderTableMap();
     await waitFor(() => expect(screen.getByTestId("table-map")).toBeTruthy());
 
+    await user.click(screen.getByTestId("floor-filter-toggle"));
     await user.click(screen.getByTestId("floor-filter-mine"));
     expect(screen.queryByTestId("table-tile-t1")).toBeNull();
     expect(screen.queryByTestId("table-tile-t9")).toBeNull();
@@ -287,6 +288,8 @@ describe("TableMap", () => {
     stubOutlet(tables(), []);
     renderTableMap();
     await waitFor(() => expect(screen.getByTestId("table-map")).toBeTruthy());
+    expect(screen.queryByTestId("floor-filter-menu")).toBeNull();
+    await userEvent.click(screen.getByTestId("floor-filter-toggle"));
     expect(screen.queryByTestId("floor-chip-all")).toBeNull();
     cleanup();
 
@@ -296,6 +299,7 @@ describe("TableMap", () => {
     );
     renderTableMap();
     await waitFor(() => expect(screen.getByTestId("table-map")).toBeTruthy());
+    await userEvent.click(screen.getByTestId("floor-filter-toggle"));
     expect(screen.getByTestId("floor-chip-all")).toBeTruthy();
     expect(screen.getByTestId("floor-chip-f2")).toBeTruthy();
   });
@@ -384,5 +388,24 @@ describe("TableMap", () => {
       expect(call).toBeTruthy();
     });
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it("keeps the filter menu closed until the Filter button opens it, shows an active count, and Clear resets (#276)", async () => {
+    const user = userEvent.setup();
+    stubOutlet(tables(), []);
+    renderTableMap();
+    await waitFor(() => expect(screen.getByTestId("table-map")).toBeTruthy());
+    expect(screen.queryByTestId("floor-filter-menu")).toBeNull();
+    expect(screen.queryByTestId("floor-filter-count")).toBeNull();
+
+    await user.click(screen.getByTestId("floor-filter-toggle"));
+    await user.click(screen.getByTestId("floor-filter-mine"));
+    expect(screen.getByTestId("floor-filter-count").textContent).toBe("1");
+
+    await user.click(screen.getByTestId("floor-filter-clear"));
+    expect(screen.queryByTestId("floor-filter-count")).toBeNull();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByTestId("floor-filter-menu")).toBeNull();
   });
 });
