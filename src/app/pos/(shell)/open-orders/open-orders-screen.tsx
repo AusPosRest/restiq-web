@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button";
 import { PosApiError, transferOrder } from "../../api";
 import { LoadErrorPanel, Skeleton } from "../../data-states";
 import { usePosLoad } from "../../use-pos-load";
-import { TransferOwnershipDialog } from "../../table-map/transfer-ownership-dialog";
+import { TransferOwnershipDialog } from "../table-map/transfer-ownership-dialog";
 import { formatMinor } from "../shift/shift-state";
 import {
   elapsedLabel,

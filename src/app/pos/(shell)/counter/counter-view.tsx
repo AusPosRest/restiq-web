@@ -45,11 +45,11 @@ import {
   type PostableTenderMethod,
   type BillView,
   type PendingTender,
-} from "../api";
-import { LoadErrorPanel, Skeleton } from "../data-states";
-import { usePosLoad } from "../use-pos-load";
-import { ModifierSheet, type ModifierSheetConfirmValue } from "../orders/[orderId]/modifier-sheet";
-import { PosItemTile } from "../orders/[orderId]/pos-item-tile";
+} from "../../api";
+import { LoadErrorPanel, Skeleton } from "../../data-states";
+import { usePosLoad } from "../../use-pos-load";
+import { ModifierSheet, type ModifierSheetConfirmValue } from "../../orders/[orderId]/modifier-sheet";
+import { PosItemTile } from "../../orders/[orderId]/pos-item-tile";
 import {
   filterMenuItems,
   itemNeedsModifierSheet,
@@ -59,13 +59,13 @@ import {
   type OrderView,
   type PosMenuItemView,
   type PosMenuView,
-} from "../orders/[orderId]/order-taking-state";
-import { BillSummary } from "../orders/[orderId]/settle/bill-summary";
-import { TenderKeypad } from "../orders/[orderId]/settle/tender-keypad";
-import { billTotalMinor, isBillReadOnly } from "../orders/[orderId]/settle/bill-state";
-import { canFinalizeWithElectronic, isElectronicMethod, remainingToTenderMinor } from "../orders/[orderId]/settle/electronic-tender-state";
-import { TerminalIntentPanel } from "../orders/[orderId]/settle/terminal-intent-panel";
-import { useTerminalIntent } from "../orders/[orderId]/settle/use-terminal-intent";
+} from "../../orders/[orderId]/order-taking-state";
+import { BillSummary } from "../../orders/[orderId]/settle/bill-summary";
+import { TenderKeypad } from "../../orders/[orderId]/settle/tender-keypad";
+import { billTotalMinor, isBillReadOnly } from "../../orders/[orderId]/settle/bill-state";
+import { canFinalizeWithElectronic, isElectronicMethod, remainingToTenderMinor } from "../../orders/[orderId]/settle/electronic-tender-state";
+import { TerminalIntentPanel } from "../../orders/[orderId]/settle/terminal-intent-panel";
+import { useTerminalIntent } from "../../orders/[orderId]/settle/use-terminal-intent";
 import { TokenBadge } from "./token-badge";
 
 export function CounterView({ outletId, currentStaffId }: Readonly<{ outletId: string; currentStaffId: string }>) {

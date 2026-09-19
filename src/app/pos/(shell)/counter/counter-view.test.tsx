@@ -9,9 +9,9 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CounterView } from "./counter-view";
-import type { BillView } from "../orders/[orderId]/settle/bill-state";
+import type { BillView } from "../../orders/[orderId]/settle/bill-state";
 import type { PaymentIntentView } from "@/lib/payment-intent";
-import type { PosMenuView, RawOrder } from "../orders/[orderId]/order-taking-state";
+import type { PosMenuView, RawOrder } from "../../orders/[orderId]/order-taking-state";
 
 const OUTLET_ID = "outlet-1";
 const CURRENT_STAFF_ID = "staff-priya";

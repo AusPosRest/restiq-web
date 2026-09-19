@@ -22,9 +22,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { startOrder, transferOrder, PosApiError } from "../api";
-import { LoadErrorPanel, Skeleton } from "../data-states";
-import { usePosLoad } from "../use-pos-load";
+import { startOrder, transferOrder, PosApiError } from "../../api";
+import { LoadErrorPanel, Skeleton } from "../../data-states";
+import { usePosLoad } from "../../use-pos-load";
 import {
   deriveTapAction,
   groupTablesByFloor,
