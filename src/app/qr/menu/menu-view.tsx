@@ -314,9 +314,17 @@ function ComboCard({ combo, kiosk, savingsMinor, onOpen }: Readonly<{ combo: Com
     >
       <span
         aria-hidden="true"
-        className={`flex shrink-0 items-center justify-center bg-primary/15 text-xs font-bold uppercase tracking-wider text-primary ${kiosk ? "aspect-[4/3] w-full text-base" : "size-20 rounded-lg"}`}
+        className={`relative flex shrink-0 items-center justify-center overflow-hidden bg-primary/15 text-xs font-bold uppercase tracking-wider text-primary ${kiosk ? "aspect-[4/3] w-full text-base" : "size-20 rounded-lg"}`}
       >
-        Combo
+        {combo.photoUrl ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element -- inline data: photo, nothing for next/image to optimise */}
+            <img src={combo.photoUrl} alt="" className="size-full object-cover" />
+            <span className="absolute inset-x-0 bottom-0 bg-primary py-0.5 text-center text-[10px] text-primary-foreground">Combo</span>
+          </>
+        ) : (
+          "Combo"
+        )}
       </span>
       <span className={`block min-w-0 flex-1 ${kiosk ? "w-full p-3" : ""}`}>
         <span className={`block font-headline font-semibold text-foreground ${kiosk ? "line-clamp-2 text-lg leading-tight" : "truncate text-base"}`}>{combo.name}</span>
