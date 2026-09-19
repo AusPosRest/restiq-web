@@ -1562,3 +1562,11 @@ Reimagines the POS from three disconnected modes into one shell and a live floor
 - **Quick panel** (`table-quick-panel.tsx`): tapping an occupied table opens it (side column at `md+`, bottom sheet below). Lines come from `orders/:id` + `menu` through `toOrderView`. Actions: Open order (mine), Take over (someone else's or unclaimed; unclaimed takes over with no dialog, others go through the transfer dialog), Mark served (`POST orders/:id/served`, only when ready). An empty table skips the panel and starts an order in one tap.
 - **Not built yet:** needs-bill state (table-map status is still two-valued), 86'd/payment/printer chips, move/merge tables, discounts/voids, counter ready board, Payments nav entry (waiting on #253), reservations, customers.
 - **Test note:** RTL component tests need `NODE_ENV=test` in shells that export `NODE_ENV=production`.
+
+## Orders tabs by origin (restiq-web#271, 2026-09-19)
+
+- **Origin** is derived, not stored (`open-orders-state.ts` `deriveOrigin`): `source: "kiosk"` -> kiosk, `"qr"` -> QR, else a table -> dine-in, otherwise counter. Unknown future sources fall back by table vs token. All the fields it needs (`source`, `tableLabel`, `tokenNumber`, line `guestName`) are already on the backend `OrderView`.
+- **Tabs** (`open-orders-screen.tsx`): All / Dine-in / Counter / QR / Kiosk with counts of the visible orders; one row component switches its cells per tab. QR shows guest names and the owner; kiosk rows are view-only (no staff owner, so no take-over).
+- **Names and labels:** `serverLabel` never shows an id - "You", "Unclaimed" (no owner), the backend `ownerName` (restiq-backend#163), or "Staff" if an older backend omits it. `elapsedLabel` switches to days from 24h.
+- **Abandoned orders:** open + empty + 24h+ (`ABANDONED_AFTER_MINUTES`, a documented assumption with no tenant setting) are hidden behind a toggle. They are only hidden - the POS has no way to void or close them yet.
+- **Not built:** bill/paid status column (needs `billStatus` on the order view), voiding abandoned orders.

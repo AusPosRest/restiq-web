@@ -7,6 +7,11 @@ with the payments epic.
 ## [Unreleased]
 
 ### Added
+- POS Orders tabs by origin (#271), staff names need restiq-backend#163:
+  - **Tabs** for All, Dine-in, Counter, QR and Kiosk, each with a count and its own columns (table or token, cashier or owner, guests for QR, status, kitchen state, age, items, total). Kiosk orders no longer show as counter orders, and QR orders are told apart from unowned table orders.
+  - **Readable cells:** staff names instead of raw ids, "Unclaimed" instead of a blank server, ages as "10d 10h".
+  - **Abandoned orders** (open, empty, 24h+) are hidden behind a "Show abandoned" toggle with a count.
+  - The list now refreshes every 15 seconds. Taking over an unclaimed QR order needs no confirmation dialog.
 - POS live service screen (#268), needs restiq-backend#162 for the kitchen states:
   - **One nav shell:** a left rail on tablets and desktops, a bottom tab bar on phones - Floor, Counter, Orders, Shift, Status. The header text links are gone, and the table map and counter now sit inside the shell.
   - **Live floor:** each table shows its state (Available, Taking order, In kitchen, Ready to serve, Served, QR order), how long it has been open (red after 60 minutes), the running total, and a "You" chip on your own tables. It refreshes every 15 seconds without flashing.
