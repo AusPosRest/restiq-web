@@ -11,11 +11,13 @@
 // Both use the same five-state pattern (skeleton/error/loaded) as every
 // other /pos screen (usePosLoad).
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { ComboPicker, type ComboPickerConfirmValue } from "@/components/combo-picker";
 import { combosFor, type ComboMenuView } from "@/lib/combo";
-import { addComboLine, addOrderLine, PosApiError, removeOrderLine, sendOrderToKitchen, updateOrderLineQuantity } from "../../api";
+import { addComboLine, addOrderLine, PosApiError, releaseOrder, removeOrderLine, sendOrderToKitchen, updateOrderLineQuantity } from "../../api";
 import { LoadErrorPanel, Skeleton } from "../../data-states";
 import { usePosLoad } from "../../use-pos-load";
 import { ModifierSheet, type ModifierSheetConfirmValue } from "./modifier-sheet";
@@ -74,6 +76,9 @@ function OrderTakingLoaded({
   const [busyLineId, setBusyLineId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [sendingToKitchen, setSendingToKitchen] = useState(false);
+  const [releasing, setReleasing] = useState(false);
+  const router = useRouter();
+  const canRelease = order.tableId !== null && order.status === "open" && order.lines.length === 0 && order.ownerStaffName === currentStaffId;
 
   const sortedCategories = useMemo(() => [...menu.categories].sort((a, b) => a.sortOrder - b.sortOrder), [menu.categories]);
   const effectiveCategoryId = selectedCategoryId ?? sortedCategories[0]?.id ?? null;
@@ -182,16 +187,31 @@ function OrderTakingLoaded({
       .finally(() => setSendingToKitchen(false));
   }
 
+  function handleRelease() {
+    setReleasing(true);
+    setActionError(null);
+    releaseOrder(orderId)
+      .then(() => router.push("/pos/table-map"))
+      .catch((error: unknown) => {
+        setActionError(errorMessage(error, "Couldn't release this table."));
+        setReleasing(false);
+      });
+  }
+
   return (
-    <div data-testid="order-taking-view" className="flex flex-1 flex-col">
+    <div data-testid="order-taking-view" className="flex min-h-0 flex-1 flex-col">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border/60 px-4 py-3 sm:px-6">
         <div>
-          <p className="font-headline text-lg font-bold text-primary">RESTIQ POS</p>
           <p className="font-label text-xs font-semibold uppercase tracking-wider text-muted-foreground">{orderOriginLabel(order)}</p>
         </div>
         <Link href="/pos/table-map" data-testid="back-to-table-map" className="text-sm text-primary underline-offset-4 hover:underline">
           ← Back to table map
         </Link>
+        {canRelease && (
+          <Button data-testid="release-table" variant="outline" size="sm" disabled={releasing} onClick={handleRelease}>
+            Release table
+          </Button>
+        )}
         <div className="relative ml-auto w-80 max-w-full">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <input

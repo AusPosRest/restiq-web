@@ -22,6 +22,8 @@ export interface TableQuickPanelProps {
   onOpen: () => void;
   onTakeOver: () => void;
   onMarkServed?: () => void;
+  /** Only passed for an owned, unsent order with no items - frees the table. */
+  onRelease?: () => void;
 }
 
 /** Color is never the only signal - FLOOR_TILE_STATE_LABEL's text always renders alongside this. */
@@ -35,7 +37,7 @@ const STATE_TEXT_CLASS: Record<FloorTileState, string> = {
 };
 
 export function TableQuickPanel(props: Readonly<TableQuickPanelProps>): JSX.Element {
-  const { tile, busy, onClose, onStart, onOpen, onTakeOver, onMarkServed } = props;
+  const { tile, busy, onClose, onStart, onOpen, onTakeOver, onMarkServed, onRelease } = props;
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -95,7 +97,7 @@ export function TableQuickPanel(props: Readonly<TableQuickPanelProps>): JSX.Elem
           )}
         </div>
 
-        <QuickPanelFooter tile={tile} busy={busy} onStart={onStart} onOpen={onOpen} onTakeOver={onTakeOver} onMarkServed={onMarkServed} />
+        <QuickPanelFooter tile={tile} busy={busy} onStart={onStart} onOpen={onOpen} onTakeOver={onTakeOver} onMarkServed={onMarkServed} onRelease={onRelease} />
       </aside>
     </>
   );
@@ -163,6 +165,7 @@ function QuickPanelFooter({
   onOpen,
   onTakeOver,
   onMarkServed,
+  onRelease,
 }: Readonly<{
   tile: FloorTile;
   busy: boolean;
@@ -170,6 +173,7 @@ function QuickPanelFooter({
   onOpen: () => void;
   onTakeOver: () => void;
   onMarkServed?: () => void;
+  onRelease?: () => void;
 }>) {
   const base =
     tile.state === "available"
@@ -189,6 +193,11 @@ function QuickPanelFooter({
       <Button data-testid={base.testId} variant={showServed ? "secondary" : "default"} disabled={busy} onClick={base.onClick} className="min-h-11 w-full">
         {base.label}
       </Button>
+      {onRelease && (
+        <Button data-testid="quick-panel-release" variant="outline" disabled={busy} onClick={onRelease} className="min-h-11 w-full">
+          Release table
+        </Button>
+      )}
     </footer>
   );
 }

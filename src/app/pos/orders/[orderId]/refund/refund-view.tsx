@@ -119,7 +119,7 @@ function RefundLoaded({
         <Link href={`/pos/orders/${orderId}/settle`} data-testid="back-to-bill" className="text-sm text-primary underline-offset-4 hover:underline">
           ← Back to bill
         </Link>
-        <p className="font-headline text-lg font-bold text-primary">RESTIQ POS · Refund mode</p>
+        <p className="font-headline text-lg font-bold text-primary">Refund mode</p>
       </header>
 
       {creditNote ? (

@@ -12,7 +12,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { markOrderServed, startOrder, transferOrder, PosApiError } from "../../api";
+import { markOrderServed, releaseOrder, startOrder, transferOrder, PosApiError } from "../../api";
 import { LoadErrorPanel, Skeleton } from "../../data-states";
 import { useLiveLoad } from "../../use-live-pos-load";
 import { formatMinor } from "../shift/shift-state";
@@ -142,6 +142,7 @@ function TableMapLoaded({
   );
   const selectedTile = selectedTableId === null ? null : (floorTiles.find((t) => t.table.id === selectedTableId) ?? null);
   const servedOrderId = selectedTile?.orderId ?? null;
+  const releasableOrderId = selectedTile?.isMine && selectedTile.state === "open" && selectedTile.itemCount === 0 ? servedOrderId : null;
   const groups = groupTilesByFloor(filteredTiles);
   const attention = useMemo(() => buildAttention(floorTiles), [floorTiles]);
 
@@ -171,6 +172,18 @@ function TableMapLoaded({
     markOrderServed(orderId)
       .then(onReload)
       .catch((error: unknown) => setActionError(errorMessage(error, "Couldn't mark this table served.")))
+      .finally(() => setBusy(false));
+  }
+
+  function handleRelease(orderId: string) {
+    setBusy(true);
+    setActionError(null);
+    releaseOrder(orderId)
+      .then(() => {
+        setSelectedTableId(null);
+        onReload();
+      })
+      .catch((error: unknown) => setActionError(errorMessage(error, "Couldn't release this table.")))
       .finally(() => setBusy(false));
   }
 
@@ -355,6 +368,7 @@ function TableMapLoaded({
             onOpen={() => runTapAction(selectedTile.table.id)}
             onTakeOver={() => runTapAction(selectedTile.table.id)}
             onMarkServed={servedOrderId ? () => handleMarkServed(servedOrderId) : undefined}
+            onRelease={releasableOrderId ? () => handleRelease(releasableOrderId) : undefined}
           />
         </div>
       )}

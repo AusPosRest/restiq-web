@@ -43,7 +43,7 @@ function stubOutlet(tableEntries: RawTableMapEntry[], orderEntries: RawFloorOrde
     if (url.endsWith(`/pos/api/outlets/${OUTLET_ID}/table-map`)) return jsonResponse(tableEntries);
     if (url.endsWith(`/pos/api/outlets/${OUTLET_ID}/orders`)) return jsonResponse(orderEntries);
     // The quick panel reads the order and menu for its line list - not under test here, so a plain 404.
-    if (url.endsWith("/pos/api/menu") || /\/pos\/api\/orders\/[^/]+$/.test(url)) return jsonResponse({ error: { message: "n/a" } }, 404);
+    if (init?.method === undefined && (url.endsWith("/pos/api/menu") || /\/pos\/api\/orders\/[^/]+$/.test(url))) return jsonResponse({ error: { message: "n/a" } }, 404);
     return handler(url, init);
   });
 }
@@ -355,6 +355,33 @@ describe("TableMap", () => {
     await waitFor(() => {
       const servedCall = fetchMock.mock.calls.find(([url]) => (url as string).endsWith("/orders/order-t4/served"));
       expect((servedCall?.[1] as RequestInit | undefined)?.method).toBe("POST");
+    });
+    expect(push).not.toHaveBeenCalled();
+  });
+  it("releases an empty open table from the quick panel (#274)", async () => {
+    const user = userEvent.setup();
+    const emptyOrder: RawFloorOrder = {
+      id: "order-t4",
+      tableId: "t4",
+      tableLabel: "T4",
+      ownerId: CURRENT_STAFF_ID,
+      status: "open",
+      createdAt: new Date().toISOString(),
+      lines: [],
+    };
+    const fetchMock = stubOutlet(tables(), [emptyOrder], (url, init) => {
+      if (url.endsWith("/pos/api/orders/order-t4") && init?.method === "DELETE") return new Response(null, { status: 204 });
+      throw new Error(`unexpected fetch ${url}`);
+    });
+    renderTableMap();
+    await waitFor(() => expect(screen.getByTestId("table-map")).toBeTruthy());
+
+    await user.click(screen.getByTestId("table-tile-t4"));
+    await user.click(await screen.findByTestId("quick-panel-release"));
+
+    await waitFor(() => {
+      const call = fetchMock.mock.calls.find(([url, init]) => (url as string).endsWith("/pos/api/orders/order-t4") && (init as RequestInit | undefined)?.method === "DELETE");
+      expect(call).toBeTruthy();
     });
     expect(push).not.toHaveBeenCalled();
   });
