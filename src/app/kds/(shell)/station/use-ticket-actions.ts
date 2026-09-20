@@ -7,6 +7,10 @@
 // persistent failure behind silent infinite retries - a still-failing action
 // surfaces its error and stays re-tappable by another tap, same one-tap
 // contract, rather than spinning forever.
+//
+// Issue #281: `optimistic` lets the board take a ticket off screen the moment
+// BUMP is tapped (`onBump`) and put it back if the bump finally fails
+// (`onBumpFailed`), so a tap feels instant instead of waiting on the server.
 import { useRef, useState } from "react";
 import { bumpTicket, KdsApiError, recallTicket, refireTicket, type TicketView } from "../../api";
 
@@ -22,8 +26,13 @@ export interface TicketActions {
   refire: (ticketId: string) => void;
 }
 
+export interface OptimisticBump {
+  onBump: (ticketId: string) => void;
+  onBumpFailed: (ticketId: string) => void;
+}
+
 /** `onSettled` re-polls the board immediately on success (see use-station-queue.ts's `refresh`) so the board updates within this action, not the rest of the 5s interval. */
-export function useTicketActions(onSettled: () => void): TicketActions {
+export function useTicketActions(onSettled: () => void, optimistic?: OptimisticBump): TicketActions {
   const [pendingIds, setPendingIds] = useState<Set<string>>(new Set());
   const [errors, setErrors] = useState<Record<string, string>>({});
   const retried = useRef<Set<string>>(new Set());
@@ -37,7 +46,7 @@ export function useTicketActions(onSettled: () => void): TicketActions {
     });
   }
 
-  function run(ticketId: string, action: (id: string) => Promise<TicketView>) {
+  function run(ticketId: string, action: (id: string) => Promise<TicketView>, onFailed?: (id: string) => void) {
     retried.current.delete(ticketId);
     setErrors((prev) => {
       if (!(ticketId in prev)) return prev;
@@ -60,6 +69,7 @@ export function useTicketActions(onSettled: () => void): TicketActions {
         }
         setPending(ticketId, false);
         setErrors((prev) => ({ ...prev, [ticketId]: error instanceof KdsApiError ? error.message : "The action failed" }));
+        onFailed?.(ticketId);
       }
     }
 
@@ -69,7 +79,10 @@ export function useTicketActions(onSettled: () => void): TicketActions {
   return {
     pendingIds,
     errors,
-    bump: (ticketId) => run(ticketId, bumpTicket),
+    bump: (ticketId) => {
+      optimistic?.onBump(ticketId);
+      run(ticketId, bumpTicket, optimistic?.onBumpFailed);
+    },
     recall: (ticketId) => run(ticketId, recallTicket),
     refire: (ticketId) => run(ticketId, refireTicket),
   };

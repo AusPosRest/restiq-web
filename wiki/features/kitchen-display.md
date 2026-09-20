@@ -347,3 +347,20 @@ read as a loud badge, and none of the four tabs said what it was for.
   `tickets.dtos.ts`/`tickets.controller.ts`/`tickets.service.ts` shapes
   (read directly, not guessed) - not exercised against a live server.
   Flagged for whoever next has a running backend to spot-check.
+
+## Station board redesign (issue #281, part 1)
+
+- **Board is a grid, not a rail.** Station and Bumped render tickets in a CSS grid
+  (`repeat(auto-fill,minmax(18rem,1fr))`), oldest first (top-left), page scrolls vertically only when a
+  wall screen genuinely has more tickets than fit. This supersedes the "horizontally-scrolling rail" and the
+  "tall-ticket continuation columns" simplification above: a tall ticket just makes its own row taller.
+  `TicketCard` has no width of its own; the board sizes it.
+- **Optimistic bump.** `useTicketActions(refresh, { onBump, onBumpFailed })` + `useStationQueue().hide/unhide`:
+  BUMP removes the ticket at once; a hidden id is dropped from the hidden set as soon as a poll no longer lists
+  it (so a later recall shows it again); if the bump still fails after its one retry the ticket returns with its
+  error. Recall on the Bumped tab is not optimistic (it refreshes immediately).
+- **Sound.** `kds-sound.ts` is a module-level store (`localStorage` key `kds:sound`, off by default - browsers
+  only allow audio after a tap and the header toggle is that tap). The station screen chimes when a poll lists a
+  ticket the board had not shown; the first list for a station is the baseline, so opening the screen never chimes.
+- **Header.** Sticky; the tab subtitle line is hidden below `sm` (each tab keeps its explainer as a `title`).
+

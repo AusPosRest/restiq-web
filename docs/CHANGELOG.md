@@ -8,6 +8,12 @@ with the payments epic.
 
 ### Changed
 - **Home page is now a marketing landing page** (#262): what RESTIQ is, the five surfaces (tablet POS, kitchen display, QR ordering, kiosk, owner console), offline-first operation, payments, the four go-live steps and an FAQ, with calls to action into the live demo. The demo portal that used to be the home page (sign-in doors, demo logins, live devices) moved unchanged to **/demo** and is linked from the nav, hero, final call to action and footer. The install-app banner no longer shows on the marketing page.
+- KDS station board redesign (#281, part 1 of 3):
+  - **Responsive board:** tickets sit in a wrapping grid, oldest first, instead of a sideways-scrolling rail - a wall screen shows them all, a tablet wraps, a phone stacks one per row. Bumped uses the same grid.
+  - **Ticket card:** the header band tints with how late the ticket is (blue / yellow / red) with a progress bar toward late, a LATE label once urgent, larger lines, modifiers set off, one big BUMP (dark text on green for contrast).
+  - **Header:** sticky; one row on wide screens, tabs on their own row on a phone; adds a clock and a sound toggle.
+  - **Instant bump:** a bumped ticket leaves the board the moment BUMP is tapped and comes back with its error only if the bump still fails after the automatic retry.
+  - **Sound alert:** optional two-tone chime when a new ticket lands (toggle in the header, remembered per browser, off by default).
 ### Added
 - POS counter (#280): the **Order settled** panel is centred in the free space with its buttons. Leaving the counter (for the invoice, another tab) and coming back shows the same order, settled panel included, instead of starting a new one; it starts a fresh order only after **Start next order** or if the remembered one is gone.
 - POS invoice (#279): **View invoice** / **Print invoice** now open inside the POS (nav rail and shift bar stay), **Back** returns to the screen that opened it instead of always the floor, the Qty / Unit price / Amount columns are spaced, and the nav and shift bar are left off the printout.

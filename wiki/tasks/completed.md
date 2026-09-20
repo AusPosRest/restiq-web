@@ -1,5 +1,11 @@
 # Completed
 
+- **2026-09-20** - KDS station board redesign, part 1 of 3 (issue #281). Header (`kds-header.tsx`): sticky, tabs
+  drop to their own row on phones, clock + sound toggle. Board: responsive grid (`grid-cols-[repeat(auto-fill,minmax(18rem,1fr))]`)
+  on Station and Bumped. `ticket-card.tsx` reworked (ageing band + progress bar, LATE word, bigger lines, big BUMP).
+  `use-station-queue.ts` gains `hide`/`unhide` and `use-ticket-actions.ts` an `optimistic` hook so a bump is instant;
+  new `kds-sound.ts` (chime store) and `use-now.ts` (shared 1s tick). Parts 2-3: Expo Serve hand-off, per-item done, live push.
+
 - **2026-09-19** - POS counter resumes its order and centres the settled panel, issue #280. `counter-view.tsx` keeps the current order id in `sessionStorage` (`restiq.counter-order.<outlet>.<staff>`), reloads it once the menu is in (fresh order if the fetch fails), and the settled panel is `flex-1` centred instead of a fixed `lg:w-80` column.
 
 - **2026-09-19** - POS invoice stays in the shell, issue #279. `pos/bills/layout.tsx` re-exports the (shell) layout (same trick as `orders/layout.tsx`); `bill-invoice-view.tsx` `BackButton` uses `router.back()` (floor only when there is no history) and the line columns get `pl-4` / `whitespace-nowrap`; `PosNav`, `ShiftBar` and the shell wrapper are `print:` hidden / unclipped.
