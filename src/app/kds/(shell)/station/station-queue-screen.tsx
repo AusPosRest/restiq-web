@@ -67,7 +67,12 @@ export function StationQueueScreen({ stationId }: Readonly<{ stationId: string }
 
   function handleTapLine(ticketId: string, lineId: string, ticketQueued: boolean) {
     setLineProgressMap((current) => {
-      const updated = setLineProgress(current, lineId, nextLineProgress(current[lineId]));
+      // Pruning on write (not in an effect) keeps the store bounded without
+      // a cascading render: tapping is the only thing that grows it.
+      const updated = pruneLineProgress(
+        setLineProgress(current, lineId, nextLineProgress(current[lineId])),
+        (tickets ?? []).flatMap((ticket) => ticket.lines.map((line) => line.id)),
+      );
       writeLineProgress(stationId, updated);
       return updated;
     });
@@ -88,20 +93,6 @@ export function StationQueueScreen({ stationId }: Readonly<{ stationId: string }
     shownIds.current = new Set(tickets.map((ticket) => ticket.id));
     if (previous && tickets.some((ticket) => !previous.has(ticket.id))) playChime();
   }, [tickets]);
-
-  // Forget marks for lines that have left the board (ticket bumped or voided).
-  useEffect(() => {
-    if (!tickets) return;
-    setLineProgressMap((current) => {
-      const pruned = pruneLineProgress(
-        current,
-        tickets.flatMap((ticket) => ticket.lines.map((line) => line.id)),
-      );
-      if (Object.keys(pruned).length === Object.keys(current).length) return current;
-      writeLineProgress(stationId, pruned);
-      return pruned;
-    });
-  }, [tickets, stationId]);
 
   const ordered = tickets ? sortOldestFirst(tickets) : null;
 
