@@ -377,3 +377,17 @@ read as a loud badge, and none of the four tabs said what it was for.
   final failure. This supersedes the earlier "No Serve all action" decision above - the endpoint now exists (#162).
 - **Chime** when an order newly becomes ready (first list is the baseline). Same `kds:sound` toggle as new tickets.
 
+## Start -> Ready instead of Bump (issue #283, backend #166)
+
+"Bump" is kitchen jargon nobody outside a kitchen reads, so the UI now has two plain steps. A ticket is `queued` (card says
+NEW), `preparing` (a cook tapped START; card says COOKING) or `bumped` (READY; it leaves the board, Expo sees its station as
+Ready, and it lives on the **Done** tab). The primary button is always the next step: START on a NEW ticket, READY on a
+COOKING one. A NEW ticket also has a small READY (skip START). REMAKE (the old REFIRE) is only offered while cooking, and
+REOPEN (the old RECALL) on Done; the RECALLED banner is now REOPENED. Both taps are optimistic: `useStationQueue().markStarted`
+flips the card to COOKING at once (dropped once a poll shows it preparing or gone, undone via `unmarkStarted` if START finally
+fails) alongside the existing `hide` for READY. Anything that treated `queued` as "still open" (Expo's ageing ticket and
+Waiting-on list) now treats `preparing` the same. Kept on purpose: the `/kds/bumped` route, the `kds-ticket-*-bump` test ids,
+`bumpTicket`/`recallTicket`/`refireTicket` and the `bump` API path - renaming those would be churn with no user-visible gain.
+`startedAt` is optional in the web type so an older backend without the step still works (START just is not offered a
+server state).
+

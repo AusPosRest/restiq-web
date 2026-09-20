@@ -1,5 +1,11 @@
 # Completed
 
+- **2026-09-20** - KDS Start -> Ready instead of Bump, part 3 of 3 (web #283, backend restiq-backend#166). `TicketView.status` gains
+  `preparing` + `startedAt`; `startTicket` in `api.ts`; `ticket-card.tsx` shows NEW / COOKING and the next step as the big button
+  (START, then READY; small READY to skip START; REMAKE only while cooking; REOPEN on Done). `use-station-queue.ts` gains
+  `markStarted`/`unmarkStarted` (instant COOKING) beside `hide`/`unhide`; `use-ticket-actions.ts` gains `start`. Labels renamed
+  (Done tab, REOPENED, "Ready hh:mm"); routes, testids and API paths keep the internal "bump" name.
+
 - **2026-09-20** - KDS Expo hand-off, part 2 of 3 (web issue #282, backend restiq-backend#165). Backend: expo orders carry
   `kitchenState` + `servedAt` (`deriveKitchenState`, via a scoped `pos/orders` barrel). Web: `expo-state.ts` `expoPhase`/`readySince`/
   `splitExpoOrders`; `expo-screen.tsx` splits Ready to serve / Cooking; `expo-order-row.tsx` redesigned with a SERVE button;

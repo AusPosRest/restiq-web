@@ -6,14 +6,17 @@
 //
 // Issue #281 redesign: the header band carries the ageing state (tint + a
 // progress bar toward "urgent"), lines are read-from-a-distance size, and
-// BUMP is the one big target. The card has no width of its own - the board
+// the next step is the one big target. Issue #283: two plain steps instead of
+// "bump" - START (cooking begins, card reads COOKING) then READY (done, goes to
+// Expo). READY is also a small button on a NEW ticket, to skip START.
+// (`onBump`/`-bump` are the API's internal name for READY.) The card has no width of its own - the board
 // (a responsive grid) sizes it, so it fits a phone and a wall screen alike.
 //
 // Color never stands alone (EXPERIENCE.md Accessibility Floor): the ageing
 // state is also carried by the elapsed-time figure itself (it's the number
 // that's growing) plus a LATE word once urgent, and RECALLED/ADD-ON/VOID are
 // always rendered as words.
-import { Check, ShoppingBag, UtensilsCrossed } from "lucide-react";
+import { Check, Flame, Play, ShoppingBag, UtensilsCrossed } from "lucide-react";
 import { ageingLevel, formatElapsed, groupLinesByBatch, orderTypeLabel, ticketDisplayNumber, type AgeingLevel } from "./station-queue-state";
 import type { TicketLineView, TicketView } from "../../api";
 
@@ -66,6 +69,7 @@ export function TicketCard({
   nowMs,
   pending,
   errorMessage,
+  onStart,
   onBump,
   onRecall,
   onRefire,
@@ -77,6 +81,9 @@ export function TicketCard({
   nowMs: number;
   pending: boolean;
   errorMessage: string | null;
+  /** START: cooking began (queued -> preparing). */
+  onStart: () => void;
+  /** READY: the ticket is done. */
   onBump: () => void;
   onRecall: () => void;
   onRefire: () => void;
@@ -109,7 +116,7 @@ export function TicketCard({
     >
       {ticket.recalled && !isBumped && (
         <div data-testid={`kds-ticket-${ticket.id}-recalled-banner`} className="bg-ticket-recalled px-3 py-1 text-center text-xs font-bold tracking-wide text-white">
-          RECALLED
+          REOPENED
         </div>
       )}
 
@@ -122,6 +129,17 @@ export function TicketCard({
             <TypeIcon className="size-4" aria-hidden="true" />
             {orderTypeLabel(ticket)}
           </p>
+          {!isBumped &&
+            (ticket.status === "preparing" ? (
+              <p data-testid={`kds-ticket-${ticket.id}-state`} className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-primary/20 px-2.5 py-0.5 text-xs font-bold tracking-wide text-primary">
+                <Flame className="size-3.5" aria-hidden="true" />
+                COOKING
+              </p>
+            ) : (
+              <p data-testid={`kds-ticket-${ticket.id}-state`} className="mt-2 inline-flex items-center rounded-full bg-ticket-new/20 px-2.5 py-0.5 text-xs font-bold tracking-wide text-ticket-new">
+                NEW
+              </p>
+            ))}
         </div>
         {isBumped ? (
           <p data-testid={`kds-ticket-${ticket.id}-bumped-summary`} className="text-right text-xs font-medium text-muted-foreground">
@@ -175,7 +193,17 @@ export function TicketCard({
       )}
 
       <div className="flex gap-2 p-3 pt-0">
-        {ticket.status === "queued" ? (
+        {isBumped ? (
+          <button
+            type="button"
+            data-testid={`kds-ticket-${ticket.id}-recall`}
+            disabled={pending}
+            onClick={onRecall}
+            className="flex min-h-14 flex-1 items-center justify-center rounded-xl border border-border text-sm font-bold text-foreground transition-colors hover:bg-accent disabled:opacity-50"
+          >
+            REOPEN
+          </button>
+        ) : ticket.status === "preparing" ? (
           <>
             <button
               type="button"
@@ -185,7 +213,7 @@ export function TicketCard({
               className="flex min-h-16 flex-[3] items-center justify-center gap-2 rounded-xl bg-ticket-bumped text-xl font-bold text-black transition-opacity hover:opacity-90 disabled:opacity-50"
             >
               <Check className="size-6" aria-hidden="true" />
-              BUMP
+              READY
             </button>
             <button
               type="button"
@@ -194,19 +222,31 @@ export function TicketCard({
               onClick={onRefire}
               className="flex min-h-16 flex-1 items-center justify-center rounded-xl border border-border text-sm font-semibold text-foreground transition-colors hover:bg-accent disabled:opacity-50"
             >
-              REFIRE
+              REMAKE
             </button>
           </>
         ) : (
-          <button
-            type="button"
-            data-testid={`kds-ticket-${ticket.id}-recall`}
-            disabled={pending}
-            onClick={onRecall}
-            className="flex min-h-14 flex-1 items-center justify-center rounded-xl border border-ticket-recalled text-sm font-bold text-ticket-recalled transition-colors hover:bg-ticket-recalled/10 disabled:opacity-50"
-          >
-            RECALL
-          </button>
+          <>
+            <button
+              type="button"
+              data-testid={`kds-ticket-${ticket.id}-start`}
+              disabled={pending}
+              onClick={onStart}
+              className="flex min-h-16 flex-[3] items-center justify-center gap-2 rounded-xl bg-ticket-new text-xl font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+            >
+              <Play className="size-5" aria-hidden="true" />
+              START
+            </button>
+            <button
+              type="button"
+              data-testid={`kds-ticket-${ticket.id}-bump`}
+              disabled={pending}
+              onClick={onBump}
+              className="flex min-h-16 flex-1 items-center justify-center rounded-xl border border-border text-sm font-semibold text-foreground transition-colors hover:bg-accent disabled:opacity-50"
+            >
+              READY
+            </button>
+          </>
         )}
       </div>
     </article>

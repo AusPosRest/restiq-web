@@ -51,7 +51,7 @@ function mockFetch(queueResponder: () => TicketView[] | "fail") {
       if (result === "fail") return Promise.resolve(jsonResponse({ error: { code: "error", message: "boom" } }, 500));
       return Promise.resolve(jsonResponse(result));
     }
-    if (url.includes("/bump") || url.includes("/recall") || url.includes("/refire")) {
+    if (url.includes("/start") || url.includes("/bump") || url.includes("/recall") || url.includes("/refire")) {
       return Promise.resolve(jsonResponse(ticket({ status: "bumped" })));
     }
     throw new Error(`Unmocked fetch: ${init?.method ?? "GET"} ${url}`);
@@ -100,7 +100,7 @@ describe("StationQueueScreen", () => {
     renderScreen();
 
     await vi.waitFor(() => expect(screen.getByTestId("kds-station-empty")).toBeTruthy());
-    expect(screen.getByTestId("kds-tab-subtitle").textContent).toBe("Tickets for this station, oldest first — bump when plated");
+    expect(screen.getByTestId("kds-tab-subtitle").textContent).toBe("Tickets for this station, oldest first — tap Start when you begin, Ready when it's done");
   });
 
   it("separates ADD-ON batches and strikes through voided lines, from a real-shaped response", async () => {
@@ -123,11 +123,11 @@ describe("StationQueueScreen", () => {
     expect(screen.queryByTestId("kds-line-l2-seat")).toBeNull();
   });
 
-  it("renders the RECALLED banner as real data from ticket.recalled, not local UI memory", async () => {
+  it("renders the REOPENED banner as real data from ticket.recalled, not local UI memory", async () => {
     vi.stubGlobal("fetch", mockFetch(() => [ticket({ recalled: true, recallCount: 1 })]));
     renderScreen();
 
-    await vi.waitFor(() => expect(screen.getByTestId("kds-ticket-t1-recalled-banner").textContent).toContain("RECALLED"));
+    await vi.waitFor(() => expect(screen.getByTestId("kds-ticket-t1-recalled-banner").textContent).toContain("REOPENED"));
   });
 
   it(
@@ -151,14 +151,42 @@ describe("StationQueueScreen", () => {
     20_000,
   );
 
-  it("refire calls the ticket's real endpoint", async () => {
-    const fetchMock = mockFetch(() => [ticket({})]);
+  it("refire (REMAKE) calls the ticket's real endpoint", async () => {
+    const fetchMock = mockFetch(() => [ticket({ status: "preparing" })]);
     vi.stubGlobal("fetch", fetchMock);
     renderScreen();
 
     await vi.waitFor(() => expect(screen.getByTestId("kds-ticket-t1-refire")).toBeTruthy());
     fireEvent.click(screen.getByTestId("kds-ticket-t1-refire"));
     await vi.waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/tickets/t1/refire"))).toBe(true));
+  });
+
+  it("a NEW ticket offers START (and a small READY); a cooking one offers READY and REMAKE, no START (#283)", async () => {
+    vi.stubGlobal("fetch", mockFetch(() => [ticket({ id: "new-one" }), ticket({ id: "cooking-one", status: "preparing", startedAt: "2026-08-29T10:00:00.000Z" })]));
+    renderScreen();
+
+    await vi.waitFor(() => expect(screen.getByTestId("kds-ticket-new-one-start")).toBeTruthy());
+    expect(screen.getByTestId("kds-ticket-new-one-state").textContent).toBe("NEW");
+    expect(screen.getByTestId("kds-ticket-new-one-bump").textContent).toBe("READY");
+    expect(screen.queryByTestId("kds-ticket-new-one-refire")).toBeNull();
+
+    expect(screen.getByTestId("kds-ticket-cooking-one-state").textContent).toContain("COOKING");
+    expect(screen.getByTestId("kds-ticket-cooking-one-bump").textContent).toContain("READY");
+    expect(screen.getByTestId("kds-ticket-cooking-one-refire").textContent).toBe("REMAKE");
+    expect(screen.queryByTestId("kds-ticket-cooking-one-start")).toBeNull();
+  });
+
+  it("START flips the card to COOKING at once and calls the start endpoint (#283)", async () => {
+    const fetchMock = mockFetch(() => [ticket({})]);
+    vi.stubGlobal("fetch", fetchMock);
+    renderScreen();
+
+    await vi.waitFor(() => expect(screen.getByTestId("kds-ticket-t1-start")).toBeTruthy());
+    fireEvent.click(screen.getByTestId("kds-ticket-t1-start"));
+    // Cooking before the server has answered (the mock keeps listing it as queued).
+    expect(screen.getByTestId("kds-ticket-t1-state").textContent).toContain("COOKING");
+    expect(screen.queryByTestId("kds-ticket-t1-start")).toBeNull();
+    await vi.waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/tickets/t1/start"))).toBe(true));
   });
 
   it("bump takes the ticket off the board at once and calls the real endpoint (#281)", async () => {

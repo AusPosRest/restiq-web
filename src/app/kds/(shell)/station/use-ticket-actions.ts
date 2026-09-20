@@ -14,7 +14,7 @@
 // Issue #282: Expo's SERVE (order-level, keyed by order id) rides the same
 // pending/retry/error machinery with its own `onServe`/`onServeFailed` pair.
 import { useRef, useState } from "react";
-import { bumpTicket, recallTicket, refireTicket, serveOrder } from "../../api";
+import { bumpTicket, recallTicket, refireTicket, serveOrder, startTicket } from "../../api";
 
 const RETRY_DELAY_MS = 2_000;
 
@@ -23,6 +23,8 @@ export interface TicketActions {
   pendingIds: ReadonlySet<string>;
   /** Ticket id -> the message from the most recent failed attempt, cleared on the next tap. */
   errors: Readonly<Record<string, string>>;
+  /** START: cooking began. (`bump` is READY - the internal name kept from the API.) */
+  start: (ticketId: string) => void;
   bump: (ticketId: string) => void;
   recall: (ticketId: string) => void;
   refire: (ticketId: string) => void;
@@ -31,6 +33,8 @@ export interface TicketActions {
 }
 
 export interface OptimisticActions {
+  onStart?: (ticketId: string) => void;
+  onStartFailed?: (ticketId: string) => void;
   onBump?: (ticketId: string) => void;
   onBumpFailed?: (ticketId: string) => void;
   onServe?: (orderId: string) => void;
@@ -85,6 +89,10 @@ export function useTicketActions(onSettled: () => void, optimistic?: OptimisticA
   return {
     pendingIds,
     errors,
+    start: (ticketId) => {
+      optimistic?.onStart?.(ticketId);
+      run(ticketId, startTicket, optimistic?.onStartFailed);
+    },
     bump: (ticketId) => {
       optimistic?.onBump?.(ticketId);
       run(ticketId, bumpTicket, optimistic?.onBumpFailed);

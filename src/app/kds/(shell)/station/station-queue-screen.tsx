@@ -50,8 +50,13 @@ export function StationQueueScreen({ stationId }: Readonly<{ stationId: string }
   const stationName = stationId === "unrouted" ? "Unrouted" : (station?.name ?? "Station");
   const ageingThresholdMinutes = station?.ageingThresholdMinutes ?? 10;
 
-  const { loading, tickets, failed, lastUpdatedAt, refresh, hide, unhide } = useStationQueue(outlet.id, stationId);
-  const { pendingIds, errors, bump, recall, refire } = useTicketActions(refresh, { onBump: hide, onBumpFailed: unhide });
+  const { loading, tickets, failed, lastUpdatedAt, refresh, hide, unhide, markStarted, unmarkStarted } = useStationQueue(outlet.id, stationId);
+  const { pendingIds, errors, start, bump, recall, refire } = useTicketActions(refresh, {
+    onStart: markStarted,
+    onStartFailed: unmarkStarted,
+    onBump: hide,
+    onBumpFailed: unhide,
+  });
 
   // Chime when a ticket appears that this board hasn't shown yet. The first
   // list for a station is the baseline (no chime for what was already there).
@@ -113,6 +118,7 @@ export function StationQueueScreen({ stationId }: Readonly<{ stationId: string }
               nowMs={nowMs}
               pending={pendingIds.has(ticket.id)}
               errorMessage={errors[ticket.id] ?? null}
+              onStart={() => start(ticket.id)}
               onBump={() => bump(ticket.id)}
               onRecall={() => recall(ticket.id)}
               onRefire={() => refire(ticket.id)}

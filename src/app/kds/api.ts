@@ -68,8 +68,11 @@ export interface TicketView {
   stationName: string | null;
   tableLabel: string | null;
   tokenNumber: number | null;
-  status: "queued" | "bumped";
+  /** "preparing" = a cook tapped START (restiq-backend#166). "bumped" is the internal name for READY. */
+  status: "queued" | "preparing" | "bumped";
   firedAt: string;
+  /** When START was tapped. Optional so an older backend (no preparing step) still works. */
+  startedAt?: string | null;
   bumpedAt: string | null;
   recallCount: number;
   recalled: boolean;
@@ -149,6 +152,12 @@ export function bumpedTickets(outletId: string): Promise<BumpedTicketView[]> {
   return kdsApi<BumpedTicketView[]>(`outlets/${encodeURIComponent(outletId)}/bumped`);
 }
 
+/** START: the cook began preparing this ticket (queued -> preparing). */
+export function startTicket(ticketId: string): Promise<TicketView> {
+  return kdsApi<TicketView>(`tickets/${encodeURIComponent(ticketId)}/start`, { method: "POST" });
+}
+
+/** READY (the backend calls it bump): the ticket is done, its station is ready for Expo. */
 export function bumpTicket(ticketId: string): Promise<TicketView> {
   return kdsApi<TicketView>(`tickets/${encodeURIComponent(ticketId)}/bump`, { method: "POST" });
 }

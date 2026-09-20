@@ -30,7 +30,7 @@ function formatClockTime(iso: string): string {
  */
 export function formatBumpedSummary(ticket: Pick<BumpedTicketView, "firedAt" | "bumpedAt">): string {
   const bumpedAtIso = ticket.bumpedAt ?? ticket.firedAt;
-  return `Bumped ${formatClockTime(bumpedAtIso)} · took ${formatElapsed(ticket.firedAt, Date.parse(bumpedAtIso))}`;
+  return `Ready ${formatClockTime(bumpedAtIso)} · took ${formatElapsed(ticket.firedAt, Date.parse(bumpedAtIso))}`;
 }
 
 /**
@@ -41,5 +41,5 @@ export function formatBumpedSummary(ticket: Pick<BumpedTicketView, "firedAt" | "
 export function formatRecallSummary(recallHistory: string[]): string | null {
   if (recallHistory.length === 0) return null;
   const last = recallHistory[recallHistory.length - 1];
-  return `Recalled ${recallHistory.length}× · last ${formatClockTime(last)}`;
+  return `Reopened ${recallHistory.length}× · last ${formatClockTime(last)}`;
 }
