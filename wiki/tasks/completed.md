@@ -1,5 +1,10 @@
 # Completed
 
+- **2026-09-20** - KDS Expo hand-off, part 2 of 3 (web issue #282, backend restiq-backend#165). Backend: expo orders carry
+  `kitchenState` + `servedAt` (`deriveKitchenState`, via a scoped `pos/orders` barrel). Web: `expo-state.ts` `expoPhase`/`readySince`/
+  `splitExpoOrders`; `expo-screen.tsx` splits Ready to serve / Cooking; `expo-order-row.tsx` redesigned with a SERVE button;
+  `use-expo-board.ts` gains `hide`/`unhide`/`refresh`; `use-ticket-actions.ts` gains `serve` (POS `orders/:id/served`).
+
 - **2026-09-20** - KDS station board redesign, part 1 of 3 (issue #281). Header (`kds-header.tsx`): sticky, tabs
   drop to their own row on phones, clock + sound toggle. Board: responsive grid (`grid-cols-[repeat(auto-fill,minmax(18rem,1fr))]`)
   on Station and Bumped. `ticket-card.tsx` reworked (ageing band + progress bar, LATE word, bigger lines, big BUMP).

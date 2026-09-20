@@ -7,6 +7,8 @@
 // wiring"). No request bodies on bump/recall/refire and no actor
 // attribution anywhere in this API - an approved decision (SPEC open
 // question resolved "no" - shared station screen, FR-34), not an omission.
+import { posApi } from "../pos/api";
+
 export class KdsApiError extends Error {
   constructor(
     message: string,
@@ -91,6 +93,9 @@ export interface ExpoOrderView {
   tokenNumber: number | null;
   stations: ExpoStationEntryView[];
   waitingOn: TicketLineView[];
+  /** restiq-backend#165: 'cooking' | 'ready' | 'served' (same derivation as the POS floor). Optional so an older backend still works - expo-state.ts's `expoPhase` falls back to the stations' readiness. */
+  kitchenState?: "none" | "cooking" | "ready" | "served";
+  servedAt?: string | null;
 }
 
 /** GET /kitchen/v1/outlets/:outletId/stations - the station-picker list. */
@@ -156,4 +161,14 @@ export function recallTicket(ticketId: string): Promise<TicketView> {
 
 export function refireTicket(ticketId: string): Promise<TicketView> {
   return kdsApi<TicketView>(`tickets/${encodeURIComponent(ticketId)}/refire`, { method: "POST" });
+}
+
+/**
+ * Marks an order served - the same POS action the floor's "Mark served" uses
+ * (restiq-backend#162, `POST /pos/v1/orders/:id/served`), reached through the
+ * shared pos session. The table flips to Served on the POS floor and the
+ * order drops off Expo.
+ */
+export function serveOrder(orderId: string): Promise<unknown> {
+  return posApi<unknown>(`orders/${encodeURIComponent(orderId)}/served`, { method: "POST" });
 }

@@ -2,11 +2,14 @@
 // and the Waiting-On panel rendering from the real ExpoOrderView shape,
 // readiness chips flipping with bump state, and stale-board-on-poll-failure
 // (same convention as station-queue-screen.test.tsx).
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { KdsOutletProvider } from "../../kds-outlet-context";
 import type { ExpoOrderView, TicketLineView, TicketView } from "../../api";
+import { playChime } from "../../kds-sound";
 import { ExpoScreen } from "./expo-screen";
+
+vi.mock("../../kds-sound", async (importActual) => ({ ...(await importActual<typeof import("../../kds-sound")>()), playChime: vi.fn() }));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn() }),
@@ -88,6 +91,26 @@ function mockFetch(expoResponder: () => ExpoOrderView[] | "fail") {
     }
     throw new Error(`Unmocked fetch: ${url}`);
   });
+}
+
+function readyOrder(overrides: Partial<ExpoOrderView> = {}): ExpoOrderView {
+  const bumped = ticket({ id: "t-ready", status: "bumped", bumpedAt: "2026-08-29T10:03:00.000Z", lines: [line({ id: "l-ready" })] });
+  return {
+    orderId: "order-1",
+    tableLabel: "T4",
+    tokenNumber: 1035,
+    stations: [{ stationId: "tandoor", stationName: "Tandoor", ready: true, tickets: [bumped] }],
+    waitingOn: [],
+    kitchenState: "ready",
+    servedAt: null,
+    ...overrides,
+  };
+}
+
+/** Like mockFetch, but the served endpoint answers via `serveResponder` (default: ok). */
+function mockFetchWithServe(expoResponder: () => ExpoOrderView[], serveResponder: () => Response = () => jsonResponse({})) {
+  const inner = mockFetch(expoResponder);
+  return vi.fn((input: RequestInfo | URL) => (String(input).includes("/served") ? Promise.resolve(serveResponder()) : inner(input)));
 }
 
 function renderScreen() {
@@ -193,5 +216,67 @@ describe("ExpoScreen", () => {
 
     await vi.waitFor(() => expect(screen.getByTestId("kds-expo-empty")).toBeTruthy());
     expect(screen.getByTestId("kds-tab-subtitle").textContent).toBe("Everything across stations that's ready to go out");
+  });
+
+  it("puts a fully ready order under Ready to serve with a SERVE button and cooking orders under Cooking (#282)", async () => {
+    vi.stubGlobal("fetch", mockFetchWithServe(() => [readyOrder(), { ...twoStationOrder(), orderId: "order-2" }]));
+    renderScreen();
+
+    const readySection = await vi.waitFor(() => screen.getByTestId("kds-expo-ready"));
+    expect(within(readySection).getByTestId("kds-expo-order-order-1")).toBeTruthy();
+    expect(within(readySection).getByTestId("kds-expo-order-order-1-serve")).toBeTruthy();
+    const cookingSection = screen.getByTestId("kds-expo-cooking");
+    expect(within(cookingSection).getByTestId("kds-expo-order-order-2")).toBeTruthy();
+    expect(screen.queryByTestId("kds-expo-order-order-2-serve")).toBeNull();
+  });
+
+  it("SERVE takes the order off the board at once and calls the served endpoint (#282)", async () => {
+    let served = false;
+    const inner = mockFetchWithServe(() => (served ? [readyOrder({ kitchenState: "served" })] : [readyOrder()]));
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      if (String(input).includes("/served")) served = true;
+      return inner(input);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderScreen();
+
+    await vi.waitFor(() => expect(screen.getByTestId("kds-expo-order-order-1-serve")).toBeTruthy());
+    fireEvent.click(screen.getByTestId("kds-expo-order-order-1-serve"));
+    expect(screen.queryByTestId("kds-expo-order-order-1")).toBeNull();
+    await vi.waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/pos/api/orders/order-1/served"))).toBe(true));
+  });
+
+  it("does not show served orders (#282)", async () => {
+    vi.stubGlobal("fetch", mockFetchWithServe(() => [readyOrder({ kitchenState: "served", servedAt: "2026-08-29T10:04:00.000Z" })]));
+    renderScreen();
+
+    await vi.waitFor(() => expect(screen.getByTestId("kds-expo-empty")).toBeTruthy());
+    expect(screen.queryByTestId("kds-expo-order-order-1")).toBeNull();
+  });
+
+  it("puts the order back with its error when the serve keeps failing (#282)", async () => {
+    vi.stubGlobal("fetch", mockFetchWithServe(() => [readyOrder()], () => jsonResponse({ error: { code: "error", message: "boom" } }, 500)));
+    renderScreen();
+
+    await vi.waitFor(() => expect(screen.getByTestId("kds-expo-order-order-1-serve")).toBeTruthy());
+    fireEvent.click(screen.getByTestId("kds-expo-order-order-1-serve"));
+    expect(screen.queryByTestId("kds-expo-order-order-1")).toBeNull();
+
+    await vi.advanceTimersByTimeAsync(2_500);
+    await vi.waitFor(() => expect(screen.getByTestId("kds-expo-order-order-1-error").textContent).toContain("boom"));
+  });
+
+  it("chimes when an order becomes ready after the first load, not for ones already ready (#282)", async () => {
+    vi.mocked(playChime).mockClear();
+    let board = [readyOrder({ orderId: "order-1" }), { ...twoStationOrder(), orderId: "order-2" }];
+    vi.stubGlobal("fetch", mockFetchWithServe(() => board));
+    renderScreen();
+
+    await vi.waitFor(() => expect(screen.getByTestId("kds-expo-order-order-2")).toBeTruthy());
+    expect(playChime).not.toHaveBeenCalled();
+
+    board = [readyOrder({ orderId: "order-1" }), readyOrder({ orderId: "order-2" })];
+    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.waitFor(() => expect(playChime).toHaveBeenCalledTimes(1));
   });
 });
