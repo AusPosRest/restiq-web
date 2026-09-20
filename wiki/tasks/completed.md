@@ -1,5 +1,9 @@
 # Completed
 
+- **2026-09-20** - KDS Expo shows status only (issue #284). `expo-order-row.tsx` header is a Cooking / Ready status (testid `-status`,
+  replaces `-elapsed`), neutral frame while cooking; `waiting-on-panel.tsx` drops its clocks and ageing colours; `expo-screen.tsx` no
+  longer loads stations (no thresholds needed). Ageing stays on the station board.
+
 - **2026-09-20** - KDS Expo hand-off, part 2 of 3 (web issue #282, backend restiq-backend#165). Backend: expo orders carry
   `kitchenState` + `servedAt` (`deriveKitchenState`, via a scoped `pos/orders` barrel). Web: `expo-state.ts` `expoPhase`/`readySince`/
   `splitExpoOrders`; `expo-screen.tsx` splits Ready to serve / Cooking; `expo-order-row.tsx` redesigned with a SERVE button;

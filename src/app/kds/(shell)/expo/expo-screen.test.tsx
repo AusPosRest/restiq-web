@@ -182,7 +182,7 @@ describe("ExpoScreen", () => {
     renderScreen();
 
     await vi.waitFor(() => expect(screen.getByTestId("kds-expo-order-order-1").getAttribute("data-ready")).toBe("true"));
-    expect(screen.getByTestId("kds-expo-order-order-1-elapsed").textContent).toContain("Ready");
+    expect(screen.getByTestId("kds-expo-order-order-1-status").textContent).toContain("Ready");
   });
 
   it("keeps the stale board on screen and shows the reconnecting notice when a poll fails", async () => {

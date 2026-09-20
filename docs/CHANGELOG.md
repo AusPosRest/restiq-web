@@ -7,6 +7,7 @@ with the payments epic.
 ## [Unreleased]
 
 ### Changed
+- KDS Expo shows status only (#284): each order reads **Cooking** or **Ready** (grey / green), and the Waiting-on panel lists items with their station and order - no running clocks, no LATE, no red. A stale order no longer reads "11143:39 LATE". Ageing clocks stay on the station board.
 - KDS Expo hand-off (#282, part 2 of 3; needs backend restiq-backend#165):
   - **Ready to serve / Cooking:** Expo splits orders into the ones still cooking and the ones with every station bumped. Ready orders sit on top, longest-waiting first, with how long they have been waiting.
   - **SERVE button:** one tap marks the order served (the same action as Mark served on the POS floor, so the table flips to Served there), the order leaves the board at once and comes back with its error only if the serve still fails after the automatic retry. Served orders stay off the board; a recall that puts an order back to cooking brings it back.
