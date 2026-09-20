@@ -11,8 +11,10 @@
 // Issue #281: `optimistic` lets the board take a ticket off screen the moment
 // BUMP is tapped (`onBump`) and put it back if the bump finally fails
 // (`onBumpFailed`), so a tap feels instant instead of waiting on the server.
+// Issue #282: Expo's SERVE (order-level, keyed by order id) rides the same
+// pending/retry/error machinery with its own `onServe`/`onServeFailed` pair.
 import { useRef, useState } from "react";
-import { bumpTicket, KdsApiError, recallTicket, refireTicket, type TicketView } from "../../api";
+import { bumpTicket, recallTicket, refireTicket, serveOrder } from "../../api";
 
 const RETRY_DELAY_MS = 2_000;
 
@@ -24,15 +26,19 @@ export interface TicketActions {
   bump: (ticketId: string) => void;
   recall: (ticketId: string) => void;
   refire: (ticketId: string) => void;
+  /** Expo only: marks the order served (the id is an order id, not a ticket id). */
+  serve: (orderId: string) => void;
 }
 
-export interface OptimisticBump {
-  onBump: (ticketId: string) => void;
-  onBumpFailed: (ticketId: string) => void;
+export interface OptimisticActions {
+  onBump?: (ticketId: string) => void;
+  onBumpFailed?: (ticketId: string) => void;
+  onServe?: (orderId: string) => void;
+  onServeFailed?: (orderId: string) => void;
 }
 
 /** `onSettled` re-polls the board immediately on success (see use-station-queue.ts's `refresh`) so the board updates within this action, not the rest of the 5s interval. */
-export function useTicketActions(onSettled: () => void, optimistic?: OptimisticBump): TicketActions {
+export function useTicketActions(onSettled: () => void, optimistic?: OptimisticActions): TicketActions {
   const [pendingIds, setPendingIds] = useState<Set<string>>(new Set());
   const [errors, setErrors] = useState<Record<string, string>>({});
   const retried = useRef<Set<string>>(new Set());
@@ -46,7 +52,7 @@ export function useTicketActions(onSettled: () => void, optimistic?: OptimisticB
     });
   }
 
-  function run(ticketId: string, action: (id: string) => Promise<TicketView>, onFailed?: (id: string) => void) {
+  function run(ticketId: string, action: (id: string) => Promise<unknown>, onFailed?: (id: string) => void) {
     retried.current.delete(ticketId);
     setErrors((prev) => {
       if (!(ticketId in prev)) return prev;
@@ -68,7 +74,7 @@ export function useTicketActions(onSettled: () => void, optimistic?: OptimisticB
           return;
         }
         setPending(ticketId, false);
-        setErrors((prev) => ({ ...prev, [ticketId]: error instanceof KdsApiError ? error.message : "The action failed" }));
+        setErrors((prev) => ({ ...prev, [ticketId]: error instanceof Error ? error.message : "The action failed" }));
         onFailed?.(ticketId);
       }
     }
@@ -80,8 +86,12 @@ export function useTicketActions(onSettled: () => void, optimistic?: OptimisticB
     pendingIds,
     errors,
     bump: (ticketId) => {
-      optimistic?.onBump(ticketId);
+      optimistic?.onBump?.(ticketId);
       run(ticketId, bumpTicket, optimistic?.onBumpFailed);
+    },
+    serve: (orderId) => {
+      optimistic?.onServe?.(orderId);
+      run(orderId, serveOrder, optimistic?.onServeFailed);
     },
     recall: (ticketId) => run(ticketId, recallTicket),
     refire: (ticketId) => run(ticketId, refireTicket),

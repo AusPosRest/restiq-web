@@ -364,3 +364,16 @@ read as a loud badge, and none of the four tabs said what it was for.
   ticket the board had not shown; the first list for a station is the baseline, so opening the screen never chimes.
 - **Header.** Sticky; the tab subtitle line is hidden below `sm` (each tab keeps its explainer as a `title`).
 
+## Expo hand-off (issue #282, part 2)
+
+- **Phases.** `expoPhase(order)` = the backend's `kitchenState` (`cooking` / `ready` / `served`, restiq-backend#165 - the
+  same derivation the POS floor uses); an older backend without the field falls back to "every station ready" and
+  never reports served. `splitExpoOrders` drops served orders, puts ready ones first (longest-waiting first, from
+  `readySince` = the latest bump) and cooking ones after (oldest first).
+- **SERVE** calls the POS action `POST /pos/api/orders/:id/served` (`serveOrder` in `api.ts`) through the shared session -
+  so the POS floor tile flips to Served. It rides `useTicketActions().serve` (pending lock, one retry, error text) and is
+  optimistic like BUMP: `useExpoBoard().hide` removes the order at once; a hidden id stays hidden only while the latest
+  poll still lists that order as ready (served, cooking again after a recall, or gone all drop it), `unhide` restores it on
+  final failure. This supersedes the earlier "No Serve all action" decision above - the endpoint now exists (#162).
+- **Chime** when an order newly becomes ready (first list is the baseline). Same `kds:sound` toggle as new tickets.
+

@@ -2,20 +2,27 @@
 
 // K2 Expo View (CAP-3, issue #70) - per-order consolidation across stations
 // plus the Waiting-On sidebar. Copies K1's shell exactly (issue #66's
-// documented convention for K2-K4): the 5s poll (use-expo-board.ts) plus a
-// 1s "now" tick so every clock on screen keeps moving between polls, and
-// the same reconnecting-notice/skeleton/empty-state shapes as
+// documented convention for K2-K4): the 5s poll (use-expo-board.ts) plus the
+// shared 1s "now" tick so every clock on screen keeps moving between polls,
+// and the same reconnecting-notice/skeleton/empty-state shapes as
 // station-queue-screen.tsx - one board, never blank-and-repaint.
-import { useCallback } from "react";
+//
+// Issue #282: the board is the hand-off. "Ready to serve" (every station
+// bumped, longest-waiting first, each with a SERVE button) sits above
+// "Cooking"; served orders drop off. A chime sounds when an order becomes
+// ready (the first list is the baseline, so opening the screen never chimes).
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { AlertTriangle } from "lucide-react";
 import { useKdsOutlet } from "../../kds-outlet-context";
 import { useNow } from "../../use-now";
 import { KdsHeader } from "../kds-header";
 import { Skeleton } from "../../data-states";
 import { listStations, type StationView } from "../../api";
+import { playChime } from "../../kds-sound";
 import { useKdsLoad } from "../../use-kds-load";
+import { useTicketActions } from "../station/use-ticket-actions";
 import { useExpoBoard } from "./use-expo-board";
-import { buildWaitingOnEntries, sortOrdersOldestFirst } from "./expo-state";
+import { buildWaitingOnEntries, splitExpoOrders } from "./expo-state";
 import { ExpoOrderRow } from "./expo-order-row";
 import { WaitingOnPanel } from "./waiting-on-panel";
 
@@ -27,6 +34,7 @@ function timeAgo(lastUpdatedAt: number, nowMs: number): string {
 }
 
 const DEFAULT_AGEING_THRESHOLD_MINUTES = 10;
+const GRID = "grid grid-cols-[repeat(auto-fill,minmax(19rem,1fr))] items-start gap-4";
 
 export function ExpoScreen() {
   const outlet = useKdsOutlet();
@@ -45,9 +53,24 @@ export function ExpoScreen() {
     [stations],
   );
 
-  const { loading, orders, failed, lastUpdatedAt } = useExpoBoard(outlet.id);
-  const ordered = orders ? sortOrdersOldestFirst(orders) : null;
+  const { loading, orders, failed, lastUpdatedAt, refresh, hide, unhide } = useExpoBoard(outlet.id);
+  const { pendingIds, errors, serve } = useTicketActions(refresh, { onServe: hide, onServeFailed: unhide });
+  const { ready, cooking } = useMemo(() => splitExpoOrders(orders ?? []), [orders]);
   const waitingOn = orders ? buildWaitingOnEntries(orders) : [];
+
+  // Chime when an order newly becomes ready to serve.
+  const readyIds = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!orders) {
+      readyIds.current = null;
+      return;
+    }
+    const previous = readyIds.current;
+    readyIds.current = new Set(ready.map((order) => order.orderId));
+    if (previous && ready.some((order) => !previous.has(order.orderId))) playChime();
+  }, [orders, ready]);
+
+  const empty = ready.length === 0 && cooking.length === 0;
 
   return (
     <div className="flex flex-1 flex-col">
@@ -67,14 +90,14 @@ export function ExpoScreen() {
       )}
 
       {loading && (
-        <div data-testid="kds-expo-loading" className="flex flex-1 gap-4 overflow-x-auto p-4">
-          <Skeleton className="h-72 w-80 shrink-0" />
-          <Skeleton className="h-72 w-80 shrink-0" />
-          <Skeleton className="h-72 w-80 shrink-0" />
+        <div data-testid="kds-expo-loading" className={`${GRID} p-4`}>
+          <Skeleton className="h-72" />
+          <Skeleton className="h-72" />
+          <Skeleton className="h-72" />
         </div>
       )}
 
-      {!loading && ordered && ordered.length === 0 && (
+      {!loading && orders && empty && (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
           <p data-testid="kds-expo-empty" className="font-headline text-2xl font-bold text-foreground uppercase">
             Expo
@@ -83,13 +106,44 @@ export function ExpoScreen() {
         </div>
       )}
 
-      {!loading && ordered && ordered.length > 0 && (
-        // Below md (issue #232) the Waiting-on panel stacks under the rail and the column scrolls.
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
-          <div data-testid="kds-expo-rail" className="flex shrink-0 items-start gap-4 overflow-x-auto p-4 md:flex-1 md:shrink">
-            {ordered.map((order) => (
-              <ExpoOrderRow key={order.orderId} order={order} ageingThresholdMinutesFor={ageingThresholdMinutesFor} nowMs={nowMs} />
-            ))}
+      {!loading && orders && !empty && (
+        // Below md (issue #232) the Waiting-on panel stacks under the board; from md it sits beside it.
+        <div className="flex flex-1 flex-col md:flex-row md:items-start">
+          <div data-testid="kds-expo-rail" className="flex min-w-0 flex-1 flex-col gap-6 p-4">
+            {ready.length > 0 && (
+              <section aria-labelledby="kds-expo-ready-title" data-testid="kds-expo-ready">
+                <h2 id="kds-expo-ready-title" className="mb-3 flex items-center gap-2 text-sm font-bold tracking-wide text-ticket-bumped uppercase">
+                  Ready to serve
+                  <span className="rounded-full bg-ticket-bumped/20 px-2 py-0.5 text-xs tabular-nums">{ready.length}</span>
+                </h2>
+                <div className={GRID}>
+                  {ready.map((order) => (
+                    <ExpoOrderRow
+                      key={order.orderId}
+                      order={order}
+                      ageingThresholdMinutesFor={ageingThresholdMinutesFor}
+                      nowMs={nowMs}
+                      pending={pendingIds.has(order.orderId)}
+                      errorMessage={errors[order.orderId] ?? null}
+                      onServe={() => serve(order.orderId)}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+            {cooking.length > 0 && (
+              <section aria-labelledby="kds-expo-cooking-title" data-testid="kds-expo-cooking">
+                <h2 id="kds-expo-cooking-title" className="mb-3 flex items-center gap-2 text-sm font-bold tracking-wide text-muted-foreground uppercase">
+                  Cooking
+                  <span className="rounded-full bg-accent px-2 py-0.5 text-xs tabular-nums">{cooking.length}</span>
+                </h2>
+                <div className={GRID}>
+                  {cooking.map((order) => (
+                    <ExpoOrderRow key={order.orderId} order={order} ageingThresholdMinutesFor={ageingThresholdMinutesFor} nowMs={nowMs} />
+                  ))}
+                </div>
+              </section>
+            )}
           </div>
           <WaitingOnPanel entries={waitingOn} ageingThresholdMinutesFor={ageingThresholdMinutesFor} nowMs={nowMs} />
         </div>

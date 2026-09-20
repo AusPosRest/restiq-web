@@ -17,7 +17,8 @@ import { Check, ShoppingBag, UtensilsCrossed } from "lucide-react";
 import { ageingLevel, formatElapsed, groupLinesByBatch, orderTypeLabel, ticketDisplayNumber, type AgeingLevel } from "./station-queue-state";
 import type { TicketLineView, TicketView } from "../../api";
 
-const LEVEL_STYLE: Record<AgeingLevel, { frame: string; band: string; text: string; bar: string }> = {
+/** Exported so Expo's order cards use the same blue / yellow / red vocabulary. */
+export const LEVEL_STYLE: Record<AgeingLevel, { frame: string; band: string; text: string; bar: string }> = {
   new: { frame: "border-ticket-new/70", band: "bg-ticket-new/15", text: "text-ticket-new", bar: "bg-ticket-new" },
   ageing: { frame: "border-ticket-ageing", band: "bg-ticket-ageing/20", text: "text-ticket-ageing", bar: "bg-ticket-ageing" },
   urgent: { frame: "border-ticket-urgent", band: "bg-ticket-urgent/25", text: "text-ticket-urgent", bar: "bg-ticket-urgent" },

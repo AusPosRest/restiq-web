@@ -115,3 +115,34 @@ function earliestTicketFiredAt(order: Pick<ExpoOrderView, "stations">): string {
   }
   return earliest ?? new Date(0).toISOString();
 }
+
+export type ExpoPhase = "cooking" | "ready" | "served";
+
+/** Where an order is in the hand-off. Uses the backend's `kitchenState` when present (restiq-backend#165); an older backend without it falls back to "every station ready" and never reports served. */
+export function expoPhase(order: Pick<ExpoOrderView, "stations" | "kitchenState">): ExpoPhase {
+  if (order.kitchenState === "served") return "served";
+  if (order.kitchenState === "ready") return "ready";
+  if (order.kitchenState === "cooking") return "cooking";
+  const { ready, total } = readyProgress(order);
+  return total > 0 && ready === total ? "ready" : "cooking";
+}
+
+/** When the last station bumped - how long a ready order has been waiting to go out. Null while anything is still queued. */
+export function readySince(order: Pick<ExpoOrderView, "stations">): string | null {
+  let latest: string | null = null;
+  for (const station of order.stations) {
+    for (const ticket of station.tickets) {
+      if (ticket.status !== "bumped" || !ticket.bumpedAt) continue;
+      if (!latest || Date.parse(ticket.bumpedAt) > Date.parse(latest)) latest = ticket.bumpedAt;
+    }
+  }
+  return latest;
+}
+
+/** Splits the board into the two piles Expo works from: ready orders (longest-waiting first, they need serving) and cooking orders (oldest first). Served orders are dropped. */
+export function splitExpoOrders(orders: ExpoOrderView[]): { ready: ExpoOrderView[]; cooking: ExpoOrderView[] } {
+  const ready = orders.filter((order) => expoPhase(order) === "ready");
+  const cooking = orders.filter((order) => expoPhase(order) === "cooking");
+  const waitingSince = (order: ExpoOrderView) => Date.parse(readySince(order) ?? earliestTicketFiredAt(order));
+  return { ready: ready.sort((a, b) => waitingSince(a) - waitingSince(b)), cooking: sortOrdersOldestFirst(cooking) };
+}

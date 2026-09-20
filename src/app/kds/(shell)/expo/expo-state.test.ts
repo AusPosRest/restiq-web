@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ExpoOrderView, ExpoStationEntryView, TicketLineView, TicketView } from "../../api";
-import { buildWaitingOnEntries, oldestUnbumpedTicket, readyProgress, rollUpItems, sortOrdersOldestFirst } from "./expo-state";
+import { buildWaitingOnEntries, expoPhase, oldestUnbumpedTicket, readyProgress, readySince, rollUpItems, sortOrdersOldestFirst, splitExpoOrders } from "./expo-state";
 
 function line(overrides: Partial<TicketLineView>): TicketLineView {
   return {
@@ -158,5 +158,52 @@ describe("buildWaitingOnEntries", () => {
     const orphan = line({ id: "orphan" });
     const o = order({ stations: [], waitingOn: [orphan] });
     expect(buildWaitingOnEntries([o])).toEqual([]);
+  });
+});
+
+describe("expoPhase (#282)", () => {
+  const cookingStation: ExpoStationEntryView = { stationId: "s1", stationName: "Tandoor", ready: false, tickets: [ticket({})] };
+  const readyStation: ExpoStationEntryView = { stationId: "s1", stationName: "Tandoor", ready: true, tickets: [ticket({ status: "bumped", bumpedAt: "2026-08-29T10:03:00.000Z" })] };
+
+  it("trusts the backend's kitchenState when it is there", () => {
+    expect(expoPhase({ stations: [readyStation], kitchenState: "served" })).toBe("served");
+    expect(expoPhase({ stations: [cookingStation], kitchenState: "ready" })).toBe("ready");
+    expect(expoPhase({ stations: [readyStation], kitchenState: "cooking" })).toBe("cooking");
+  });
+
+  it("falls back to the stations' readiness for an older backend, and never reports served", () => {
+    expect(expoPhase({ stations: [readyStation] })).toBe("ready");
+    expect(expoPhase({ stations: [cookingStation] })).toBe("cooking");
+  });
+});
+
+describe("readySince (#282)", () => {
+  it("is the latest bump across stations, and null while anything is still queued", () => {
+    const early = ticket({ id: "a", status: "bumped", bumpedAt: "2026-08-29T10:02:00.000Z" });
+    const late = ticket({ id: "b", status: "bumped", bumpedAt: "2026-08-29T10:04:00.000Z" });
+    const stations: ExpoStationEntryView[] = [
+      { stationId: "s1", stationName: "A", ready: true, tickets: [early] },
+      { stationId: "s2", stationName: "B", ready: true, tickets: [late] },
+    ];
+    expect(readySince({ stations })).toBe("2026-08-29T10:04:00.000Z");
+    expect(readySince({ stations: [{ stationId: "s3", stationName: "C", ready: false, tickets: [ticket({})] }] })).toBeNull();
+  });
+});
+
+describe("splitExpoOrders (#282)", () => {
+  function order(orderId: string, kitchenState: ExpoOrderView["kitchenState"], bumpedAt: string | null): ExpoOrderView {
+    const t = ticket({ id: `t-${orderId}`, orderId, status: bumpedAt ? "bumped" : "queued", bumpedAt });
+    return { orderId, tableLabel: "T1", tokenNumber: null, stations: [{ stationId: "s1", stationName: "Tandoor", ready: bumpedAt !== null, tickets: [t] }], waitingOn: [], kitchenState };
+  }
+
+  it("drops served orders and puts the longest-waiting ready order first", () => {
+    const { ready, cooking } = splitExpoOrders([
+      order("newer-ready", "ready", "2026-08-29T10:04:00.000Z"),
+      order("cooking", "cooking", null),
+      order("served", "served", "2026-08-29T10:01:00.000Z"),
+      order("older-ready", "ready", "2026-08-29T10:02:00.000Z"),
+    ]);
+    expect(ready.map((o) => o.orderId)).toEqual(["older-ready", "newer-ready"]);
+    expect(cooking.map((o) => o.orderId)).toEqual(["cooking"]);
   });
 });

@@ -7,6 +7,10 @@ with the payments epic.
 ## [Unreleased]
 
 ### Changed
+- KDS Expo hand-off (#282, part 2 of 3; needs backend restiq-backend#165):
+  - **Ready to serve / Cooking:** Expo splits orders into the ones still cooking and the ones with every station bumped. Ready orders sit on top, longest-waiting first, with how long they have been waiting.
+  - **SERVE button:** one tap marks the order served (the same action as Mark served on the POS floor, so the table flips to Served there), the order leaves the board at once and comes back with its error only if the serve still fails after the automatic retry. Served orders stay off the board; a recall that puts an order back to cooking brings it back.
+  - Chime when an order becomes ready (same sound toggle as new tickets). Order cards use the same ageing bands as the station board; the Waiting-on panel stays in view beside the board.
 - KDS station board redesign (#281, part 1 of 3):
   - **Responsive board:** tickets sit in a wrapping grid, oldest first, instead of a sideways-scrolling rail - a wall screen shows them all, a tablet wraps, a phone stacks one per row. Bumped uses the same grid.
   - **Ticket card:** the header band tints with how late the ticket is (blue / yellow / red) with a progress bar toward late, a LATE label once urgent, larger lines, modifiers set off, one big BUMP (dark text on green for contrast).
