@@ -17,6 +17,7 @@
 // that's growing) plus a LATE word once urgent, and RECALLED/ADD-ON/VOID are
 // always rendered as words.
 import { Check, Flame, Play, ShoppingBag, UtensilsCrossed } from "lucide-react";
+import type { LineProgress } from "./line-progress";
 import { ageingLevel, formatElapsed, groupLinesByBatch, orderTypeLabel, ticketDisplayNumber, type AgeingLevel } from "./station-queue-state";
 import type { TicketLineView, TicketView } from "../../api";
 
@@ -32,9 +33,13 @@ export const LEVEL_STYLE: Record<AgeingLevel, { frame: string; band: string; tex
 // the same green" read as an ageing color that never resolved anything).
 const BUMPED_FRAME_CLASSES = "border-border";
 
-function TicketLineRow({ line }: Readonly<{ line: TicketLineView }>) {
-  return (
-    <li data-testid={`kds-line-${line.id}`} className={line.voided ? "text-ticket-urgent" : "text-foreground"}>
+// Issue #287: one item at a time. Tapping a line marks it cooking, tapping
+// again marks it done; a done line dims so what's left to cook reads at a
+// glance. A voided line is not a job, so it stays untappable.
+function TicketLineRow({ line, progress, onTapLine }: Readonly<{ line: TicketLineView; progress: LineProgress; onTapLine?: () => void }>) {
+  const tappable = onTapLine !== undefined && !line.voided;
+  const body = (
+    <>
       <div className={`flex items-start gap-3 ${line.voided ? "line-through decoration-2" : ""}`}>
         <span className="flex h-8 min-w-8 items-center justify-center rounded-md bg-accent px-1.5 font-headline text-lg font-bold tabular-nums">{line.quantity}</span>
         <span className="flex-1 pt-0.5 text-lg leading-snug font-semibold">
@@ -51,6 +56,17 @@ function TicketLineRow({ line }: Readonly<{ line: TicketLineView }>) {
             VOID
           </span>
         )}
+        {!line.voided && progress !== "waiting" && (
+          <span
+            data-testid={`kds-line-${line.id}-progress`}
+            className={`mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold tracking-wide ${
+              progress === "done" ? "bg-ticket-bumped/20 text-ticket-bumped" : "bg-primary/20 text-primary"
+            }`}
+          >
+            {progress === "done" ? <Check className="size-3.5" aria-hidden="true" /> : <Flame className="size-3.5" aria-hidden="true" />}
+            {progress === "done" ? "DONE" : "COOKING"}
+          </span>
+        )}
       </div>
       {line.modifiers.length > 0 && (
         <ul className="mt-1 ml-11 space-y-0.5 border-l-2 border-primary/60 pl-2 text-base text-foreground/85">
@@ -58,6 +74,23 @@ function TicketLineRow({ line }: Readonly<{ line: TicketLineView }>) {
             <li key={modifier.id}>{modifier.name}</li>
           ))}
         </ul>
+      )}
+    </>
+  );
+  return (
+    <li data-testid={`kds-line-${line.id}`} data-progress={progress} className={line.voided ? "text-ticket-urgent" : "text-foreground"}>
+      {tappable ? (
+        <button
+          type="button"
+          data-testid={`kds-line-${line.id}-tap`}
+          aria-pressed={progress !== "waiting"}
+          onClick={onTapLine}
+          className={`w-full rounded-lg px-1 py-0.5 text-left transition-colors hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${progress === "done" ? "opacity-50" : ""}`}
+        >
+          {body}
+        </button>
+      ) : (
+        body
       )}
     </li>
   );
@@ -69,6 +102,8 @@ export function TicketCard({
   nowMs,
   pending,
   errorMessage,
+  lineProgress,
+  onTapLine,
   onStart,
   onBump,
   onRecall,
@@ -81,6 +116,10 @@ export function TicketCard({
   nowMs: number;
   pending: boolean;
   errorMessage: string | null;
+  /** Per-line marks for this ticket (issue #287); {} when nothing is tapped yet. */
+  lineProgress?: Record<string, LineProgress>;
+  /** Tap a line: waiting -> cooking -> done. Omitted on the bumped view, where lines are history. */
+  onTapLine?: (lineId: string) => void;
   /** START: cooking began (queued -> preparing). */
   onStart: () => void;
   /** READY: the ticket is done. */
@@ -179,7 +218,12 @@ export function TicketCard({
             )}
             <ul className="space-y-3">
               {lines.map((line) => (
-                <TicketLineRow key={line.id} line={line} />
+                <TicketLineRow
+                  key={line.id}
+                  line={line}
+                  progress={lineProgress?.[line.id] ?? "waiting"}
+                  onTapLine={isBumped || !onTapLine ? undefined : () => onTapLine(line.id)}
+                />
               ))}
             </ul>
           </div>

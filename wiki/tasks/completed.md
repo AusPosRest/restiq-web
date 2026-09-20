@@ -1,5 +1,10 @@
 # Completed
 
+- **2026-09-20** - KDS per-line progress (issue #287). `line-progress.ts` holds the pure cycle
+  (waiting -> cooking -> done) plus per-station localStorage; `ticket-card.tsx` makes each non-voided line
+  a tap target with a COOKING / DONE chip; `station-queue-screen.tsx` starts the ticket on the first tap and
+  prunes marks for lines that leave the board. Stacked on #283.
+
 - **2026-09-20** - KDS Start -> Ready instead of Bump, part 3 of 3 (web #283, backend restiq-backend#166). `TicketView.status` gains
   `preparing` + `startedAt`; `startTicket` in `api.ts`; `ticket-card.tsx` shows NEW / COOKING and the next step as the big button
   (START, then READY; small READY to skip START; REMAKE only while cooking; REOPEN on Done). `use-station-queue.ts` gains
