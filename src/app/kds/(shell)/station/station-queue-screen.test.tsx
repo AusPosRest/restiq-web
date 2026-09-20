@@ -6,7 +6,10 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { KdsOutletProvider } from "../../kds-outlet-context";
 import type { TicketView } from "../../api";
+import { playChime } from "../../kds-sound";
 import { StationQueueScreen } from "./station-queue-screen";
+
+vi.mock("../../kds-sound", async (importActual) => ({ ...(await importActual<typeof import("../../kds-sound")>()), playChime: vi.fn() }));
 
 // KdsHeader (rendered by StationQueueScreen) calls useRouter() for its
 // sign-out button - mirrors sync-health-table.test.tsx's next/navigation mock.
@@ -148,20 +151,65 @@ describe("StationQueueScreen", () => {
     20_000,
   );
 
-  it("bump/recall/refire call the ticket's real endpoints", async () => {
+  it("refire calls the ticket's real endpoint", async () => {
     const fetchMock = mockFetch(() => [ticket({})]);
+    vi.stubGlobal("fetch", fetchMock);
+    renderScreen();
+
+    await vi.waitFor(() => expect(screen.getByTestId("kds-ticket-t1-refire")).toBeTruthy());
+    fireEvent.click(screen.getByTestId("kds-ticket-t1-refire"));
+    await vi.waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/tickets/t1/refire"))).toBe(true));
+  });
+
+  it("bump takes the ticket off the board at once and calls the real endpoint (#281)", async () => {
+    let bumped = false;
+    const inner = mockFetch(() => (bumped ? [] : [ticket({})]));
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith("/tickets/t1/bump")) bumped = true;
+      return inner(input, init);
+    });
     vi.stubGlobal("fetch", fetchMock);
     renderScreen();
 
     await vi.waitFor(() => expect(screen.getByTestId("kds-ticket-t1-bump")).toBeTruthy());
     fireEvent.click(screen.getByTestId("kds-ticket-t1-bump"));
+    // Gone before the server has answered - no waiting on the round trip.
+    expect(screen.queryByTestId("kds-ticket-t1")).toBeNull();
     await vi.waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/tickets/t1/bump"))).toBe(true));
-    // Bump/refire share one per-ticket pending lock (single tap, no double
-    // submission) - wait for it to clear before the next tap on this ticket.
-    await vi.waitFor(() => expect(screen.getByTestId("kds-ticket-t1-refire").hasAttribute("disabled")).toBe(false));
+  });
 
-    fireEvent.click(screen.getByTestId("kds-ticket-t1-refire"));
-    await vi.waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/tickets/t1/refire"))).toBe(true));
+  it("puts the ticket back with its error when the bump keeps failing (#281)", async () => {
+    const inner = mockFetch(() => [ticket({})]);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+        String(input).endsWith("/tickets/t1/bump") ? Promise.resolve(jsonResponse({ error: { code: "error", message: "boom" } }, 500)) : inner(input, init),
+      ),
+    );
+    renderScreen();
+
+    await vi.waitFor(() => expect(screen.getByTestId("kds-ticket-t1-bump")).toBeTruthy());
+    fireEvent.click(screen.getByTestId("kds-ticket-t1-bump"));
+    expect(screen.queryByTestId("kds-ticket-t1")).toBeNull();
+
+    // One automatic retry after 2s, then it gives up and shows the ticket again.
+    await vi.advanceTimersByTimeAsync(2_500);
+    await vi.waitFor(() => expect(screen.getByTestId("kds-ticket-t1-error").textContent).toContain("boom"));
+  });
+
+  it("chimes for a ticket that arrives after the first load, not for the ones already there (#281)", async () => {
+    vi.mocked(playChime).mockClear();
+    let queue = [ticket({ id: "t1" })];
+    vi.stubGlobal("fetch", mockFetch(() => queue));
+    renderScreen();
+
+    await vi.waitFor(() => expect(screen.getByTestId("kds-ticket-t1")).toBeTruthy());
+    expect(playChime).not.toHaveBeenCalled();
+
+    queue = [ticket({ id: "t1" }), ticket({ id: "t2", firedAt: "2026-08-29T10:00:05.000Z" })];
+    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.waitFor(() => expect(screen.getByTestId("kds-ticket-t2")).toBeTruthy());
+    await vi.waitFor(() => expect(playChime).toHaveBeenCalledTimes(1));
   });
 
   it("keeps the stale board on screen and shows the reconnecting notice when a poll fails", async () => {

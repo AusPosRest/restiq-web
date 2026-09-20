@@ -1,5 +1,11 @@
 # Completed
 
+- **2026-09-20** - KDS station board redesign, part 1 of 3 (issue #281). Header (`kds-header.tsx`): sticky, tabs
+  drop to their own row on phones, clock + sound toggle. Board: responsive grid (`grid-cols-[repeat(auto-fill,minmax(18rem,1fr))]`)
+  on Station and Bumped. `ticket-card.tsx` reworked (ageing band + progress bar, LATE word, bigger lines, big BUMP).
+  `use-station-queue.ts` gains `hide`/`unhide` and `use-ticket-actions.ts` an `optimistic` hook so a bump is instant;
+  new `kds-sound.ts` (chime store) and `use-now.ts` (shared 1s tick). Parts 2-3: Expo Serve hand-off, per-item done, live push.
+
 - **2026-09-15** - Fix: POS text overflow (issue #240). `tender-keypad.tsx`'s method grid is
   `repeat(auto-fit,minmax(6.5rem,1fr))` (two per row in the counter's w-80 column); `bill-summary.tsx`
   lines get `pr-3` column padding and a no-wrap amount so long names wrap.

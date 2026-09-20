@@ -1,33 +1,27 @@
 "use client";
 
-// K1 Station Queue (CAP-2, issue #66) - StationColumnRail: an oldest-left
-// horizontal queue of TicketCards (DESIGN.md). The screen owns exactly two
-// timers: the 5s data poll (use-station-queue.ts) and a 1s "now" tick that
-// recomputes every card's ageing color/elapsed time between polls
-// (EXPERIENCE.md: "ageing color changes are computed client-side from
-// firedAt + thresholds between polls so urgency never waits for a fetch").
-import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle } from "lucide-react";
+// K1 Station Queue (CAP-2, issue #66) - the station board: a responsive grid
+// of TicketCards, oldest first (top-left). Issue #281: a grid instead of a
+// sideways-scrolling rail, so a wall screen shows every ticket at once, a
+// tablet wraps to fewer columns, and a phone stacks one per row.
+// The screen owns two timers: the 5s data poll (use-station-queue.ts) and the
+// shared 1s "now" tick (use-now.ts) that recomputes every card's ageing
+// color/elapsed time between polls (EXPERIENCE.md: "ageing color changes are
+// computed client-side from firedAt + thresholds between polls so urgency
+// never waits for a fetch").
+import { useCallback, useEffect, useRef } from "react";
+import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { useKdsOutlet } from "../../kds-outlet-context";
 import { KdsHeader } from "../kds-header";
 import { Skeleton } from "../../data-states";
 import { listStations, type StationView } from "../../api";
+import { playChime } from "../../kds-sound";
 import { useKdsLoad } from "../../use-kds-load";
+import { useNow } from "../../use-now";
 import { useStationQueue } from "./use-station-queue";
 import { useTicketActions } from "./use-ticket-actions";
 import { sortOldestFirst } from "./station-queue-state";
 import { TicketCard } from "./ticket-card";
-
-const NOW_TICK_MS = 1_000;
-
-function useNow(): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), NOW_TICK_MS);
-    return () => clearInterval(id);
-  }, []);
-  return now;
-}
 
 /** Seconds/minutes-ago phrasing for the reconnecting notice - plain words, per EXPERIENCE.md's one voice exception ("a failed poll... states plainly what happened"). */
 function timeAgo(lastUpdatedAt: number, nowMs: number): string {
@@ -56,8 +50,21 @@ export function StationQueueScreen({ stationId }: Readonly<{ stationId: string }
   const stationName = stationId === "unrouted" ? "Unrouted" : (station?.name ?? "Station");
   const ageingThresholdMinutes = station?.ageingThresholdMinutes ?? 10;
 
-  const { loading, tickets, failed, lastUpdatedAt, refresh } = useStationQueue(outlet.id, stationId);
-  const { pendingIds, errors, bump, recall, refire } = useTicketActions(refresh);
+  const { loading, tickets, failed, lastUpdatedAt, refresh, hide, unhide } = useStationQueue(outlet.id, stationId);
+  const { pendingIds, errors, bump, recall, refire } = useTicketActions(refresh, { onBump: hide, onBumpFailed: unhide });
+
+  // Chime when a ticket appears that this board hasn't shown yet. The first
+  // list for a station is the baseline (no chime for what was already there).
+  const shownIds = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!tickets) {
+      shownIds.current = null;
+      return;
+    }
+    const previous = shownIds.current;
+    shownIds.current = new Set(tickets.map((ticket) => ticket.id));
+    if (previous && tickets.some((ticket) => !previous.has(ticket.id))) playChime();
+  }, [tickets]);
 
   const ordered = tickets ? sortOldestFirst(tickets) : null;
 
@@ -79,15 +86,16 @@ export function StationQueueScreen({ stationId }: Readonly<{ stationId: string }
       )}
 
       {loading && (
-        <div data-testid="kds-station-loading" className="flex flex-1 gap-4 overflow-x-auto p-4">
-          <Skeleton className="h-72 w-72 shrink-0" />
-          <Skeleton className="h-72 w-72 shrink-0" />
-          <Skeleton className="h-72 w-72 shrink-0" />
+        <div data-testid="kds-station-loading" className="grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-4 p-4">
+          <Skeleton className="h-72" />
+          <Skeleton className="h-72" />
+          <Skeleton className="h-72" />
         </div>
       )}
 
       {!loading && ordered && ordered.length === 0 && (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
+          <CheckCircle2 className="size-12 text-ticket-bumped" aria-hidden="true" />
           <p data-testid="kds-station-empty" className="font-headline text-2xl font-bold text-foreground uppercase">
             {stationName}
           </p>
@@ -96,7 +104,7 @@ export function StationQueueScreen({ stationId }: Readonly<{ stationId: string }
       )}
 
       {!loading && ordered && ordered.length > 0 && (
-        <div data-testid="kds-station-rail" className="flex flex-1 items-start gap-4 overflow-x-auto p-4">
+        <div data-testid="kds-station-rail" className="grid flex-1 grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] content-start items-start gap-4 p-4">
           {ordered.map((ticket) => (
             <TicketCard
               key={ticket.id}

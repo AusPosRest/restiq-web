@@ -1,7 +1,7 @@
 "use client";
 
 // K3 Bumped View and Recall (CAP-4, issue #71; clarity pass issue #134) - a
-// horizontal rail of bumped tickets, newest-first (bumped-view-state.ts),
+// grid (issue #281) of bumped tickets, newest-first (bumped-view-state.ts),
 // rendered through the same load-bearing `TicketCard` K1 established (its
 // own header already documents this: "K3 should render this same component
 // against `GET .../bumped` results, not build its own ticket rendering"). A
@@ -12,9 +12,10 @@
 // one-tap-with-retry contract is identical; bump/refire are unreachable for
 // a bumped ticket (TicketCard only renders Recall for `status: "bumped"`) so
 // those two callbacks are no-ops here, never called.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback } from "react";
 import { AlertTriangle } from "lucide-react";
 import { useKdsOutlet } from "../../kds-outlet-context";
+import { useNow } from "../../use-now";
 import { KdsHeader } from "../kds-header";
 import { Skeleton } from "../../data-states";
 import { TicketCard } from "../station/ticket-card";
@@ -22,21 +23,10 @@ import { useTicketActions } from "../station/use-ticket-actions";
 import { useBumpedQueue } from "./use-bumped-queue";
 import { formatBumpedSummary, formatRecallSummary, sortBumpedNewestFirst } from "./bumped-view-state";
 
-const NOW_TICK_MS = 1_000;
-
 // TicketCard's ageing frame/threshold only apply to a `status: "queued"`
 // ticket - every ticket here is bumped, so this value is never actually
 // read, only kept because TicketCard's prop is required.
 const UNUSED_AGEING_THRESHOLD_MINUTES = 10;
-
-function useNow(): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), NOW_TICK_MS);
-    return () => clearInterval(id);
-  }, []);
-  return now;
-}
 
 /** Mirrors station-queue-screen.tsx's identical helper - plain words, no invented precision. */
 function timeAgo(lastUpdatedAt: number, nowMs: number): string {
@@ -73,10 +63,10 @@ export function BumpedViewScreen() {
       )}
 
       {loading && (
-        <div data-testid="kds-bumped-loading" className="flex flex-1 gap-4 overflow-x-auto p-4">
-          <Skeleton className="h-72 w-72 shrink-0" />
-          <Skeleton className="h-72 w-72 shrink-0" />
-          <Skeleton className="h-72 w-72 shrink-0" />
+        <div data-testid="kds-bumped-loading" className="grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-4 p-4">
+          <Skeleton className="h-72" />
+          <Skeleton className="h-72" />
+          <Skeleton className="h-72" />
         </div>
       )}
 
@@ -90,7 +80,7 @@ export function BumpedViewScreen() {
       )}
 
       {!loading && ordered && ordered.length > 0 && (
-        <div data-testid="kds-bumped-rail" className="flex flex-1 items-start gap-4 overflow-x-auto p-4">
+        <div data-testid="kds-bumped-rail" className="grid flex-1 grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] content-start items-start gap-4 p-4">
           {ordered.map((ticket) => (
             <TicketCard
               key={ticket.id}

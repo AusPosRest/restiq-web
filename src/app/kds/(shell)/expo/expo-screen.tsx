@@ -6,9 +6,10 @@
 // 1s "now" tick so every clock on screen keeps moving between polls, and
 // the same reconnecting-notice/skeleton/empty-state shapes as
 // station-queue-screen.tsx - one board, never blank-and-repaint.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback } from "react";
 import { AlertTriangle } from "lucide-react";
 import { useKdsOutlet } from "../../kds-outlet-context";
+import { useNow } from "../../use-now";
 import { KdsHeader } from "../kds-header";
 import { Skeleton } from "../../data-states";
 import { listStations, type StationView } from "../../api";
@@ -17,17 +18,6 @@ import { useExpoBoard } from "./use-expo-board";
 import { buildWaitingOnEntries, sortOrdersOldestFirst } from "./expo-state";
 import { ExpoOrderRow } from "./expo-order-row";
 import { WaitingOnPanel } from "./waiting-on-panel";
-
-const NOW_TICK_MS = 1_000;
-
-function useNow(): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), NOW_TICK_MS);
-    return () => clearInterval(id);
-  }, []);
-  return now;
-}
 
 /** Seconds/minutes-ago phrasing - identical to station-queue-screen.tsx's `timeAgo`. */
 function timeAgo(lastUpdatedAt: number, nowMs: number): string {

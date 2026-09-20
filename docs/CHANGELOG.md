@@ -6,6 +6,14 @@ with the payments epic.
 
 ## [Unreleased]
 
+### Changed
+- KDS station board redesign (#281, part 1 of 3):
+  - **Responsive board:** tickets sit in a wrapping grid, oldest first, instead of a sideways-scrolling rail - a wall screen shows them all, a tablet wraps, a phone stacks one per row. Bumped uses the same grid.
+  - **Ticket card:** the header band tints with how late the ticket is (blue / yellow / red) with a progress bar toward late, a LATE label once urgent, larger lines, modifiers set off, one big BUMP (dark text on green for contrast).
+  - **Header:** sticky; one row on wide screens, tabs on their own row on a phone; adds a clock and a sound toggle.
+  - **Instant bump:** a bumped ticket leaves the board the moment BUMP is tapped and comes back with its error only if the bump still fails after the automatic retry.
+  - **Sound alert:** optional two-tone chime when a new ticket lands (toggle in the header, remembered per browser, off by default).
+
 ### Fixed
 - POS text overflow (#240):
   - **Payment method buttons** (settle and counter) now fit as many as the column holds - two per row in the counter's narrow tender column - so "Card terminal" / "External" no longer spill past their buttons.
