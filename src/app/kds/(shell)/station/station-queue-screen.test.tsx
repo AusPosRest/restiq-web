@@ -95,12 +95,40 @@ describe("StationQueueScreen", () => {
     expect(ids).toEqual(["kds-ticket-oldest", "kds-ticket-middle", "kds-ticket-newest"]);
   });
 
+  it("starts one item at a time: a tap marks the line cooking, a second tap marks it done, and the first tap starts the ticket (#287)", async () => {
+    const twoLines = ticket({
+      lines: [
+        { id: "l1", orderLineId: "ol1", itemId: "i1", itemName: "Tandoori Roti", variantName: null, quantity: 2, seatNumber: null, modifiers: [], addOnBatch: 0, voided: false },
+        { id: "l2", orderLineId: "ol2", itemId: "i2", itemName: "Paneer Tikka", variantName: null, quantity: 1, seatNumber: null, modifiers: [], addOnBatch: 0, voided: false },
+      ],
+    });
+    const fetchMock = mockFetch(() => [twoLines]);
+    vi.stubGlobal("fetch", fetchMock);
+    renderScreen();
+    await vi.waitFor(() => expect(screen.getByTestId("kds-line-l1-tap")).toBeTruthy());
+
+    fireEvent.click(screen.getByTestId("kds-line-l1-tap"));
+    expect(screen.getByTestId("kds-line-l1-progress").textContent).toContain("COOKING");
+    // The other item is untouched - one at a time.
+    expect(screen.queryByTestId("kds-line-l2-progress")).toBeNull();
+    // Starting the first item starts the ticket itself.
+    await vi.waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith(`/tickets/t1/start`))).toBe(true));
+
+    fireEvent.click(screen.getByTestId("kds-line-l1-tap"));
+    expect(screen.getByTestId("kds-line-l1-progress").textContent).toContain("DONE");
+    // Kept on the screen, so the 5s poll and a reload don't wipe it.
+    expect(window.localStorage.getItem("restiq.kds.line-progress.s1")).toContain("done");
+
+    fireEvent.click(screen.getByTestId("kds-line-l1-tap"));
+    expect(screen.queryByTestId("kds-line-l1-progress")).toBeNull();
+  });
+
   it("shows the Station-tab explainer", async () => {
     vi.stubGlobal("fetch", mockFetch(() => []));
     renderScreen();
 
     await vi.waitFor(() => expect(screen.getByTestId("kds-station-empty")).toBeTruthy());
-    expect(screen.getByTestId("kds-tab-subtitle").textContent).toBe("Tickets for this station, oldest first — tap Start when you begin, Ready when it's done");
+    expect(screen.getByTestId("kds-tab-subtitle").textContent).toBe("Tickets for this station, oldest first — tap an item to start just that one, Ready when the ticket's done");
   });
 
   it("separates ADD-ON batches and strikes through voided lines, from a real-shaped response", async () => {

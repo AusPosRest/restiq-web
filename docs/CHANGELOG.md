@@ -6,6 +6,9 @@ with the payments epic.
 
 ## [Unreleased]
 
+### Added
+- **KDS: start one item at a time** (#287). Tap a line on a station ticket to mark it cooking, tap again when that item is done (a third tap undoes it). The first tap also starts the ticket, and the ticket's own START / READY are unchanged. The marks belong to that KDS screen - they survive a reload but aren't shared with other screens, since the backend has no per-line status.
+
 ### Changed
 - KDS: "Bump" is gone, replaced by two plain steps (#283, needs backend restiq-backend#166):
   - **START** on a new ticket (the card then reads COOKING), then **READY** when it is done - READY sends it to Expo as ready to serve. READY is also a small button on a NEW ticket, to skip START. Both update the card instantly.

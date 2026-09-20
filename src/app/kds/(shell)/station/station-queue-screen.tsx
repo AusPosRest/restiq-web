@@ -9,7 +9,7 @@
 // color/elapsed time between polls (EXPERIENCE.md: "ageing color changes are
 // computed client-side from firedAt + thresholds between polls so urgency
 // never waits for a fetch").
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { useKdsOutlet } from "../../kds-outlet-context";
 import { KdsHeader } from "../kds-header";
@@ -21,6 +21,7 @@ import { useNow } from "../../use-now";
 import { useStationQueue } from "./use-station-queue";
 import { useTicketActions } from "./use-ticket-actions";
 import { sortOldestFirst } from "./station-queue-state";
+import { nextLineProgress, pruneLineProgress, readLineProgress, setLineProgress, writeLineProgress, type LineProgressMap } from "./line-progress";
 import { TicketCard } from "./ticket-card";
 
 /** Seconds/minutes-ago phrasing for the reconnecting notice - plain words, per EXPERIENCE.md's one voice exception ("a failed poll... states plainly what happened"). */
@@ -57,6 +58,28 @@ export function StationQueueScreen({ stationId }: Readonly<{ stationId: string }
     onBump: hide,
     onBumpFailed: unhide,
   });
+
+  // One item at a time (issue #287): per-line marks for this screen, kept in
+  // localStorage so the 5s poll and a reload don't wipe what the cook tapped.
+  // Lazy init runs on the client only - this component is "use client" and
+  // the board renders after its first fetch, so there's no SSR mismatch.
+  const [lineProgress, setLineProgressMap] = useState<LineProgressMap>(() => readLineProgress(stationId));
+
+  function handleTapLine(ticketId: string, lineId: string, ticketQueued: boolean) {
+    setLineProgressMap((current) => {
+      // Pruning on write (not in an effect) keeps the store bounded without
+      // a cascading render: tapping is the only thing that grows it.
+      const updated = pruneLineProgress(
+        setLineProgress(current, lineId, nextLineProgress(current[lineId])),
+        (tickets ?? []).flatMap((ticket) => ticket.lines.map((line) => line.id)),
+      );
+      writeLineProgress(stationId, updated);
+      return updated;
+    });
+    // Starting the first item starts the ticket, so the header still reads
+    // COOKING and the server records when work began.
+    if (ticketQueued && !lineProgress[lineId]) start(ticketId);
+  }
 
   // Chime when a ticket appears that this board hasn't shown yet. The first
   // list for a station is the baseline (no chime for what was already there).
@@ -118,6 +141,8 @@ export function StationQueueScreen({ stationId }: Readonly<{ stationId: string }
               nowMs={nowMs}
               pending={pendingIds.has(ticket.id)}
               errorMessage={errors[ticket.id] ?? null}
+              lineProgress={lineProgress}
+              onTapLine={(lineId) => handleTapLine(ticket.id, lineId, ticket.status === "queued")}
               onStart={() => start(ticket.id)}
               onBump={() => bump(ticket.id)}
               onRecall={() => recall(ticket.id)}
