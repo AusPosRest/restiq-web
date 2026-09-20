@@ -3,6 +3,7 @@
 // (restiq-backend#70's tickets.dtos.ts, verified directly) into what
 // ExpoOrderRow/WaitingOnPanel render: per-station item roll-ups, and the
 // order's own ageing state from its oldest not-yet-bumped ticket.
+import type { LineProgress, LineProgressMap } from "../station/line-progress";
 import type { ExpoOrderView, TicketLineView } from "../../api";
 
 /** One consolidated, quantity-summed row inside a station's item roll-up. Voided lines are dropped - a void was never actually going to be served. */
@@ -11,6 +12,8 @@ export interface ExpoRollUpItem {
   itemName: string;
   variantName: string | null;
   quantity: number;
+  /** Every line this row consolidates, so Expo can show the cook's per-item marks (issue #288). */
+  lineIds: string[];
 }
 
 /** Sums quantity across every non-voided line for the same item+variant at one station, across the station's original fire and any ADD-ON batches - the roll-up doesn't care which batch an item arrived in, only whether it's ready. */
@@ -21,8 +24,10 @@ export function rollUpItems(tickets: { lines: TicketLineView[] }[]): ExpoRollUpI
       if (line.voided) continue;
       const key = `${line.itemId}:${line.variantName ?? ""}`;
       const existing = byKey.get(key);
-      if (existing) existing.quantity += line.quantity;
-      else byKey.set(key, { key, itemName: line.itemName, variantName: line.variantName, quantity: line.quantity });
+      if (existing) {
+        existing.quantity += line.quantity;
+        existing.lineIds.push(line.id);
+      } else byKey.set(key, { key, itemName: line.itemName, variantName: line.variantName, quantity: line.quantity, lineIds: [line.id] });
     }
   }
   return [...byKey.values()];
@@ -145,4 +150,11 @@ export function splitExpoOrders(orders: ExpoOrderView[]): { ready: ExpoOrderView
   const cooking = orders.filter((order) => expoPhase(order) === "cooking");
   const waitingSince = (order: ExpoOrderView) => Date.parse(readySince(order) ?? earliestTicketFiredAt(order));
   return { ready: ready.sort((a, b) => waitingSince(a) - waitingSince(b)), cooking: sortOrdersOldestFirst(cooking) };
+}
+
+/** A rolled-up row's state from the cook's per-line marks: done only when every line behind it is done, cooking as soon as one is (issue #288). */
+export function itemProgress(lineIds: readonly string[], map: LineProgressMap): LineProgress {
+  if (lineIds.length > 0 && lineIds.every((id) => map[id] === "done")) return "done";
+  if (lineIds.some((id) => map[id] === "cooking" || map[id] === "done")) return "cooking";
+  return "waiting";
 }

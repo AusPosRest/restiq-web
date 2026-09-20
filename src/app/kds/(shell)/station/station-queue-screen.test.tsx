@@ -128,7 +128,7 @@ describe("StationQueueScreen", () => {
     renderScreen();
 
     await vi.waitFor(() => expect(screen.getByTestId("kds-station-empty")).toBeTruthy());
-    expect(screen.getByTestId("kds-tab-subtitle").textContent).toBe("Tickets for this station, oldest first — tap an item to start just that one, Ready when the ticket's done");
+    expect(screen.getByTestId("kds-tab-subtitle").textContent).toBe("Tickets for this station, oldest first — tap each item as you cook it, then Ready once they are all done");
   });
 
   it("separates ADD-ON batches and strikes through voided lines, from a real-shaped response", async () => {
@@ -189,32 +189,24 @@ describe("StationQueueScreen", () => {
     await vi.waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/tickets/t1/refire"))).toBe(true));
   });
 
-  it("a NEW ticket offers START (and a small READY); a cooking one offers READY and REMAKE, no START (#283)", async () => {
-    vi.stubGlobal("fetch", mockFetch(() => [ticket({ id: "new-one" }), ticket({ id: "cooking-one", status: "preparing", startedAt: "2026-08-29T10:00:00.000Z" })]));
+  it("no big button until every item is done; the last DONE reveals READY (#288)", async () => {
+    const oneLine = ticket({
+      lines: [{ id: "l1", orderLineId: "ol1", itemId: "i1", itemName: "Tandoori Roti", variantName: null, quantity: 2, seatNumber: null, modifiers: [], addOnBatch: 0, voided: false }],
+    });
+    vi.stubGlobal("fetch", mockFetch(() => [oneLine]));
     renderScreen();
 
-    await vi.waitFor(() => expect(screen.getByTestId("kds-ticket-new-one-start")).toBeTruthy());
-    expect(screen.getByTestId("kds-ticket-new-one-state").textContent).toBe("NEW");
-    expect(screen.getByTestId("kds-ticket-new-one-bump").textContent).toBe("READY");
-    expect(screen.queryByTestId("kds-ticket-new-one-refire")).toBeNull();
-
-    expect(screen.getByTestId("kds-ticket-cooking-one-state").textContent).toContain("COOKING");
-    expect(screen.getByTestId("kds-ticket-cooking-one-bump").textContent).toContain("READY");
-    expect(screen.getByTestId("kds-ticket-cooking-one-refire").textContent).toBe("REMAKE");
-    expect(screen.queryByTestId("kds-ticket-cooking-one-start")).toBeNull();
-  });
-
-  it("START flips the card to COOKING at once and calls the start endpoint (#283)", async () => {
-    const fetchMock = mockFetch(() => [ticket({})]);
-    vi.stubGlobal("fetch", fetchMock);
-    renderScreen();
-
-    await vi.waitFor(() => expect(screen.getByTestId("kds-ticket-t1-start")).toBeTruthy());
-    fireEvent.click(screen.getByTestId("kds-ticket-t1-start"));
-    // Cooking before the server has answered (the mock keeps listing it as queued).
-    expect(screen.getByTestId("kds-ticket-t1-state").textContent).toContain("COOKING");
+    await vi.waitFor(() => expect(screen.getByTestId("kds-ticket-t1-remaining")).toBeTruthy());
+    expect(screen.getByTestId("kds-ticket-t1-remaining").textContent).toContain("0 of 1 items done");
+    expect(screen.queryByTestId("kds-ticket-t1-bump")).toBeNull();
     expect(screen.queryByTestId("kds-ticket-t1-start")).toBeNull();
-    await vi.waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/tickets/t1/start"))).toBe(true));
+
+    fireEvent.click(screen.getByTestId("kds-line-l1-tap"));
+    expect(screen.queryByTestId("kds-ticket-t1-bump")).toBeNull();
+
+    fireEvent.click(screen.getByTestId("kds-line-l1-tap"));
+    expect(screen.getByTestId("kds-ticket-t1-bump").textContent).toContain("READY");
+    expect(screen.queryByTestId("kds-ticket-t1-remaining")).toBeNull();
   });
 
   it("bump takes the ticket off the board at once and calls the real endpoint (#281)", async () => {

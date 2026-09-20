@@ -128,6 +128,7 @@ describe("ExpoScreen", () => {
   });
   afterEach(() => {
     cleanup();
+    window.localStorage.clear();
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
@@ -278,5 +279,26 @@ describe("ExpoScreen", () => {
     board = [readyOrder({ orderId: "order-1" }), readyOrder({ orderId: "order-2" })];
     await vi.advanceTimersByTimeAsync(5_000);
     await vi.waitFor(() => expect(playChime).toHaveBeenCalledTimes(1));
+  });
+
+  it("shows the cook's per-item marks from the station screens (#288)", async () => {
+    window.localStorage.setItem("restiq.kds.line-progress.tandoor", JSON.stringify({ "l-naan": "cooking" }));
+    window.localStorage.setItem("restiq.kds.line-progress.curry", JSON.stringify({ "l-butter-chicken": "done" }));
+    vi.stubGlobal("fetch", mockFetch(() => [twoStationOrder()]));
+    renderScreen();
+
+    await vi.waitFor(() => expect(screen.getByTestId("kds-expo-order-order-1-item-naan:-progress")).toBeTruthy());
+    expect(screen.getByTestId("kds-expo-order-order-1-item-naan:-progress").textContent).toContain("COOKING");
+    expect(screen.getByTestId("kds-expo-order-order-1-item-butter-chicken:-progress").textContent).toContain("DONE");
+    // One item still cooking, so the order isn't claiming to be finished.
+    expect(screen.queryByTestId("kds-expo-order-order-1-items-done")).toBeNull();
+  });
+
+  it("says so once every item on the order is marked done (#288)", async () => {
+    window.localStorage.setItem("restiq.kds.line-progress.tandoor", JSON.stringify({ "l-naan": "done", "l-butter-chicken": "done" }));
+    vi.stubGlobal("fetch", mockFetch(() => [twoStationOrder()]));
+    renderScreen();
+
+    await vi.waitFor(() => expect(screen.getByTestId("kds-expo-order-order-1-items-done").textContent).toContain("All items done"));
   });
 });

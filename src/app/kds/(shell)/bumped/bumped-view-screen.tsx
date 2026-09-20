@@ -89,7 +89,6 @@ export function BumpedViewScreen() {
               nowMs={nowMs}
               pending={pendingIds.has(ticket.id)}
               errorMessage={errors[ticket.id] ?? null}
-              onStart={noop}
               onBump={noop}
               onRecall={() => recall(ticket.id)}
               onRefire={noop}
