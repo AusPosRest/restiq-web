@@ -377,3 +377,12 @@ read as a loud badge, and none of the four tabs said what it was for.
   final failure. This supersedes the earlier "No Serve all action" decision above - the endpoint now exists (#162).
 - **Chime** when an order newly becomes ready (first list is the baseline). Same `kds:sound` toggle as new tickets.
 
+## Expo is status-only (issue #284)
+
+Expo shows **Cooking** or **Ready** per order and per station - no elapsed or waiting times, no LATE label, no red. Demo and
+stuck orders can be days old, and a wall of red clocks ("11143:39 LATE") only alarms staff; the ageing clocks and colours
+belong to the station board, where a cook works the queue. This supersedes the K2 note that Expo rows carry an ageing clock
+and the Waiting-On rows their own ageing-coloured clocks. `ExpoOrderRow` / `WaitingOnPanel` therefore take no `nowMs` or
+ageing-threshold props, and the Expo screen no longer fetches stations. Sorting is unchanged (ready: longest-waiting first;
+cooking: oldest first) - it just is not printed.
+

@@ -1,25 +1,24 @@
 "use client";
 
 // K2 Expo View (CAP-3, issue #70) - per-order consolidation across stations
-// plus the Waiting-On sidebar. Copies K1's shell exactly (issue #66's
-// documented convention for K2-K4): the 5s poll (use-expo-board.ts) plus the
-// shared 1s "now" tick so every clock on screen keeps moving between polls,
-// and the same reconnecting-notice/skeleton/empty-state shapes as
-// station-queue-screen.tsx - one board, never blank-and-repaint.
+// plus the Waiting-On sidebar. Copies K1's shell (issue #66's documented
+// convention for K2-K4): the 5s poll (use-expo-board.ts) and the same
+// reconnecting-notice/skeleton/empty-state shapes as station-queue-screen.tsx
+// - one board, never blank-and-repaint. Issue #284: Expo shows status only
+// (Cooking / Ready) - no clocks, no ageing colours; the shared 1s tick is only
+// for the "last updated" age in the reconnecting notice.
 //
 // Issue #282: the board is the hand-off. "Ready to serve" (every station
 // bumped, longest-waiting first, each with a SERVE button) sits above
 // "Cooking"; served orders drop off. A chime sounds when an order becomes
 // ready (the first list is the baseline, so opening the screen never chimes).
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { AlertTriangle } from "lucide-react";
 import { useKdsOutlet } from "../../kds-outlet-context";
 import { useNow } from "../../use-now";
 import { KdsHeader } from "../kds-header";
 import { Skeleton } from "../../data-states";
-import { listStations, type StationView } from "../../api";
 import { playChime } from "../../kds-sound";
-import { useKdsLoad } from "../../use-kds-load";
 import { useTicketActions } from "../station/use-ticket-actions";
 import { useExpoBoard } from "./use-expo-board";
 import { buildWaitingOnEntries, splitExpoOrders } from "./expo-state";
@@ -33,25 +32,11 @@ function timeAgo(lastUpdatedAt: number, nowMs: number): string {
   return `${Math.floor(seconds / 60)}m ${seconds % 60}s ago`;
 }
 
-const DEFAULT_AGEING_THRESHOLD_MINUTES = 10;
 const GRID = "grid grid-cols-[repeat(auto-fill,minmax(19rem,1fr))] items-start gap-4";
 
 export function ExpoScreen() {
   const outlet = useKdsOutlet();
   const nowMs = useNow();
-
-  // Same station lookup as station-queue-screen.tsx, but here it drives
-  // every order row's ageing clock (each ticket ages against its own
-  // station's threshold) instead of a single station's.
-  const loadStations = useCallback(() => listStations(outlet.id), [outlet.id]);
-  const { data: stations } = useKdsLoad(`outlets/${outlet.id}/stations`, loadStations);
-  const ageingThresholdMinutesFor = useCallback(
-    (stationId: string | null): number => {
-      const station = stationId ? stations?.find((s: StationView) => s.id === stationId) : undefined;
-      return station?.ageingThresholdMinutes ?? DEFAULT_AGEING_THRESHOLD_MINUTES;
-    },
-    [stations],
-  );
 
   const { loading, orders, failed, lastUpdatedAt, refresh, hide, unhide } = useExpoBoard(outlet.id);
   const { pendingIds, errors, serve } = useTicketActions(refresh, { onServe: hide, onServeFailed: unhide });
@@ -121,8 +106,6 @@ export function ExpoScreen() {
                     <ExpoOrderRow
                       key={order.orderId}
                       order={order}
-                      ageingThresholdMinutesFor={ageingThresholdMinutesFor}
-                      nowMs={nowMs}
                       pending={pendingIds.has(order.orderId)}
                       errorMessage={errors[order.orderId] ?? null}
                       onServe={() => serve(order.orderId)}
@@ -139,13 +122,13 @@ export function ExpoScreen() {
                 </h2>
                 <div className={GRID}>
                   {cooking.map((order) => (
-                    <ExpoOrderRow key={order.orderId} order={order} ageingThresholdMinutesFor={ageingThresholdMinutesFor} nowMs={nowMs} />
+                    <ExpoOrderRow key={order.orderId} order={order} />
                   ))}
                 </div>
               </section>
             )}
           </div>
-          <WaitingOnPanel entries={waitingOn} ageingThresholdMinutesFor={ageingThresholdMinutesFor} nowMs={nowMs} />
+          <WaitingOnPanel entries={waitingOn} />
         </div>
       )}
     </div>
