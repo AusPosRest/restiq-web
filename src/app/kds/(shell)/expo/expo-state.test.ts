@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ExpoOrderView, ExpoStationEntryView, TicketLineView, TicketView } from "../../api";
-import { buildWaitingOnEntries, expoPhase, oldestUnbumpedTicket, readyProgress, readySince, rollUpItems, sortOrdersOldestFirst, splitExpoOrders } from "./expo-state";
+import { itemProgress, buildWaitingOnEntries, expoPhase, oldestUnbumpedTicket, readyProgress, readySince, rollUpItems, sortOrdersOldestFirst, splitExpoOrders } from "./expo-state";
 
 function line(overrides: Partial<TicketLineView>): TicketLineView {
   return {
@@ -50,7 +50,7 @@ describe("rollUpItems", () => {
       { lines: [line({ id: "l1", itemId: "naan", itemName: "Garlic Naan", quantity: 2, addOnBatch: 0 })] },
       { lines: [line({ id: "l2", itemId: "naan", itemName: "Garlic Naan", quantity: 1, addOnBatch: 1 })] },
     ];
-    expect(rollUpItems(tickets)).toEqual([{ key: "naan:", itemName: "Garlic Naan", variantName: null, quantity: 3 }]);
+    expect(rollUpItems(tickets)).toEqual([{ key: "naan:", itemName: "Garlic Naan", variantName: null, quantity: 3, lineIds: ["l1", "l2"] }]);
   });
 
   it("keeps distinct variants of the same item separate", () => {
@@ -215,5 +215,14 @@ describe("a started (preparing) ticket is still open (#283)", () => {
     expect(oldestUnbumpedTicket({ stations })?.firedAt).toBe(cooking.firedAt);
     const order: ExpoOrderView = { orderId: "o", tableLabel: "T1", tokenNumber: null, stations, waitingOn: cooking.lines };
     expect(buildWaitingOnEntries([order]).map((e) => e.line.id)).toEqual(["lc"]);
+  });
+});
+
+describe("itemProgress", () => {
+  it("is done only when every line behind the row is done, and cooking as soon as one is (#288)", () => {
+    expect(itemProgress(["l1", "l2"], { l1: "done", l2: "done" })).toBe("done");
+    expect(itemProgress(["l1", "l2"], { l1: "done" })).toBe("cooking");
+    expect(itemProgress(["l1"], { l1: "cooking" })).toBe("cooking");
+    expect(itemProgress(["l1"], {})).toBe("waiting");
   });
 });

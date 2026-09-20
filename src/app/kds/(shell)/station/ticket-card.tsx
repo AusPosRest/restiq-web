@@ -6,9 +6,9 @@
 //
 // Issue #281 redesign: the header band carries the ageing state (tint + a
 // progress bar toward "urgent"), lines are read-from-a-distance size, and
-// the next step is the one big target. Issue #283: two plain steps instead of
-// "bump" - START (cooking begins, card reads COOKING) then READY (done, goes to
-// Expo). READY is also a small button on a NEW ticket, to skip START.
+// the next step is the one big target. Issue #288: that target is READY, and
+// it only appears once every item on the ticket is marked done - cooking is
+// started by tapping the items themselves, so there is no START button.
 // (`onBump`/`-bump` are the API's internal name for READY.) The card has no width of its own - the board
 // (a responsive grid) sizes it, so it fits a phone and a wall screen alike.
 //
@@ -16,8 +16,8 @@
 // state is also carried by the elapsed-time figure itself (it's the number
 // that's growing) plus a LATE word once urgent, and RECALLED/ADD-ON/VOID are
 // always rendered as words.
-import { Check, Flame, Play, ShoppingBag, UtensilsCrossed } from "lucide-react";
-import type { LineProgress } from "./line-progress";
+import { Check, Flame, ShoppingBag, UtensilsCrossed } from "lucide-react";
+import { doneCount, type LineProgress } from "./line-progress";
 import { ageingLevel, formatElapsed, groupLinesByBatch, orderTypeLabel, ticketDisplayNumber, type AgeingLevel } from "./station-queue-state";
 import type { TicketLineView, TicketView } from "../../api";
 
@@ -109,7 +109,6 @@ export function TicketCard({
   errorMessage,
   lineProgress,
   onTapLine,
-  onStart,
   onBump,
   onRecall,
   onRefire,
@@ -125,8 +124,6 @@ export function TicketCard({
   lineProgress?: Record<string, LineProgress>;
   /** Tap a line: waiting -> cooking -> done. Omitted on the bumped view, where lines are history. */
   onTapLine?: (lineId: string) => void;
-  /** START: cooking began (queued -> preparing). */
-  onStart: () => void;
   /** READY: the ticket is done. */
   onBump: () => void;
   onRecall: () => void;
@@ -151,6 +148,8 @@ export function TicketCard({
   // Fills as the ticket ages toward "urgent" (2x the station threshold, see ageingLevel).
   const ageingPercent = Math.min(100, Math.max(0, ((nowMs - Date.parse(ticket.firedAt)) / 60_000 / (ageingThresholdMinutes * 2)) * 100));
   const TypeIcon = ticket.tableLabel ? UtensilsCrossed : ShoppingBag;
+  const { done, total } = doneCount(ticket.lines, lineProgress ?? {});
+  const allDone = done === total;
 
   return (
     <article
@@ -252,7 +251,14 @@ export function TicketCard({
           >
             REOPEN
           </button>
-        ) : ticket.status === "preparing" ? (
+        ) : !allDone ? (
+          // Issue #288: no big button while there is still food to cook. The
+          // ticket starts when the first item is tapped, so START is gone;
+          // READY only appears once every item is marked done.
+          <p data-testid={`kds-ticket-${ticket.id}-remaining`} className="flex-1 px-1 py-2 text-sm font-semibold text-muted-foreground">
+            {done} of {total} items done - tap each one as you cook it
+          </p>
+        ) : (
           <>
             <button
               type="button"
@@ -264,40 +270,21 @@ export function TicketCard({
               <Check className="size-6" aria-hidden="true" />
               READY
             </button>
-            <button
-              type="button"
-              data-testid={`kds-ticket-${ticket.id}-refire`}
-              disabled={pending}
-              onClick={onRefire}
-              className="flex min-h-16 flex-1 items-center justify-center rounded-xl border border-border text-sm font-semibold text-foreground transition-colors hover:bg-accent disabled:opacity-50"
-            >
-              REMAKE
-            </button>
-          </>
-        ) : (
-          <>
-            <button
-              type="button"
-              data-testid={`kds-ticket-${ticket.id}-start`}
-              disabled={pending}
-              onClick={onStart}
-              className="flex min-h-16 flex-[3] items-center justify-center gap-2 rounded-xl bg-ticket-new text-xl font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
-            >
-              <Play className="size-5" aria-hidden="true" />
-              START
-            </button>
-            <button
-              type="button"
-              data-testid={`kds-ticket-${ticket.id}-bump`}
-              disabled={pending}
-              onClick={onBump}
-              className="flex min-h-16 flex-1 items-center justify-center rounded-xl border border-border text-sm font-semibold text-foreground transition-colors hover:bg-accent disabled:opacity-50"
-            >
-              READY
-            </button>
+            {ticket.status === "preparing" && (
+              <button
+                type="button"
+                data-testid={`kds-ticket-${ticket.id}-refire`}
+                disabled={pending}
+                onClick={onRefire}
+                className="flex min-h-16 flex-1 items-center justify-center rounded-xl border border-border text-sm font-semibold text-foreground transition-colors hover:bg-accent disabled:opacity-50"
+              >
+                REMAKE
+              </button>
+            )}
           </>
         )}
       </div>
     </article>
   );
 }
+

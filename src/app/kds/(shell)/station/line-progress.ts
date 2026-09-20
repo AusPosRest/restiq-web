@@ -57,3 +57,23 @@ export function writeLineProgress(stationId: string, map: LineProgressMap): void
     // Nothing to do: the marks stay in memory for this screen.
   }
 }
+
+/** Every station's marks on this browser, merged (issue #288: Expo shows the same per-item state the station screen does). */
+export function readAllLineProgress(): LineProgressMap {
+  const merged: LineProgressMap = {};
+  try {
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const key = window.localStorage.key(i);
+      if (key?.startsWith(STORAGE_PREFIX)) Object.assign(merged, readLineProgress(key.slice(STORAGE_PREFIX.length)));
+    }
+  } catch {
+    // Blocked storage: Expo just shows no marks.
+  }
+  return merged;
+}
+
+/** How many of a ticket's real (non-voided) lines are done, and how many there are. A ticket with nothing to cook counts as done. */
+export function doneCount(lines: readonly { id: string; voided: boolean }[], map: LineProgressMap): { done: number; total: number } {
+  const real = lines.filter((line) => !line.voided);
+  return { done: real.filter((line) => map[line.id] === "done").length, total: real.length };
+}

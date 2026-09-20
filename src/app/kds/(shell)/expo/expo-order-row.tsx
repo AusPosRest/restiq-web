@@ -15,26 +15,35 @@
 // station's. Color never stands alone here either (EXPERIENCE.md
 // Accessibility Floor): "Ready"/"Cooking" is always the word on the chip,
 // green is the reinforcement, not the only signal.
-import { CheckCircle2, Check, Clock, ShoppingBag, UtensilsCrossed } from "lucide-react";
+import { CheckCircle2, Check, Clock, Flame, ShoppingBag, UtensilsCrossed } from "lucide-react";
+import type { LineProgressMap } from "../station/line-progress";
 import { orderTypeLabel, ticketDisplayNumber } from "../station/station-queue-state";
-import { readyProgress, rollUpItems } from "./expo-state";
+import { itemProgress, readyProgress, rollUpItems } from "./expo-state";
 import type { ExpoOrderView } from "../../api";
 
 export function ExpoOrderRow({
   order,
   pending = false,
   errorMessage = null,
+  lineProgress = {},
   onServe,
 }: Readonly<{
   order: ExpoOrderView;
   pending?: boolean;
   errorMessage?: string | null;
+  /** The cook's per-item marks from the station screens on this browser (issue #288); {} when there are none. */
+  lineProgress?: LineProgressMap;
   /** Marks the order served. Only rendered as a button once every station is ready. */
   onServe?: () => void;
 }>) {
   const { ready, total } = readyProgress(order);
   const allReady = total > 0 && ready === total;
   const TypeIcon = order.tableLabel ? UtensilsCrossed : ShoppingBag;
+  // Issue #288: every item on every station marked done by a cook, but the
+  // ticket not yet sent to Expo - expo says so rather than leaving the row
+  // looking untouched.
+  const allItems = order.stations.flatMap((station) => rollUpItems(station.tickets));
+  const allItemsDone = !allReady && allItems.length > 0 && allItems.every((item) => itemProgress(item.lineIds, lineProgress) === "done");
 
   return (
     <article
@@ -76,21 +85,47 @@ export function ExpoOrderRow({
                 {station.stationName ?? "Unrouted"} - {station.ready ? "Ready" : "Cooking"}
               </p>
               <ul className="space-y-1.5">
-                {items.map((item) => (
-                  <li key={item.key} data-testid={`kds-expo-order-${order.orderId}-item-${item.key}`} className="flex items-baseline gap-3 text-lg text-foreground">
-                    <span className="min-w-6 text-center font-headline font-bold tabular-nums">{item.quantity}</span>
-                    <span className="flex-1 font-semibold">
-                      {item.itemName}
-                      {item.variantName ? ` (${item.variantName})` : ""}
-                    </span>
-                    {item.comboName && <span className="text-xs font-semibold uppercase text-primary">{item.comboName}</span>}
-                  </li>
-                ))}
+                {items.map((item) => {
+                  const progress = itemProgress(item.lineIds, lineProgress);
+                  return (
+                    <li
+                      key={item.key}
+                      data-testid={`kds-expo-order-${order.orderId}-item-${item.key}`}
+                      data-progress={progress}
+                      className={`flex items-baseline gap-3 text-lg text-foreground ${progress === "done" ? "opacity-60" : ""}`}
+                    >
+                      <span className="min-w-6 text-center font-headline font-bold tabular-nums">{item.quantity}</span>
+                      <span className="flex-1 font-semibold">
+                        {item.itemName}
+                        {item.variantName ? ` (${item.variantName})` : ""}
+                      </span>
+                      {item.comboName && <span className="text-xs font-semibold uppercase text-primary">{item.comboName}</span>}
+                      {progress !== "waiting" && (
+                        <span
+                          data-testid={`kds-expo-order-${order.orderId}-item-${item.key}-progress`}
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold tracking-wide ${
+                            progress === "done" ? "bg-ticket-bumped/20 text-ticket-bumped" : "bg-primary/20 text-primary"
+                          }`}
+                        >
+                          {progress === "done" ? <Check className="size-3.5" aria-hidden="true" /> : <Flame className="size-3.5" aria-hidden="true" />}
+                          {progress === "done" ? "DONE" : "COOKING"}
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           );
         })}
       </div>
+
+      {allItemsDone && (
+        <p data-testid={`kds-expo-order-${order.orderId}-items-done`} className="flex items-center gap-1.5 px-4 pb-1 text-sm font-bold text-ticket-bumped">
+          <CheckCircle2 className="size-4" aria-hidden="true" />
+          All items done
+        </p>
+      )}
 
       <p data-testid={`kds-expo-order-${order.orderId}-progress`} className={`px-4 pb-3 text-sm font-semibold ${allReady ? "text-ticket-bumped" : "text-muted-foreground"}`}>
         {ready} of {total} ready

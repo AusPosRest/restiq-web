@@ -143,7 +143,6 @@ export function StationQueueScreen({ stationId }: Readonly<{ stationId: string }
               errorMessage={errors[ticket.id] ?? null}
               lineProgress={lineProgress}
               onTapLine={(lineId) => handleTapLine(ticket.id, lineId, ticket.status === "queued")}
-              onStart={() => start(ticket.id)}
               onBump={() => bump(ticket.id)}
               onRecall={() => recall(ticket.id)}
               onRefire={() => refire(ticket.id)}

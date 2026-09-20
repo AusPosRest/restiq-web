@@ -32,7 +32,7 @@ const NAV: { mode: KdsMode; label: string; href: string }[] = [
 // what they are"). Kept here, not per-page, so the four modes' copy can
 // never drift out of sync with each other.
 const TAB_SUBTITLES: Record<KdsMode, string> = {
-  station: "Tickets for this station, oldest first — tap an item to start just that one, Ready when the ticket's done",
+  station: "Tickets for this station, oldest first — tap each item as you cook it, then Ready once they are all done",
   expo: "Everything across stations that's ready to go out",
   bumped: "Finished tickets — reopen one if a plate comes back",
   "all-day": "Counts of everything fired today",

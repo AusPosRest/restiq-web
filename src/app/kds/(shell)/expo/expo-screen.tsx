@@ -20,6 +20,7 @@ import { KdsHeader } from "../kds-header";
 import { Skeleton } from "../../data-states";
 import { playChime } from "../../kds-sound";
 import { useTicketActions } from "../station/use-ticket-actions";
+import { readAllLineProgress } from "../station/line-progress";
 import { useExpoBoard } from "./use-expo-board";
 import { buildWaitingOnEntries, splitExpoOrders } from "./expo-state";
 import { ExpoOrderRow } from "./expo-order-row";
@@ -42,6 +43,11 @@ export function ExpoScreen() {
   const { pendingIds, errors, serve } = useTicketActions(refresh, { onServe: hide, onServeFailed: unhide });
   const { ready, cooking } = useMemo(() => splitExpoOrders(orders ?? []), [orders]);
   const waitingOn = orders ? buildWaitingOnEntries(orders) : [];
+  // The cook's per-item marks live in this browser's localStorage, written by
+  // the station screens (issue #287). ponytail: read on every render - the
+  // board already re-renders on the 1s tick, so a few small JSON reads beat a
+  // storage-event subscription. A station on another device shows no marks.
+  const lineProgress = readAllLineProgress();
 
   // Chime when an order newly becomes ready to serve.
   const readyIds = useRef<Set<string> | null>(null);
@@ -108,6 +114,7 @@ export function ExpoScreen() {
                       order={order}
                       pending={pendingIds.has(order.orderId)}
                       errorMessage={errors[order.orderId] ?? null}
+                      lineProgress={lineProgress}
                       onServe={() => serve(order.orderId)}
                     />
                   ))}
@@ -122,7 +129,7 @@ export function ExpoScreen() {
                 </h2>
                 <div className={GRID}>
                   {cooking.map((order) => (
-                    <ExpoOrderRow key={order.orderId} order={order} />
+                    <ExpoOrderRow key={order.orderId} order={order} lineProgress={lineProgress} />
                   ))}
                 </div>
               </section>
