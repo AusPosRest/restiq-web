@@ -34,7 +34,7 @@ const NAV: { mode: KdsMode; label: string; href: string }[] = [
 const TAB_SUBTITLES: Record<KdsMode, string> = {
   station: "Tickets for this station, oldest first — tap each item as you cook it, then Ready once they are all done",
   expo: "Everything across stations that's ready to go out",
-  bumped: "Finished tickets — reopen one if a plate comes back",
+  bumped: "Finished in the last 12 hours — reopen one if a plate comes back",
   "all-day": "Counts of everything fired today",
 };
 

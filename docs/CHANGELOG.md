@@ -10,6 +10,7 @@ with the payments epic.
 - **KDS: start one item at a time** (#287). Tap a line on a station ticket to mark it cooking, tap again when that item is done (a third tap undoes it). The first tap also starts the ticket, and the ticket's own START / READY are unchanged. The marks belong to that KDS screen - they survive a reload but aren't shared with other screens, since the backend has no per-line status.
 
 ### Changed
+- **KDS Done tab shows the last 12 hours** (#289, needs backend restiq-backend#167). The tab said "Finished tickets" while listing every ticket ever finished, REOPEN and all; it now covers only the last 12 hours and says so.
 - **KDS: the ticket is done when its items are** (#288). A station card no longer offers START (tapping an item starts the ticket) and shows "n of m items done - tap each one as you cook it" until every item is marked done; only then does the big READY appear, with REMAKE beside it. Expo shows the same COOKING / DONE mark on each item row and says "All items done" once every item on the order is done - it reads the marks from this browser, so an Expo screen on another device still shows none.
 - KDS: "Bump" is gone, replaced by two plain steps (#283, needs backend restiq-backend#166):
   - **START** on a new ticket (the card then reads COOKING), then **READY** when it is done - READY sends it to Expo as ready to serve. READY is also a small button on a NEW ticket, to skip START. Both update the card instantly.
