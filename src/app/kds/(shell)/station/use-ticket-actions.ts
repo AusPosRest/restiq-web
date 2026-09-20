@@ -18,6 +18,16 @@ import { bumpTicket, recallTicket, refireTicket, serveOrder, startTicket } from 
 
 const RETRY_DELAY_MS = 2_000;
 
+/** A cook can't act on "Cannot POST /kitchen/v1/tickets/<uuid>/start" (issue #287
+ * showed exactly that on a card), so a message carrying a URL is replaced with
+ * plain words. A real message from the kitchen API ("Ticket already bumped")
+ * passes through unchanged. */
+export function cookMessage(error: unknown): string {
+  const raw = error instanceof Error ? error.message.trim() : "";
+  if (!raw || raw.includes("/") || raw.length > 80) return "That didn't reach the kitchen";
+  return raw;
+}
+
 export interface TicketActions {
   /** Ticket ids with an action currently in flight (including its one auto-retry) - the button shows a busy state and ignores further taps. */
   pendingIds: ReadonlySet<string>;
@@ -78,7 +88,7 @@ export function useTicketActions(onSettled: () => void, optimistic?: OptimisticA
           return;
         }
         setPending(ticketId, false);
-        setErrors((prev) => ({ ...prev, [ticketId]: error instanceof Error ? error.message : "The action failed" }));
+        setErrors((prev) => ({ ...prev, [ticketId]: cookMessage(error) }));
         onFailed?.(ticketId);
       }
     }
