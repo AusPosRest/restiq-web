@@ -94,7 +94,7 @@ describe("BumpedViewScreen", () => {
     renderScreen();
 
     const history = await vi.waitFor(() => screen.getByTestId("kds-ticket-t1-recall-history"));
-    expect(history.textContent).toContain("Recalled 2×");
+    expect(history.textContent).toContain("Reopened 2×");
     expect(history.textContent).toContain("last");
     expect(history.className).not.toContain("ticket-recalled");
     // A bumped ticket is done - the loud RECALLED banner is for an active,
@@ -110,12 +110,12 @@ describe("BumpedViewScreen", () => {
     expect(screen.queryByTestId("kds-ticket-t1-recall-history")).toBeNull();
   });
 
-  it("shows a static 'Bumped ... took ...' line instead of a live ageing clock", async () => {
+  it("shows a static 'Ready ... took ...' line instead of a live ageing clock", async () => {
     vi.stubGlobal("fetch", mockFetch(() => [ticket({ firedAt: "2026-08-29T09:50:00.000Z", bumpedAt: "2026-08-29T10:00:00.000Z" })]));
     renderScreen();
 
     const summary = await vi.waitFor(() => screen.getByTestId("kds-ticket-t1-bumped-summary"));
-    expect(summary.textContent).toContain("Bumped");
+    expect(summary.textContent).toContain("Ready");
     expect(summary.textContent).toContain("took");
     expect(screen.queryByTestId("kds-ticket-t1-elapsed")).toBeNull();
 
@@ -141,7 +141,7 @@ describe("BumpedViewScreen", () => {
     renderScreen();
 
     await vi.waitFor(() => expect(screen.getByTestId("kds-bumped-empty")).toBeTruthy());
-    expect(screen.getByTestId("kds-tab-subtitle").textContent).toBe("Done tickets — recall one if a plate comes back");
+    expect(screen.getByTestId("kds-tab-subtitle").textContent).toBe("Finished tickets — reopen one if a plate comes back");
   });
 
   it("recalls a bumped ticket with a single tap, no confirmation, and it drops off the list on the next poll", async () => {
@@ -182,6 +182,6 @@ describe("BumpedViewScreen", () => {
     renderScreen();
 
     await vi.waitFor(() => expect(screen.getByTestId("kds-bumped-empty")).toBeTruthy());
-    expect(screen.getByText("No bumped tickets")).toBeTruthy();
+    expect(screen.getByText("No finished tickets")).toBeTruthy();
   });
 });

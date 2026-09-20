@@ -207,3 +207,13 @@ describe("splitExpoOrders (#282)", () => {
     expect(cooking.map((o) => o.orderId)).toEqual(["cooking"]);
   });
 });
+
+describe("a started (preparing) ticket is still open (#283)", () => {
+  it("still ages the order and still counts as waiting on", () => {
+    const cooking = ticket({ id: "c", status: "preparing", startedAt: "2026-08-29T10:01:00.000Z", lines: [line({ id: "lc" })] });
+    const stations: ExpoStationEntryView[] = [{ stationId: "s1", stationName: "Tandoor", ready: false, tickets: [cooking] }];
+    expect(oldestUnbumpedTicket({ stations })?.firedAt).toBe(cooking.firedAt);
+    const order: ExpoOrderView = { orderId: "o", tableLabel: "T1", tokenNumber: null, stations, waitingOn: cooking.lines };
+    expect(buildWaitingOnEntries([order]).map((e) => e.line.id)).toEqual(["lc"]);
+  });
+});

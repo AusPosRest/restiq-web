@@ -7,6 +7,9 @@ with the payments epic.
 ## [Unreleased]
 
 ### Changed
+- KDS: "Bump" is gone, replaced by two plain steps (#283, needs backend restiq-backend#166):
+  - **START** on a new ticket (the card then reads COOKING), then **READY** when it is done - READY sends it to Expo as ready to serve. READY is also a small button on a NEW ticket, to skip START. Both update the card instantly.
+  - **Plain labels everywhere:** BUMP -> READY, REFIRE -> REMAKE (only on a cooking ticket), RECALL -> REOPEN, the RECALLED banner -> REOPENED, the Bumped tab -> **Done**, "Bumped hh:mm" -> "Ready hh:mm".
 - KDS Expo shows status only (#284): each order reads **Cooking** or **Ready** (grey / green), and the Waiting-on panel lists items with their station and order - no running clocks, no LATE, no red. A stale order no longer reads "11143:39 LATE". Ageing clocks stay on the station board.
 - KDS Expo hand-off (#282, part 2 of 3; needs backend restiq-backend#165):
   - **Ready to serve / Cooking:** Expo splits orders into the ones still cooking and the ones with every station bumped. Ready orders sit on top, longest-waiting first, with how long they have been waiting.

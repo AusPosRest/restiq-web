@@ -40,7 +40,7 @@ export function oldestUnbumpedTicket(order: Pick<ExpoOrderView, "stations">): { 
   let oldest: { firedAt: string; stationId: string | null } | null = null;
   for (const station of order.stations) {
     for (const ticket of station.tickets) {
-      if (ticket.status !== "queued") continue;
+      if (ticket.status === "bumped") continue;
       if (!oldest || Date.parse(ticket.firedAt) < Date.parse(oldest.firedAt)) {
         oldest = { firedAt: ticket.firedAt, stationId: ticket.stationId };
       }
@@ -75,7 +75,7 @@ export function buildWaitingOnEntries(orders: ExpoOrderView[]): WaitingOnEntry[]
     const owners = new Map<string, { stationId: string | null; stationName: string | null; firedAt: string }>();
     for (const station of order.stations) {
       for (const ticket of station.tickets) {
-        if (ticket.status !== "queued") continue;
+        if (ticket.status === "bumped") continue;
         for (const line of ticket.lines) {
           owners.set(line.id, { stationId: station.stationId, stationName: station.stationName, firedAt: ticket.firedAt });
         }

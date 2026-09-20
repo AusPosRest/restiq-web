@@ -33,9 +33,9 @@ describe("sortBumpedNewestFirst", () => {
 });
 
 describe("formatBumpedSummary", () => {
-  it("is a static 'Bumped hh:mm · took 10m 10s' line from firedAt/bumpedAt", () => {
+  it("is a static 'Ready hh:mm · took 10m 10s' line from firedAt/bumpedAt", () => {
     const summary = formatBumpedSummary({ firedAt: "2026-08-29T09:50:00.000Z", bumpedAt: "2026-08-29T10:00:10.000Z" });
-    expect(summary).toContain("Bumped");
+    expect(summary).toContain("Ready");
     expect(summary).toContain("took 10m 10s");
   });
 });
@@ -43,7 +43,7 @@ describe("formatBumpedSummary", () => {
 describe("formatRecallSummary", () => {
   it("is one quiet line naming the count and the most recent recall", () => {
     const summary = formatRecallSummary(["2026-08-29T09:00:00.000Z", "2026-08-29T09:30:00.000Z"]);
-    expect(summary).toContain("Recalled 2×");
+    expect(summary).toContain("Reopened 2×");
     expect(summary).toContain("last");
   });
 

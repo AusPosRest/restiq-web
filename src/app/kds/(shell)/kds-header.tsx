@@ -24,7 +24,7 @@ export type KdsMode = "station" | "expo" | "bumped" | "all-day";
 const NAV: { mode: KdsMode; label: string; href: string }[] = [
   { mode: "station", label: "Station", href: "/kds" },
   { mode: "expo", label: "Expo", href: "/kds/expo" },
-  { mode: "bumped", label: "Bumped", href: "/kds/bumped" },
+  { mode: "bumped", label: "Done", href: "/kds/bumped" },
   { mode: "all-day", label: "All-Day", href: "/kds/all-day" },
 ];
 
@@ -32,9 +32,9 @@ const NAV: { mode: KdsMode; label: string; href: string }[] = [
 // what they are"). Kept here, not per-page, so the four modes' copy can
 // never drift out of sync with each other.
 const TAB_SUBTITLES: Record<KdsMode, string> = {
-  station: "Tickets for this station, oldest first — bump when plated",
+  station: "Tickets for this station, oldest first — tap Start when you begin, Ready when it's done",
   expo: "Everything across stations that's ready to go out",
-  bumped: "Done tickets — recall one if a plate comes back",
+  bumped: "Finished tickets — reopen one if a plate comes back",
   "all-day": "Counts of everything fired today",
 };
 

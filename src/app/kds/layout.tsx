@@ -22,7 +22,7 @@ const publicSans = Public_Sans({
 
 export const metadata: Metadata = {
   title: "RESTIQ Kitchen Display",
-  description: "Kitchen display station queue, expo, bumped-tickets, and all-day production summary",
+  description: "Kitchen display station queue, expo, finished tickets, and all-day production summary",
   robots: { index: false, follow: false },
 };
 
