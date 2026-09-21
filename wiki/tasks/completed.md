@@ -1,5 +1,12 @@
 # Completed
 
+- **2026-09-22** - Web half of the POS security fixes (issue #290; restiq-backend#169/#170/#171):
+  - `src/lib/client-ip-headers.ts` makes the pos/admin/ops login route handlers forward the
+    browser's address with `PROXY_SHARED_SECRET`.
+  - The POS login forwards `deviceId` (from `getTabDeviceId()`).
+  - The pin pad uses `retryAfterSeconds`.
+  - `/pos/auth/logout` calls `POST /pos/v1/auth/logout` before clearing cookies.
+  - The permission matrix uses `RoleView.permissions` via `roleGrants`.
 - **2026-09-20** - KDS per-line progress (issue #287). `line-progress.ts` holds the pure cycle
   (waiting -> cooking -> done) plus per-station localStorage; `ticket-card.tsx` makes each non-voided line
   a tap target with a COOKING / DONE chip; `station-queue-screen.tsx` starts the ticket on the first tap and

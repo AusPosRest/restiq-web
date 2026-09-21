@@ -50,6 +50,11 @@ with the payments epic.
   - **Real connectivity:** the top bar shows the browser's actual Online / Offline state instead of a mocked pill.
 
 ### Fixed
+- Web half of the POS security fixes (#290; restiq-backend#169/#170/#171):
+  - **Sign-in throttling sees the real browser.** POS, owner and operator sign-in routes pass the browser's address to the API (`X-Restiq-Client-Ip`), signed with the server-only `PROXY_SHARED_SECRET`. The POS PIN login also sends the tab's enrolled device, so a till gets its own wrong-PIN allowance.
+  - **The PIN pad counts down to the API's real lockout end** (`retryAfterSeconds`, up to 15 minutes, shown as m:ss) instead of a fixed 30 seconds.
+  - **POS/KDS Sign out ends the session at the API**, so a copied token stops working. It is best effort; the cookies are cleared either way.
+  - **The owner's permission matrix** shows each role's permissions as the API enforces them, falling back to the static table on an older API.
 - POS order screen (#278): tapping an item already on the order, or the +/- / delete controls, updates the line at once and the request runs behind it. The controls no longer dim and re-enable on every tap, and repeat taps are no longer dropped. A refused change puts the line back and shows the reason. (The counter screen's steppers still wait for the server.)
 - Floor plan: dropping a table on another no longer snaps it back with
   stacked "overlaps another table" toasts (#258). It stays red while it
