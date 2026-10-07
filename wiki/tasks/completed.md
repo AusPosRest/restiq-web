@@ -1,5 +1,29 @@
 # Completed
 
+- **2026-10-08** - Owner console first-run fixes (issue #312):
+  - `go-live-checklist.tsx`: Mark as done on link steps, a live state for active tenants, and an "Open the console" link.
+  - `(shell)/agreement-banner.tsx` and a Setup nav item.
+  - `formatAsOf` takes the viewer's time zone.
+  - Dashboard tiles are Sales only.
+  - Reports with no export are hidden.
+  - The branding upload is removed.
+  - The PIN is auto-issued on staff add.
+  - The invite page reads restiq-backend#193 `invite-details`.
+- **2026-10-08** - Platform Console first-run polish (issue #310):
+  - Changed: dashboard tiles and empty-state call to action, sidebar (no Subscriptions; "Failed syncs").
+  - Capabilities: `capabilities-tab.tsx` is read-only per outlet. The branding tab files are deleted.
+  - Wizard helpers in `wizard-state.ts`: `planPrice`, `recommendedPlan`, `prefillOwner`, `keepUnfixedErrors`.
+  - The tenant danger zone.
+- **2026-10-08** - Till, kitchen screen and device pages (issue #308):
+  - `device-state.ts` `continueTargetFor` passes `device`, `tenant`, `outlet` and `name` to `/pos/login`, and the KDS now goes through it (`next=/kds`).
+  - `terminal-binding.ts` keeps `outletId`. `pin-pad.tsx` auto-selects it on `select_outlet` and names the restaurant.
+  - The mocked status pills and version are removed from `/pos/login` and `/device`.
+- **2026-10-08** - POS money fixes from the Binflow walkthrough (issue #306):
+  - `electronic-tender-state.ts` adds `cashChangeMinor` and `tendersNetOfChange`. Cash over the total is change, and finalize posts it net so bill-core's exact-sum rule holds.
+  - `tender-keypad.tsx` enters whole currency units.
+  - `bill-summary.tsx` renders `taxBreakdown` via the payments `taxLines` helper.
+  - The counter's Charge fires unsent lines first (`sendOrderToKitchen`).
+  - `order-panel.tsx` locks closed orders.
 - **2026-09-22** - Web half of the POS security fixes (issue #290; restiq-backend#169/#170/#171):
   - `src/lib/client-ip-headers.ts` makes the pos/admin/ops login route handlers forward the
     browser's address with `PROXY_SHARED_SECRET`.
