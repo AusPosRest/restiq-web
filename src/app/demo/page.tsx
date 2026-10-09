@@ -32,8 +32,8 @@ const SURFACES: Surface[] = [
     href: "/ops/login",
     cta: "Operator sign in",
     creds: [
-      { label: "Email", value: "admin@restiq.example" },
-      { label: "Password", value: "OpsDemo2026!" },
+      { label: "Email", value: "ops@restiq.test" },
+      { label: "Password", value: "Walk-892fe7a48a89" },
     ],
   },
   {
@@ -43,8 +43,8 @@ const SURFACES: Surface[] = [
     href: "/admin/login",
     cta: "Open owner console",
     creds: [
-      { label: "Email", value: "anita@bayleaf.example" },
-      { label: "Password", value: "BayLeaf#2026Demo" },
+      { label: "Email", value: "ravi@spicegarden.example" },
+      { label: "Password", value: "SpiceGarden#2027" },
     ],
   },
   {
