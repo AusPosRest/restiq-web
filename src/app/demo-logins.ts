@@ -14,3 +14,6 @@ export interface DemoStaffLogin {
 export const DEMO_STAFF: DemoStaffLogin[] = [
   { tenant: "Spice Garden Hospitality", name: "Asha Rao", role: "Cashier", pin: "0354" },
 ];
+
+// The owner console login shown on /demo. Like DEMO_STAFF, shown only while its tenant is in Test mode (PE-30).
+export const DEMO_OWNER = { tenant: "Bay Leaf Kitchens", email: "anita@bayleaf.example", password: "BayLeaf#2026Demo" };
