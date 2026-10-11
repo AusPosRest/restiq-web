@@ -12,5 +12,5 @@ export interface DemoStaffLogin {
 
 // ponytail: local live stack only (DB restiq_walkthrough) - the repo copy lists the Bay Leaf seed.
 export const DEMO_STAFF: DemoStaffLogin[] = [
-  { tenant: "Spice Garden Hospitality", name: "Asha Rao", role: "Cashier", pin: "0746" },
+  { tenant: "Spice Garden Hospitality", name: "Asha Rao", role: "Cashier", pin: "0354" },
 ];
