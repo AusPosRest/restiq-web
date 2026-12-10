@@ -17,7 +17,8 @@
 // asked for it; flagged here for whoever reconciles CAP-4/CAP-7 next, same
 // discipline as this doc's other cross-story integration notes.
 import Link from "next/link";
-import { Minus, Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { ChevronDown, ChevronUp, Minus, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { canSendToKitchen, computeOrderTotalMinor, formatPriceMinor, orderOriginLabel, staffLabel, unsentLineCount, type OrderLineView, type OrderView } from "./order-taking-state";
 
@@ -70,6 +71,9 @@ export function OrderPanel({
   // issue #306: a closed (paid) order is a record - no quantity or remove controls.
   const closed = status === "closed";
   const unsent = unsentLineCount({ lines });
+  const itemCount = lines.reduce((sum, line) => sum + line.quantity, 0);
+  // restiq-web#471: below lg the lines start folded away so the menu keeps the screen; the pinned bar opens them.
+  const [linesOpen, setLinesOpen] = useState(false);
   const sendButtonLabel = closed
     ? "Closed"
     : sendingToKitchen
@@ -83,15 +87,17 @@ export function OrderPanel({
           : "Send to kitchen";
 
   return (
-    <aside data-testid="order-panel" className="flex w-full shrink-0 flex-col border-t border-border/60 bg-card lg:w-80 lg:border-l lg:border-t-0">
-      <header className="flex items-start justify-between gap-2 border-b border-border/60 px-4 py-3">
+    // restiq-web#471: below lg the panel is pinned under the menu, capped at 55% of the
+    // screen; its lines scroll inside it so the total and actions always stay on screen.
+    <aside data-testid="order-panel" className="flex max-h-[55dvh] w-full shrink-0 flex-col border-t border-border/60 bg-card lg:max-h-none lg:w-80 lg:border-l lg:border-t-0">
+      <header className="flex items-start max-lg:hidden justify-between gap-2 border-b border-border/60 px-4 py-3">
         <div>
           <p className="font-headline text-sm font-semibold text-foreground">Order #{orderId.slice(-6).toUpperCase()}</p>
           <p className="text-xs text-muted-foreground">{orderOriginLabel({ tableId, tableLabel })}</p>
         </div>
       </header>
 
-      <div data-testid="order-panel-lines" className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
+      <div id="order-panel-lines" data-testid="order-panel-lines" className={`min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4 max-lg:p-3 lg:flex ${linesOpen ? "flex" : "hidden"}`}>
         {lines.length === 0 ? (
           <p data-testid="order-panel-empty" className="text-sm text-muted-foreground">
             No items yet - tap the menu to add the first one.
@@ -202,41 +208,60 @@ export function OrderPanel({
         )}
       </div>
 
-      <footer className="border-t border-border/60 p-4">
+      <footer className="shrink-0 border-t border-border/60 p-4 max-lg:p-3">
         <div className="flex items-center justify-between">
-          <span className="font-label text-sm font-semibold uppercase tracking-wider text-muted-foreground">Total</span>
+          <span className="font-label text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+            Total{" "}
+            <span data-testid="order-panel-item-count" className="normal-case tracking-normal">
+              · {itemCount} item{itemCount === 1 ? "" : "s"}
+            </span>
+          </span>
           <span data-testid="order-panel-total" className="tabular-nums text-lg font-bold text-foreground">
             {formatPriceMinor(totalMinor, currency)}
           </span>
         </div>
-        <p className="mt-1 text-[11px] text-muted-foreground">Tax and discounts apply at Bill &amp; Settle.</p>
-
+        <p className="mt-1 text-[11px] text-muted-foreground max-lg:hidden">Tax and discounts apply at Bill &amp; Settle.</p>
         <button
           type="button"
-          data-testid="send-to-kitchen"
-          disabled={!canSend || sendingToKitchen}
-          onClick={onSendToKitchen}
-          className="mt-3 w-full rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
+          data-testid="order-panel-toggle-lines"
+          aria-expanded={linesOpen}
+          aria-controls="order-panel-lines"
+          onClick={() => setLinesOpen((open) => !open)}
+          className="mt-2 inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-border text-sm font-semibold text-foreground hover:bg-accent lg:hidden"
         >
-          {sendButtonLabel}
+          {linesOpen ? <ChevronDown className="size-4" aria-hidden="true" /> : <ChevronUp className="size-4" aria-hidden="true" />}
+          {linesOpen ? "Hide order" : "View order"}
         </button>
 
-        {lines.length === 0 ? (
-          <>
-            <Button size="lg" className="mt-3 w-full" data-testid="go-to-settle" disabled>
-              Settle
-            </Button>
-            {editable && !closed && (
-              <Button size="lg" variant="outline" className="mt-2 w-full" data-testid="discard-order" disabled={discarding} onClick={onDiscard}>
-                {discarding ? "Discarding…" : "Discard empty order"}
+        {/* restiq-web#471: side by side below lg to keep the pinned bar short. */}
+        <div className="mt-3 flex flex-col gap-2 max-lg:grid max-lg:grid-cols-2">
+          <button
+            type="button"
+            data-testid="send-to-kitchen"
+            disabled={!canSend || sendingToKitchen}
+            onClick={onSendToKitchen}
+            className="min-h-10 w-full rounded-lg bg-primary px-2 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {sendButtonLabel}
+          </button>
+
+          {lines.length === 0 ? (
+            <>
+              <Button size="lg" className="w-full" data-testid="go-to-settle" disabled>
+                Settle
               </Button>
-            )}
-          </>
-        ) : (
-          <Button asChild size="lg" variant={closed ? "outline" : "default"} className="mt-3 w-full" data-testid="go-to-settle">
-            <Link href={`/pos/orders/${orderId}/settle`}>{closed ? "View bill" : "Settle"}</Link>
-          </Button>
-        )}
+              {editable && !closed && (
+                <Button size="lg" variant="outline" className="w-full max-lg:col-span-2" data-testid="discard-order" disabled={discarding} onClick={onDiscard}>
+                  {discarding ? "Discarding…" : "Discard empty order"}
+                </Button>
+              )}
+            </>
+          ) : (
+            <Button asChild size="lg" variant={closed ? "outline" : "default"} className="w-full" data-testid="go-to-settle">
+              <Link href={`/pos/orders/${orderId}/settle`}>{closed ? "View bill" : "Settle"}</Link>
+            </Button>
+          )}
+        </div>
       </footer>
     </aside>
   );

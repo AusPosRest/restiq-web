@@ -254,7 +254,9 @@ function OrderTakingLoaded({
   }
 
   return (
-    <div data-testid="order-taking-view" className="flex flex-1 flex-col">
+    // restiq-web#471: the screen is exactly one viewport tall; only the menu and the
+    // order's lines scroll, so the total and both action buttons never leave the screen.
+    <div data-testid="order-taking-view" className="flex h-dvh flex-col overflow-hidden">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border/60 px-4 py-3 sm:px-6">
         <div>
           <p className="font-headline text-lg font-bold text-primary">RESTIQ POS</p>
@@ -299,9 +301,9 @@ function OrderTakingLoaded({
         </div>
       )}
 
-      {/* Below lg (issue #229): categories become a scrolling row and the menu and
-          order panel stack, the whole column scrolling; three columns from lg up. */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
+      {/* Below lg (issue #229): categories become a scrolling row and the menu sits above
+          the order panel, each scrolling on its own (restiq-web#471); three columns from lg up. */}
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <nav
           data-testid="category-tabs"
           className="flex shrink-0 gap-1 overflow-x-auto border-b border-border/60 p-3 lg:w-36 lg:flex-col lg:overflow-y-auto lg:border-b-0 lg:border-r"
@@ -326,7 +328,7 @@ function OrderTakingLoaded({
           ))}
         </nav>
 
-        <main className="p-4 lg:min-w-0 lg:flex-1 lg:overflow-y-auto">
+        <main className="min-h-0 flex-1 overflow-y-auto p-4 lg:min-w-0">
           <h2 className="mb-3 line-clamp-2 font-headline text-base font-semibold text-foreground [overflow-wrap:anywhere]">
             {query.trim() ? "Search results" : activeCategory?.name} <span className="font-normal text-muted-foreground">· {visibleItems.length} items</span>
           </h2>
