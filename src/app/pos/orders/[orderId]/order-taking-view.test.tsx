@@ -3,7 +3,7 @@
 // RawOrderLine, orders.dtos.ts) - order-taking-state.ts's `toOrderView`/
 // `toOrderLineView` do the item/variant-name join against the loaded menu,
 // same as the production code path.
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { OrderTakingView } from "./order-taking-view";
@@ -642,5 +642,80 @@ describe("OrderTakingView - an item sold out since the menu loaded (restiq-web#3
     expect(screen.getByTestId("order-taking-view")).toBeTruthy();
     // Still on the Breads tab: the inner screen kept its state through the refresh.
     expect(screen.getByTestId("category-tab-cat-breads").getAttribute("aria-pressed")).toBe("true");
+  });
+});
+
+describe("OrderTakingView - leaving with unsent items (restiq-web#473)", () => {
+  const line = (id: string, sentToKitchen: boolean) => ({
+    id,
+    orderId: ORDER_ID,
+    seatNumber: null,
+    addedByStaffId: CURRENT_STAFF_ID,
+    createdAt: "2026-12-10T10:00:00.000Z",
+    itemId: "item-naan",
+    variantId: null,
+    quantity: 1,
+    unitPriceMinor: 14000,
+    modifiers: [],
+    note: null,
+    sentToKitchen,
+  });
+
+  async function open(sent: boolean, send: () => Response = () => jsonResponse(order({ status: "sent", lines: [line("l1", true), line("l2", true)] }))) {
+    routerPush.mockClear();
+    const fetchMock = stubFetch((url, init) => {
+      if (url.includes("/menu")) return jsonResponse(MENU);
+      if (init?.method === "PATCH") return send();
+      return jsonResponse(order({ lines: [line("l1", sent), line("l2", sent)] }));
+    });
+    renderView();
+    return { fetchMock, back: await screen.findByTestId("back-to-table-map") };
+  }
+
+  const sends = (fetchMock: ReturnType<typeof stubFetch>) => fetchMock.mock.calls.filter(([, init]) => init?.method === "PATCH");
+
+  it("asks first, and Leave anyway navigates without sending", async () => {
+    const user = userEvent.setup();
+    const { fetchMock, back } = await open(false);
+
+    // fireEvent returns false when the link's default navigation was prevented.
+    let navigated = true;
+    act(() => void (navigated = fireEvent.click(back)));
+    expect(navigated).toBe(false);
+    expect(screen.getByRole("alert").textContent).toContain("2 items not sent to the kitchen");
+
+    await user.click(screen.getByTestId("leave-unsent-leave"));
+    expect(routerPush).toHaveBeenCalledWith("/pos/table-map");
+    expect(sends(fetchMock)).toHaveLength(0);
+  });
+
+  it("Send to kitchen sends, then leaves", async () => {
+    const user = userEvent.setup();
+    const { fetchMock, back } = await open(false);
+
+    await user.click(back);
+    await user.click(screen.getByTestId("leave-unsent-send"));
+
+    await waitFor(() => expect(routerPush).toHaveBeenCalledWith("/pos/table-map"));
+    expect(sends(fetchMock)).toHaveLength(1);
+  });
+
+  it("stays on the order when the send fails", async () => {
+    const user = userEvent.setup();
+    const { back } = await open(false, () => jsonResponse({ error: { message: "Kitchen is offline" } }, 500));
+
+    await user.click(back);
+    await user.click(screen.getByTestId("leave-unsent-send"));
+
+    expect((await screen.findByTestId("order-taking-action-error")).textContent).toContain("Kitchen is offline");
+    expect(routerPush).not.toHaveBeenCalled();
+  });
+
+  it("leaves straight away when everything is sent", async () => {
+    const { back } = await open(true);
+    let navigated = false;
+    act(() => void (navigated = fireEvent.click(back)));
+    expect(navigated).toBe(true);
+    expect(screen.queryByTestId("leave-unsent-send")).toBeNull();
   });
 });

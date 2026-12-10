@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HubStatusProvider } from "../hub-status";
@@ -296,5 +296,92 @@ describe("TableMap - abandoned QR sessions (CU-26)", () => {
     await waitFor(() => expect(screen.queryByTestId("table-reset-t1")).toBeNull());
     expect(closed).toBe(1);
     confirm.mockRestore();
+  });
+});
+
+describe("TableMap - keeps itself fresh (restiq-web#472)", () => {
+  const tableCalls = (fetchMock: ReturnType<typeof stubFetch>) => fetchMock.mock.calls.filter(([url]) => url.endsWith("/table-map")).length;
+  const tick = (ms = 10_000) => act(() => vi.advanceTimersByTimeAsync(ms));
+  const status = (id: string) => screen.getByTestId(`table-tile-status-${id}`).textContent;
+
+  function setVisibility(state: DocumentVisibilityState) {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
+  }
+
+  async function renderWithFakeTimers() {
+    vi.useFakeTimers();
+    renderTableMap();
+    await tick(0);
+  }
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    setVisibility("visible");
+  });
+
+  it("picks up a table opened elsewhere every 10 s without a skeleton, and keeps the last data if a refresh fails", async () => {
+    let response = () => jsonResponse(tables());
+    stubFetch(() => response());
+    await renderWithFakeTimers();
+    expect(status("t1")).toBe("Available");
+
+    response = () => jsonResponse(tables([{ status: "occupied", orderId: "order-t1", ownerId: "staff-priya" }]));
+    await tick();
+    expect(status("t1")).toBe("Occupied");
+    expect(screen.queryByTestId("table-map-loading")).toBeNull();
+
+    response = () => jsonResponse({ error: { message: "down" } }, 500);
+    await tick();
+    expect(status("t1")).toBe("Occupied");
+    expect(screen.queryByTestId("table-map-error")).toBeNull();
+  });
+
+  it("does not poll while hidden, refetches on becoming visible, and stops on unmount", async () => {
+    const fetchMock = stubFetch(() => jsonResponse(tables()));
+    await renderWithFakeTimers();
+
+    setVisibility("hidden");
+    await tick(30_000);
+    expect(tableCalls(fetchMock)).toBe(1);
+
+    setVisibility("visible");
+    await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+    expect(tableCalls(fetchMock)).toBe(2);
+
+    cleanup();
+    await tick(30_000);
+    expect(tableCalls(fetchMock)).toBe(2);
+  });
+
+  it("does not stack requests while the previous one is still running", async () => {
+    let calls = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) => {
+        if (!url.endsWith("/table-map")) return Promise.resolve(jsonResponse({}, 404));
+        calls += 1;
+        return calls === 1 ? Promise.resolve(jsonResponse(tables())) : new Promise<Response>(() => undefined);
+      }),
+    );
+    await renderWithFakeTimers();
+    await tick(40_000);
+    expect(calls).toBe(2);
+  });
+
+  it("holds off while the transfer dialog is open, which offers payment without a transfer", async () => {
+    const fetchMock = stubFetch(() => jsonResponse(tables()));
+    await renderWithFakeTimers();
+
+    fireEvent.click(screen.getByTestId("table-tile-t9"));
+    const link = screen.getByTestId("transfer-take-payment");
+    expect(link.getAttribute("href")).toBe("/pos/orders/order-t9/settle");
+    await tick(30_000);
+    expect(tableCalls(fetchMock)).toBe(1);
+    expect(fetchMock.mock.calls.some(([url]) => url.endsWith("/transfer"))).toBe(false);
+
+    fireEvent.click(screen.getByTestId("transfer-cancel"));
+    await tick();
+    expect(tableCalls(fetchMock)).toBe(2);
   });
 });

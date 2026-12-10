@@ -24,7 +24,7 @@ describe("usePosLoad", () => {
     const { result } = renderHook(() => usePosLoad<{ v: number }>("menu"));
     await waitFor(() => expect(result.current.data).toEqual({ v: 1 }));
 
-    act(() => result.current.refresh());
+    act(() => void result.current.refresh());
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(result.current.loading).toBe(false);
     expect(result.current.data).toEqual({ v: 1 });

@@ -21,9 +21,10 @@
 // route nothing links to.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { closeTableSession, startOrder, transferOrder, PosApiError } from "../api";
 import { LoadErrorPanel, Skeleton } from "../data-states";
+import { useMenuRefresh } from "../use-menu-refresh";
 import { usePosLoad } from "../use-pos-load";
 import {
   deriveTapAction,
@@ -37,6 +38,9 @@ import { PosHeader } from "../components/pos-header";
 import { TableTile } from "./table-shape";
 import { TransferOwnershipDialog } from "./transfer-ownership-dialog";
 
+// restiq-web#472: tables opened or closed on another tablet show up without pressing Refresh.
+export const TABLE_MAP_REFRESH_MS = 10_000;
+
 const LEGEND_STATUSES = ["empty", "occupied"] as const;
 
 export function TableMap({
@@ -44,7 +48,7 @@ export function TableMap({
   currentStaffId,
   currentStaffName,
 }: Readonly<{ outletId: string; currentStaffId: string; currentStaffName: string }>) {
-  const { loading, failed, data, retry } = usePosLoad<RawTableMapEntry[]>(`outlets/${outletId}/table-map`);
+  const { loading, failed, data, retry, refresh } = usePosLoad<RawTableMapEntry[]>(`outlets/${outletId}/table-map`);
 
   if (loading) return <LoadingShell />;
   if (failed || !data) {
@@ -52,27 +56,54 @@ export function TableMap({
   }
   return (
     <TableMapLoaded
-      initial={data.map(toTableMapEntry)}
+      data={data}
       outletId={outletId}
       currentStaffId={currentStaffId}
       currentStaffName={currentStaffName}
       onReload={retry}
+      onRefresh={refresh}
     />
   );
 }
 
 function TableMapLoaded({
-  initial,
+  data,
   outletId,
   currentStaffId,
   currentStaffName,
   onReload,
-}: Readonly<{ initial: TableMapEntry[]; outletId: string; currentStaffId: string; currentStaffName: string; onReload: () => void }>) {
+  onRefresh,
+}: Readonly<{
+  data: RawTableMapEntry[];
+  outletId: string;
+  currentStaffId: string;
+  currentStaffName: string;
+  onReload: () => void;
+  onRefresh: () => Promise<void>;
+}>) {
   const router = useRouter();
-  const [tables, setTables] = useState(initial);
+  const [tables, setTables] = useState(() => data.map(toTableMapEntry));
+  // restiq-web#472: a background refresh lands as new `data` without a remount; adopt it during render.
+  const [seenData, setSeenData] = useState(data);
+  if (seenData !== data) {
+    setSeenData(data);
+    setTables(data.map(toTableMapEntry));
+  }
   const [pendingTransfer, setPendingTransfer] = useState<{ tableId: string; orderId: string; tableLabel: string; ownerName: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  // restiq-web#472: hold off while a dialog is open or an action is running, and never stack requests.
+  const refreshing = useRef(false);
+  const paused = busy || pendingTransfer !== null;
+  const poll = useCallback(() => {
+    if (paused || refreshing.current) return;
+    refreshing.current = true;
+    void onRefresh().finally(() => {
+      refreshing.current = false;
+    });
+  }, [paused, onRefresh]);
+  useMenuRefresh(poll, TABLE_MAP_REFRESH_MS);
 
   const groups = groupTablesByFloor(tables);
 
@@ -215,6 +246,7 @@ function TableMapLoaded({
             open
             originLabel={`Table ${pendingTransfer.tableLabel}`}
             ownerName={pendingTransfer.ownerName}
+            orderId={pendingTransfer.orderId}
             busy={busy}
             onCancel={() => setPendingTransfer(null)}
             onConfirm={handleTransferConfirm}

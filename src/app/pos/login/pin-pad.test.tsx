@@ -103,7 +103,15 @@ describe("PinPad", () => {
 
     expect(await screen.findByTestId("pos-terminal-binding")).toHaveProperty("textContent", "This till is linked to a restaurant");
 
+    // restiq-web#473: the first tap only asks; Cancel keeps the till linked.
     await userEvent.click(screen.getByTestId("pos-rebind"));
+    expect(window.localStorage.getItem("pos:terminal-binding")).not.toBeNull();
+    await userEvent.click(screen.getByTestId("pin-pad-reenrol-cancel"));
+    expect(screen.queryByTestId("pin-pad-reenrol-confirm")).toBeNull();
+    expect(window.localStorage.getItem("pos:terminal-binding")).not.toBeNull();
+
+    await userEvent.click(screen.getByTestId("pos-rebind"));
+    await userEvent.click(screen.getByTestId("pin-pad-reenrol-confirm"));
 
     expect(screen.queryByTestId("pos-terminal-binding")).toBeNull();
     expect(window.localStorage.getItem("pos:terminal-binding")).toBeNull();

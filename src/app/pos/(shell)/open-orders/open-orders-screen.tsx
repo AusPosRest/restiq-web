@@ -24,6 +24,7 @@ import { LoadErrorPanel, Skeleton } from "../../data-states";
 import { usePosLoad } from "../../use-pos-load";
 import { TransferOwnershipDialog } from "../../table-map/transfer-ownership-dialog";
 import { formatMinor } from "../shift/shift-state";
+import { usePosCurrency } from "../shift/use-pos-currency";
 import {
   elapsedLabel,
   isOwnOrder,
@@ -51,6 +52,7 @@ function OpenOrdersLoaded({
   onReload,
 }: Readonly<{ orders: OpenOrderEntry[]; currentStaffId: string; onReload: () => void }>) {
   const router = useRouter();
+  const currency = usePosCurrency();
   const [pendingTransfer, setPendingTransfer] = useState<{ orderId: string; label: string; ownerName: string; counter: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -133,6 +135,7 @@ function OpenOrdersLoaded({
                   <OrderRow
                     key={order.id}
                     order={order}
+                    currency={currency}
                     own={isOwnOrder(order, currentStaffId)}
                     currentStaffId={currentStaffId}
                     busy={busy}
@@ -152,7 +155,7 @@ function OpenOrdersLoaded({
             {(() => {
               const summary = summarize(orders);
               const count = `${summary.count} open order${summary.count === 1 ? "" : "s"}`;
-              return `${count} · ${formatMinor(summary.totalMinor)} in progress`;
+              return `${count} · ${formatMinor(summary.totalMinor, currency)} in progress`;
             })()}
           </footer>
         </>
@@ -163,6 +166,7 @@ function OpenOrdersLoaded({
           open
           originLabel={pendingTransfer.label}
           ownerName={pendingTransfer.ownerName}
+          orderId={pendingTransfer.orderId}
           busy={busy}
           onCancel={() => setPendingTransfer(null)}
           onConfirm={handleTransferConfirm}
@@ -174,6 +178,7 @@ function OpenOrdersLoaded({
 
 function OrderRow({
   order,
+  currency,
   own,
   currentStaffId,
   busy,
@@ -182,6 +187,7 @@ function OrderRow({
   onTakeOver,
 }: Readonly<{
   order: OpenOrderEntry;
+  currency: string;
   own: boolean;
   currentStaffId: string;
   busy: boolean;
@@ -193,10 +199,17 @@ function OrderRow({
     <tr data-testid={`open-order-${order.id}`} className="border-b border-border/20 last:border-0">
       <td className="px-4 py-3 font-medium">{originLabel(order)}</td>
       <td className="px-4 py-3">{staffLabel(order.ownerStaffId, order.ownerName, currentStaffId)}</td>
-      <td className="px-4 py-3">{OPEN_ORDER_STATUS_LABEL[order.status]}</td>
+      <td className="px-4 py-3">
+        {OPEN_ORDER_STATUS_LABEL[order.status]}
+        {order.unsentCount > 0 && (
+          <span data-testid={`open-order-unsent-${order.id}`} className="block text-[11px] font-semibold uppercase tracking-wider text-primary">
+            {order.unsentCount} not sent
+          </span>
+        )}
+      </td>
       <td className="px-4 py-3 tabular-nums">{elapsedLabel(order.openedAt)}</td>
       <td className="px-4 py-3 tabular-nums">{order.itemCount}</td>
-      <td className="px-4 py-3 tabular-nums">{formatMinor(order.totalMinor)}</td>
+      <td className="px-4 py-3 tabular-nums">{formatMinor(order.totalMinor, currency)}</td>
       <td className="px-4 py-3 text-right">
         {own ? (
           <div className="flex justify-end gap-2">

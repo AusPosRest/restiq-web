@@ -20,7 +20,7 @@ export interface PosLoad<T> {
   data: T | null;
   retry: () => void;
   /** Re-fetch in the background, keeping what's shown (restiq-web#374). */
-  refresh: () => void;
+  refresh: () => Promise<void>;
 }
 
 export function usePosLoad<T>(path: string): PosLoad<T> {
@@ -45,7 +45,7 @@ export function usePosLoad<T>(path: string): PosLoad<T> {
   // failure keeps the data already shown. Only replaces the attempt it was
   // asked from, so a retry() in between wins.
   const refresh = useCallback(() => {
-    void posApi<T>(path)
+    return posApi<T>(path)
       .then((value) => setLanded((prev) => (prev && prev.path === path && prev.attempt === attempt && !prev.failed ? { ...prev, value } : prev)))
       .catch(() => undefined);
   }, [path, attempt]);

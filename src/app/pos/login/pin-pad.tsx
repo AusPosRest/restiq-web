@@ -19,6 +19,7 @@
 import { Delete } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { Button } from "@/components/ui/button";
 import { getDeviceSecret } from "@/lib/device-secret";
 import { clearTerminalBinding, getTabDeviceId, getTerminalBinding, saveTabDeviceId, saveTerminalBinding, type TerminalBinding } from "../terminal-binding";
 import {
@@ -131,6 +132,7 @@ export function PinPad({ nextPath }: { nextPath: string }) {
   const [pending, setPending] = useState(false);
   const [remaining, setRemaining] = useState(0);
   const [rebound, setRebound] = useState(false);
+  const [confirmingRebind, setConfirmingRebind] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   // ?device=&tenant= (set by the admin Devices table's/landing page's "Open
@@ -322,14 +324,32 @@ export function PinPad({ nextPath }: { nextPath: string }) {
             {/* PE-21: a kitchen display signs in through this same PIN pad. */}
             {binding.tenantName ? `This ${deviceNoun} belongs to ${binding.tenantName}` : `This ${deviceNoun} is linked to a restaurant`}
           </p>
-          <button
-            type="button"
-            data-testid="pos-rebind"
-            onClick={rebind}
-            className="inline-flex max-md:min-h-10 items-center text-xs font-medium text-primary underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            Not this restaurant? Re-enrol
-          </button>
+          {/* restiq-web#473: one stray tap must not unlink the till - ask first. */}
+          {confirmingRebind ? (
+            <div role="alert" className="mt-2 flex flex-col items-center gap-2 text-center">
+              <p className="text-xs text-foreground">
+                Unlink this {deviceNoun}
+                {binding.tenantName ? ` from ${binding.tenantName}` : ""}? You will need the enrolment code to link it again.
+              </p>
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button type="button" size="sm" variant="destructive" data-testid="pin-pad-reenrol-confirm" onClick={rebind}>
+                  Unlink this {deviceNoun}
+                </Button>
+                <Button type="button" size="sm" variant="secondary" autoFocus data-testid="pin-pad-reenrol-cancel" onClick={() => setConfirmingRebind(false)}>
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              data-testid="pos-rebind"
+              onClick={() => setConfirmingRebind(true)}
+              className="inline-flex max-md:min-h-10 items-center text-xs font-medium text-primary underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Not this restaurant? Re-enrol
+            </button>
+          )}
         </div>
       ) : null}
     </div>
