@@ -242,6 +242,35 @@ describe("OrderTakingView", () => {
     void fetchMock;
   });
 
+  it("keeps taps made while a request is in flight and sends them as one quantity change (restiq-web#473)", async () => {
+    const user = userEvent.setup();
+    const line = { id: "line-1", orderId: ORDER_ID, itemId: "item-naan", variantId: null, quantity: 1, unitPriceMinor: 14000, seatNumber: null, addedByStaffId: CURRENT_STAFF_ID, createdAt: new Date().toISOString(), modifiers: [] };
+    let releaseAdd: () => void = () => undefined;
+    const patches: unknown[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string, init?: RequestInit) => {
+        if (url.includes("/menu")) return Promise.resolve(jsonResponse(MENU));
+        if (url.endsWith("/lines")) return new Promise<Response>((resolve) => (releaseAdd = () => resolve(jsonResponse(order({ lines: [line] })))));
+        if (url.endsWith("/lines/line-1") && init?.method === "PATCH") {
+          const body = JSON.parse(String(init.body)) as { quantity: number };
+          patches.push(body);
+          return Promise.resolve(jsonResponse(order({ lines: [{ ...line, quantity: body.quantity }] })));
+        }
+        return Promise.resolve(jsonResponse(order()));
+      }),
+    );
+    renderView();
+    await waitFor(() => expect(screen.getByTestId("order-taking-view")).toBeTruthy());
+    await user.click(screen.getByTestId("category-tab-cat-breads"));
+
+    for (let i = 0; i < 5; i += 1) await user.click(screen.getByTestId("item-tile-item-naan"));
+    act(() => releaseAdd());
+
+    await waitFor(() => expect(screen.getByTestId("order-line-qty-line-1").textContent).toBe("5"));
+    expect(patches).toEqual([expect.objectContaining({ quantity: 5 })]);
+  });
+
   it("tapping a plain item whose only line is already in the kitchen adds a new line instead of patching the sent one (regression for #442)", async () => {
     const user = userEvent.setup();
     const sentNaan = {

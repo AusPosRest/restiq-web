@@ -67,6 +67,7 @@ import type { PaymentIntentView } from "@/lib/payment-intent";
 import { LoadErrorPanel, Skeleton } from "../data-states";
 import { usePosLoad } from "../use-pos-load";
 import { useMenuRefresh } from "../use-menu-refresh";
+import { useQueuedTaps } from "../use-queued-taps";
 import { ModifierSheet, type ModifierSheetConfirmValue } from "../orders/[orderId]/modifier-sheet";
 import { PosComboTile } from "../orders/[orderId]/pos-combo-tile";
 import { PosItemTile } from "../orders/[orderId]/pos-item-tile";
@@ -320,20 +321,31 @@ function CounterLoaded({
       .finally(() => setAddingLine(false));
   }
 
+  // restiq-web#473: a tap during a "+1" on the same line used to send the same stale quantity again.
+  const busy = addingLine || busyLineId !== null;
+  const queueTap = useQueuedTaps<PosMenuItemView>(!busy, actionError !== null, addPlainItem);
+
   function handleTapItem(item: PosMenuItemView) {
-    if (addingLine) return;
     if (itemNeedsModifierSheet(item)) {
-      setActiveItem(item);
+      if (!busy) setActiveItem(item);
       return;
     }
+    if (busy) {
+      queueTap(item);
+      return;
+    }
+    addPlainItem(item, 1);
+  }
+
+  function addPlainItem(item: PosMenuItemView, count: number) {
     // Same rule as table mode (restiq-web#63/#129): a repeat tap on a plain
     // item bumps its existing line instead of adding a duplicate.
     const existingLine = order?.lines.find((line) => line.itemId === item.id && line.variantId === null && line.modifiers.length === 0 && !line.note);
     if (existingLine) {
-      handleIncrement(existingLine);
+      handleIncrement(existingLine, count);
       return;
     }
-    submitLine(item.id, { variantId: null, modifierIds: [], quantity: 1, specialInstructions: "" }, () => undefined);
+    submitLine(item.id, { variantId: null, modifierIds: [], quantity: count, specialInstructions: "" }, () => undefined);
   }
 
   function handleConfirmModifiers(value: ModifierSheetConfirmValue) {
@@ -341,11 +353,11 @@ function CounterLoaded({
     submitLine(activeItem.id, value, () => setActiveItem(null));
   }
 
-  function handleIncrement(line: OrderLineView) {
+  function handleIncrement(line: OrderLineView, by = 1) {
     if (!order) return;
     setBusyLineId(line.id);
     setActionError(null);
-    updateOrderLineQuantity(order.id, line.id, line.quantity + 1, menu)
+    updateOrderLineQuantity(order.id, line.id, line.quantity + by, menu)
       .then(applyUpdate)
       .catch((error: unknown) => setActionError(errorMessage(error, "Couldn't update that line.")))
       .finally(() => setBusyLineId(null));

@@ -5,6 +5,10 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Every tap counts on the order screens (#473)
+
+- Fixed: taps on a menu item while the previous one was still on the network were dropped (five fast taps on a 400 ms network gave quantity 3). Taps made meanwhile now wait their turn and go out once the screen is free, repeat taps on one item as a single quantity change. Counter and table order screens.
+
 ## Unreleased - Table map keeps itself fresh, and small till fixes (#472, #473)
 
 - Fixed: a table opened on another tablet stayed "Available" until Refresh was pressed. The table map now reloads quietly every 10 seconds while it is on screen, and as soon as the tab comes back - never while a dialog is open or an action is running.

@@ -32,6 +32,7 @@ import { DEFAULT_MANAGER_REASON_CODES, ManagerPinDialog, type ManagerApprovalRes
 import { LoadErrorPanel, Skeleton } from "../../data-states";
 import { usePosLoad } from "../../use-pos-load";
 import { useMenuRefresh } from "../../use-menu-refresh";
+import { useQueuedTaps } from "../../use-queued-taps";
 import { ModifierSheet, type ModifierSheetConfirmValue } from "./modifier-sheet";
 import { OrderPanel } from "./order-panel";
 import { PosComboTile } from "./pos-combo-tile";
@@ -142,13 +143,25 @@ function OrderTakingLoaded({
       .finally(() => setAddingLine(false));
   }
 
+  const busy = addingLine || busyLineId !== null;
+  const queueTap = useQueuedTaps<PosMenuItemView>(!busy, actionError !== null, (item, count) => {
+    if (editable) addPlainItem(item, count);
+  });
+
   function handleTapItem(item: PosMenuItemView) {
     if (!editable) return; // issue #306: a paid order takes no new lines; SE-22: nor someone else's
-    if (addingLine || busyLineId !== null) return;
     if (itemNeedsModifierSheet(item)) {
-      setActiveItem(item);
+      if (!busy) setActiveItem(item);
       return;
     }
+    if (busy) {
+      queueTap(item); // restiq-web#473
+      return;
+    }
+    addPlainItem(item, 1);
+  }
+
+  function addPlainItem(item: PosMenuItemView, count: number) {
     // A plain item (no variant, no modifiers) already on the order just gets
     // its quantity bumped - the same effect as pressing the line's own "+"
     // stepper - rather than a second, redundant line for the same item
@@ -159,13 +172,13 @@ function OrderTakingLoaded({
       (line) => line.itemId === item.id && line.variantId === null && line.modifiers.length === 0 && !line.sentToKitchen,
     );
     if (existingLine) {
-      handleIncrement(existingLine);
+      handleIncrement(existingLine, count);
       return;
     }
     // No variant to pick, no modifier group to configure - add it straight
     // to the order, no sheet needed (task framing: "adding an item with no
     // required modifiers works directly").
-    submitLine(item.id, { variantId: null, modifierIds: [], quantity: 1, specialInstructions: "" }, () => undefined);
+    submitLine(item.id, { variantId: null, modifierIds: [], quantity: count, specialInstructions: "" }, () => undefined);
   }
 
   function handleConfirmModifiers(value: ModifierSheetConfirmValue) {
@@ -186,10 +199,10 @@ function OrderTakingLoaded({
       .finally(() => setAddingLine(false));
   }
 
-  function handleIncrement(line: OrderLineView) {
+  function handleIncrement(line: OrderLineView, by = 1) {
     setBusyLineId(line.id);
     setActionError(null);
-    updateOrderLineQuantity(orderId, line.id, line.quantity + 1, menu)
+    updateOrderLineQuantity(orderId, line.id, line.quantity + by, menu)
       .then(setOrder)
       .catch((error: unknown) => setActionError(errorMessage(error, "Couldn't update that line.")))
       .finally(() => setBusyLineId(null));
