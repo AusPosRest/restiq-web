@@ -5,6 +5,18 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Order screen fits every till size (#471)
+
+- Fixed: on an upright tablet, a phone or a short landscape screen the order's total, **Send to kitchen** and **Settle** were below the screen (up to 1,340px on a phone), and at 1280x720 the pay button was cut off. The order screen is now one screen tall: the menu scrolls on its own and the total and both buttons stay pinned. Below 1024px the order's lines fold behind **View order**; the bar shows the item count and total as items are added.
+- Fixed: the item options sheet ran off the right edge of a 360px phone; its buttons wrap and long names break.
+
+## Unreleased - POS navigation dead ends (#470)
+
+- Fixed: Payments (refunds, reprints) was only reachable from the Shift page. The table map and the counter have a **Payments** button.
+- Fixed: Shift, Payments, Open orders and Status had no way back to selling. Their top bar starts with **Tables** or **Counter** (the same choice the sign-in landing makes).
+- Fixed: "Open shift" on the pay screen left the cashier on the Shift page. It now shows **Back to bill** once the shift is open (`returnTo`, same-site `/pos/` paths only).
+- Fixed: a refund opened from Payments goes **Back to payments** (it went to the bill's pay screen).
+
 ## Unreleased - No hub-status 404 in the till's console (#466)
 
 - Fixed: every signed-in `/pos` page asked `GET /pos/api/hub/status` and, on the cloud, got a 404 that the browser logged as an error. The till's API route now answers 204 for "no hub here"; `getHubStatus()` returns `null` and `useHubStatus` stops polling on it. On an offline hub nothing changes. Together with restiq-backend#259 (no open shift answers 204) a till screen now loads with no failed request.
