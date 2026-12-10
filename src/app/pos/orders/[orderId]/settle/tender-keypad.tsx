@@ -32,6 +32,7 @@
 // Stripe readers (restiq-web#429): with readers, Card terminal names the one
 // it sends to, and several get a compact picker (offline ones unavailable).
 import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -104,6 +105,10 @@ export function TenderKeypad({
   const isExternal = method === "external";
   const referenceReady = !isExternal || reference.trim() !== "";
   const blocked = cashLocked && method === "cash";
+  // restiq-web#470: carry this screen with us so the shift page can offer "Back to bill". Null outside the app router (unit tests).
+  const pathname = usePathname();
+  const query = useSearchParams()?.toString();
+  const shiftHref = pathname ? `/pos/shift?returnTo=${encodeURIComponent(query ? `${pathname}?${query}` : pathname)}` : "/pos/shift";
   const canAdd = !blocked && amountMinor > 0 && referenceReady && (!isTerminal || (amountMinor <= remainingMinor && terminalReady));
   const offered = hasUpi(currency) ? METHODS : METHODS.filter((m) => m !== "upi_manual");
   const methods: KeypadMethod[] = onSendToTerminal ? [...offered, "card_terminal"] : offered;
@@ -301,7 +306,7 @@ export function TenderKeypad({
       {blocked && (
         <div role="alert" data-testid="tender-shift-required" className="rounded-lg border border-status-alert/40 px-3 py-2 text-sm text-status-alert">
           Open your shift with the starting cash float before taking cash.{" "}
-          <Link href="/pos/shift" data-testid="tender-open-shift" className="font-semibold underline underline-offset-4">
+          <Link href={shiftHref} data-testid="tender-open-shift" className="font-semibold underline underline-offset-4">
             Open shift
           </Link>
         </div>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  safeReturnTo,
   appendDigit,
   appendEntryKey,
   digitsToMinor,
@@ -99,4 +100,18 @@ describe("appendEntryKey / entryToMinor", () => {
     expect(validateMovementForm(type("0.00"), "Float top-up").amount).toBeTruthy();
     expect(validateMovementForm(type("0.50"), "Float top-up").amount).toBeUndefined();
   });
+});
+
+describe("safeReturnTo (restiq-web#470)", () => {
+  it("accepts same-site /pos/ paths, with a query", () => {
+    expect(safeReturnTo("/pos/orders/o1/settle")).toBe("/pos/orders/o1/settle");
+    expect(safeReturnTo("/pos/counter?x=1")).toBe("/pos/counter?x=1");
+  });
+
+  it.each([undefined, "", "/pos", "//evil.com", "/\\evil.com", "/pos/\\evil", "https://evil.com", "javascript:alert(1)", "/admin", "/pos/a b", "/pos/a\nb", ["/pos/x"]])(
+    "rejects %j",
+    (value) => {
+      expect(safeReturnTo(value)).toBeNull();
+    },
+  );
 });

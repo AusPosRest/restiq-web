@@ -143,6 +143,14 @@ function TableMapLoaded({
         >
           Open orders
         </Link>
+        {/* restiq-web#470: Payments (refunds, reprints) was only reachable from the shell pages. */}
+        <Link
+          href="/pos/payments"
+          data-testid="table-map-payments-link"
+          className="inline-flex max-md:min-h-10 items-center whitespace-nowrap rounded-md border border-border px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+        >
+          Payments
+        </Link>
         <button
           type="button"
           data-testid="table-map-refresh"

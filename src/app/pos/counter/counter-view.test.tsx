@@ -10,7 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CounterView } from "./counter-view";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/pos/counter", useSearchParams: () => new URLSearchParams() }));
 import type { BillView } from "../orders/[orderId]/settle/bill-state";
 import type { PaymentIntentView } from "@/lib/payment-intent";
 import type { PosMenuView, RawOrder } from "../orders/[orderId]/order-taking-state";
@@ -128,7 +128,7 @@ describe("CounterView - no shift open (restiq-web#341)", () => {
     render(<CounterView outletId={OUTLET_ID} currentStaffId={CURRENT_STAFF_ID} currentStaffName="Priya" />);
 
     await screen.findByTestId("tender-shift-required");
-    expect(screen.getByTestId("tender-open-shift").getAttribute("href")).toBe("/pos/shift");
+    expect(screen.getByTestId("tender-open-shift").getAttribute("href")).toBe("/pos/shift?returnTo=%2Fpos%2Fcounter");
     expect(screen.getByTestId("tender-fill-remaining")).toHaveProperty("disabled", true);
   });
 });
@@ -141,6 +141,7 @@ describe("CounterView - starting a counter order (restiq-web#343)", () => {
     await screen.findByTestId("counter-view");
     expect(screen.getByTestId("counter-new-order").textContent).toBe("New order");
     expect(screen.getByTestId("counter-cashier").textContent).toContain("Priya");
+    expect(screen.getByTestId("counter-payments-link").getAttribute("href")).toBe("/pos/payments");
     expect(screen.getByTestId("counter-empty-cart")).toBeTruthy();
     expect(fetchMock.mock.calls.some(([url, init]) => String(url).includes("counter-orders") && init?.method === "POST")).toBe(false);
   });

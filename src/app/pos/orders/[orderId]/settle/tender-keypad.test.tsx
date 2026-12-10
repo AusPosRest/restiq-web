@@ -2,7 +2,16 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TenderKeypad } from "./tender-keypad";
 
-afterEach(cleanup);
+// Null outside the app router, like the other suites; restiq-web#470 sets them for the shift link test.
+let pathname: string | null = null;
+let query = "";
+vi.mock("next/navigation", () => ({ usePathname: () => pathname, useSearchParams: () => new URLSearchParams(query) }));
+
+afterEach(() => {
+  cleanup();
+  pathname = null;
+  query = "";
+});
 
 function keypad(currency: string, withTerminal = false) {
   render(
@@ -34,5 +43,14 @@ describe("TenderKeypad payment methods", () => {
   it("still offers UPI for an INR till", () => {
     keypad("INR");
     expect(screen.getByTestId("tender-method-upi_manual")).toBeTruthy();
+  });
+});
+
+describe("TenderKeypad - cash locked without a shift (restiq-web#470)", () => {
+  it("sends the cashier to open a shift carrying the current screen as returnTo", () => {
+    pathname = "/pos/orders/o1/settle";
+    query = "x=1";
+    render(<TenderKeypad currency="AUD" remainingMinor={5000} tenders={[]} cashLocked onAddTender={vi.fn()} onRemoveTender={vi.fn()} />);
+    expect(screen.getByTestId("tender-open-shift").getAttribute("href")).toBe(`/pos/shift?returnTo=${encodeURIComponent("/pos/orders/o1/settle?x=1")}`);
   });
 });

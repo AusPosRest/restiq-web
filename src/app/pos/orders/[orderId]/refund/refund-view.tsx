@@ -68,7 +68,8 @@ function useBill(billId: string | null) {
   };
 }
 
-export function RefundView({ orderId, billId }: Readonly<{ orderId: string; billId: string | null }>) {
+// fromPayments (restiq-web#470): opened from the Payments list, so Back returns there rather than to the settle screen.
+export function RefundView({ orderId, billId, fromPayments = false }: Readonly<{ orderId: string; billId: string | null; fromPayments?: boolean }>) {
   const menuLoad = usePosLoad<PosMenuView>("menu");
   const orderLoad = usePosLoad<RawOrder>(`orders/${orderId}`);
   const billLoad = useBill(billId);
@@ -98,16 +99,17 @@ export function RefundView({ orderId, billId }: Readonly<{ orderId: string; bill
       />
     );
   }
-  return <RefundLoaded orderId={orderId} billId={billId} bill={billLoad.bill} menu={menuLoad.data} rawOrder={orderLoad.data} />;
+  return <RefundLoaded orderId={orderId} billId={billId} fromPayments={fromPayments} bill={billLoad.bill} menu={menuLoad.data} rawOrder={orderLoad.data} />;
 }
 
 function RefundLoaded({
   orderId,
   billId,
+  fromPayments,
   bill,
   menu,
   rawOrder,
-}: Readonly<{ orderId: string; billId: string; bill: BillView; menu: PosMenuView; rawOrder: RawOrder }>) {
+}: Readonly<{ orderId: string; billId: string; fromPayments: boolean; bill: BillView; menu: PosMenuView; rawOrder: RawOrder }>) {
   // AD-14/CAP-9: the original bill is never mutated by a refund - this state
   // only ever swaps to the resulting CreditNoteView, it never rewrites `bill`.
   const [creditNote, setCreditNote] = useState<CreditNoteView | null>(null);
@@ -116,8 +118,8 @@ function RefundLoaded({
   return (
     <div data-testid="refund-view" className="flex flex-1 flex-col">
       <header className="flex items-center gap-4 border-b border-border/60 px-6 py-3">
-        <Link href={`/pos/orders/${orderId}/settle`} data-testid="back-to-bill" className="text-sm text-primary underline-offset-4 hover:underline">
-          ← Back to bill
+        <Link href={fromPayments ? "/pos/payments" : `/pos/orders/${orderId}/settle`} data-testid="back-to-bill" className="text-sm text-primary underline-offset-4 hover:underline">
+          ← {fromPayments ? "Back to payments" : "Back to bill"}
         </Link>
         <p className="font-headline text-lg font-bold text-primary">RESTIQ POS · Refund mode</p>
       </header>

@@ -158,6 +158,22 @@ describe("RefundView - no bill id", () => {
   });
 });
 
+describe("RefundView - back link (restiq-web#470)", () => {
+  it("goes back to the bill by default and to Payments when opened from there", async () => {
+    bill = makeFinalizedBill();
+    stubFetch();
+    const { unmount } = render(<RefundView orderId={ORDER_ID} billId={BILL_ID} />);
+    const back = await screen.findByTestId("back-to-bill");
+    expect(back.getAttribute("href")).toBe(`/pos/orders/${ORDER_ID}/settle`);
+    expect(back.textContent).toContain("Back to bill");
+    unmount();
+    render(<RefundView orderId={ORDER_ID} billId={BILL_ID} fromPayments />);
+    const fromPayments = await screen.findByTestId("back-to-bill");
+    expect(fromPayments.getAttribute("href")).toBe("/pos/payments");
+    expect(fromPayments.textContent).toContain("Back to payments");
+  });
+});
+
 describe("RefundView - selecting items to refund", () => {
   it("computes the correct partial refund amount as items/quantities are selected", async () => {
     bill = makeFinalizedBill();

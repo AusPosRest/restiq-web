@@ -111,6 +111,13 @@ describe("TableMap", () => {
     );
   });
 
+  it("links to Payments from the header (#470)", async () => {
+    stubFetch(() => jsonResponse(tables()));
+    renderTableMap();
+    await waitFor(() => expect(screen.getByTestId("table-map")).toBeTruthy());
+    expect(screen.getByTestId("table-map-payments-link")).toHaveProperty("href", expect.stringContaining("/pos/payments"));
+  });
+
   it("starts a new order when an empty table is tapped, posting to the real outlet/table-scoped route", async () => {
     const user = userEvent.setup();
     const startedOrder = { id: "order-new", tenantId: "t", outletId: OUTLET_ID, tableId: "t1", ownerId: CURRENT_STAFF_ID, status: "open", tokenNumber: null, createdAt: "now", updatedAt: "now", lines: [] };

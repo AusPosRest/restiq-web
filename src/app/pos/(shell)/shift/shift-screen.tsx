@@ -49,7 +49,8 @@ function useShift(outletId: string) {
   };
 }
 
-export function ShiftScreen({ outletId }: Readonly<{ outletId: string }>) {
+// returnTo (restiq-web#470): an already-validated path (page.tsx) of the bill that sent the cashier here to open a shift.
+export function ShiftScreen({ outletId, returnTo = null }: Readonly<{ outletId: string; returnTo?: string | null }>) {
   const currency = usePosCurrency();
   const { loading, failed, shift, retry, setShift } = useShift(outletId);
   const [openBusy, setOpenBusy] = useState(false);
@@ -108,6 +109,13 @@ export function ShiftScreen({ outletId }: Readonly<{ outletId: string }>) {
 
       {!loading && !failed && shift && (
         <div data-testid="shift-dashboard" className="flex flex-1 flex-col gap-6">
+          {returnTo && (
+            <Button asChild className="w-fit max-md:min-h-10">
+              <Link href={returnTo} data-testid="shift-return">
+                Back to bill
+              </Link>
+            </Button>
+          )}
           <div className="flex flex-wrap items-center gap-6 rounded-lg border border-border/40 bg-card px-5 py-4">
             <div>
               <p className="text-xs text-muted-foreground">Opened</p>

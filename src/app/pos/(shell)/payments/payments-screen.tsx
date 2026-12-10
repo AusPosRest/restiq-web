@@ -151,7 +151,7 @@ export function PaymentsScreen({ outletId }: Readonly<{ outletId: string }>) {
                       <td className="px-3 text-right">
                         {data.payments.findIndex((other) => other.billId === payment.billId) === index && (
                           <Link
-                            href={`/pos/orders/${encodeURIComponent(payment.orderId)}/refund?billId=${encodeURIComponent(payment.billId)}`}
+                            href={`/pos/orders/${encodeURIComponent(payment.orderId)}/refund?billId=${encodeURIComponent(payment.billId)}&from=payments`}
                             data-testid={`pos-payment-refund-${payment.billId}`}
                             className="inline-flex max-md:min-h-10 items-center rounded-md px-2 py-1 text-xs font-semibold text-primary underline-offset-4 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
