@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PaymentIntentView } from "@/lib/payment-intent";
 import type { CardReaderView } from "../../../api";
-import { canSendToReader, defaultReaderId, readerFailureText, readerWaitingText, showSimulateControls } from "./card-reader-state";
+import { canSendToReader, defaultReaderId, readerFailureText, readerUnavailableText, readerWaitingText, showSimulateControls } from "./card-reader-state";
 
 function reader(id: string, status: CardReaderView["status"] = "online"): CardReaderView {
   return { id, outletId: "outlet-1", outletName: "Main", label: `Reader ${id}`, deviceType: "stripe_s700", serialNumber: `SN-${id}`, status, simulated: false };
@@ -53,6 +53,14 @@ describe("canSendToReader", () => {
     expect(canSendToReader([reader("a")], "a")).toBe(true);
     expect(canSendToReader([reader("a", "offline")], "a")).toBe(false);
     expect(canSendToReader([reader("a")], null)).toBe(false);
+  });
+
+  it("refuses a reader already taking another payment, and the default skips it (restiq-web#469)", () => {
+    const busy = { ...reader("a"), busy: true };
+    expect(canSendToReader([busy], "a")).toBe(false);
+    expect(defaultReaderId([busy, reader("b")], "a")).toBe("b");
+    expect(readerUnavailableText(busy)).toBe("In use");
+    expect(readerUnavailableText(reader("c", "offline"))).toBe("offline");
   });
 });
 

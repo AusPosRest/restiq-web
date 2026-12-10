@@ -971,6 +971,13 @@ done now, this is what actually happened:
 
 ## CAP-7 - Bill & Settle (story 8)
 
+> **Update 2026-12-10 (restiq-web#469) - the pay step.** Supersedes the Finalise / Charge buttons and "Exact remaining" described below.
+> - The order panel's button reads **Pay** (was "Settle"). No payment method is preselected: Card (when a terminal/reader exists), Cash, UPI (INR only), Other (External, needs its reference).
+> - After a method is picked, one button names the action with the exact amount: "Take A$37.50 cash" (cash-rounded), "Send A$37.50 to Counter 1" / "to card terminal", "Record A$37.50 UPI", "Record A$37.50 paid elsewhere" (`tender-fill-remaining`). **Different amount** (`tender-different-amount`) shows the keypad, quick notes and the part-payment button. After each part payment the method is picked again.
+> - The bill closes itself (finalize) when a tender just added, or a card payment that just succeeded, covers the total. Opening an already-covered bill, or a failed close, shows **Close bill** (`finalize-bill`) instead of closing automatically.
+> - Paid panel: "Paid" + total + change due; table screen adds Back to tables, Print receipt and a Refund link (reverses #226, per #277). Counter keeps Start next order.
+> - Add discount only shows while no money has been taken. A reader marked `busy` shows "In use" and can't be picked.
+
 > **Update 2026-10-08 (#306).**
 > - Cash can go over the total. The screen shows "Change due" and posts the cash net of change.
 > - #377 (2026-11-23), CU-11: cash is settled to the nearest rupee (INR) or 5 cents (AUD), half up; only the cash share of a split is rounded, card / UPI stay exact. Finalize posts the cash that went into the drawer (₹890 on a ₹890.40 bill, not ₹890.40) with `tenderedMinor` (what was handed over; the last cash tender carries the change), and restiq-backend#241 stores the difference as the bill's `roundOffMinor`. The invoice page and thermal receipt print the stored round-off and, when change was given, "Cash tendered" and "Change"; bills settled before #377 still get the INR guess on reprint.

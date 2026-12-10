@@ -5,6 +5,15 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - New pay step: choose how, one button, the bill closes itself (#469)
+
+- Changed: no payment method is preselected (Cash used to be, so one tap on "Exact remaining" recorded cash by mistake). The pay screen asks "How is the guest paying?" - Card, Cash, UPI (India), Other - and nothing can be recorded before a choice.
+- Changed: after the choice the exact amount due is filled in and one button says what it does: "Take A$37.50 cash", "Send A$37.50 to Counter 1", "Record A$37.50 paid elsewhere". **Different amount** opens the keypad and note buttons for part payments and cash over the total.
+- Changed: the "Finalise" (tables) and "Charge" (counter) buttons are gone. The bill closes itself as soon as what is recorded covers the total - cash, other, or a card approved on the reader. A **Close bill** button appears only if that close fails or a bill is opened already fully paid.
+- Changed: the paid screen says "Paid" with the total and any change due, then **Back to tables**, **Print receipt** and a **Refund** link (tables) or **Start next order** (counter). This brings back the actions removed in #226 (#277).
+- Changed: "Settle" on the order screen is now "Pay". "Add discount" is offered only before any money is taken. A card reader that is taking another payment shows "In use" and cannot be picked.
+- Known: on a phone the counter screen still stacks menu, bill, then pay, so paying there needs a scroll.
+
 ## Unreleased - Order screen fits every till size (#471)
 
 - Fixed: on an upright tablet, a phone or a short landscape screen the order's total, **Send to kitchen** and **Settle** were below the screen (up to 1,340px on a phone), and at 1280x720 the pay button was cut off. The order screen is now one screen tall: the menu scrolls on its own and the total and both buttons stay pinned. Below 1024px the order's lines fold behind **View order**; the bar shows the item count and total as items are added.

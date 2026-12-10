@@ -31,6 +31,12 @@
 //
 // Stripe readers (restiq-web#429): with readers, Card terminal names the one
 // it sends to, and several get a compact picker (offline ones unavailable).
+//
+// restiq-web#469: nothing is preselected - one tap on the old "Exact
+// remaining" recorded cash when the guest wanted card. The cashier picks a
+// method, then ONE button names what happens with the money in it ("Take
+// A$37.50 cash"); the keypad for part payments / cash over the total sits
+// behind "Different amount" since nearly every bill is paid exactly.
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -40,7 +46,7 @@ import { AmountKeypad } from "../../../(shell)/shift/amount-keypad";
 import { appendDigit, digitsToMinor, formatMinor } from "../../../(shell)/shift/shift-state";
 import { cashRoundOffMinor, hasUpi } from "@/lib/money";
 import type { CardReaderView } from "../../../api";
-import { canSendToReader, isReaderAvailable } from "./card-reader-state";
+import { canSendToReader, isReaderAvailable, readerUnavailableText } from "./card-reader-state";
 import { TENDER_METHOD_LABEL, type BillTenderView, type PendingTender, type PostableTenderMethod } from "./bill-state";
 
 type KeypadMethod = PostableTenderMethod | "card_terminal";
@@ -69,13 +75,23 @@ export interface TenderKeypadProps {
 
 // External (issue #224): paid outside RESTIQ - a standalone EFTPOS machine, a
 // delivery app, a bank transfer - recorded with that system's reference.
-const METHODS: PostableTenderMethod[] = ["cash", "upi_manual", "external"];
+// restiq-web#469: Card first, the button words the owner uses ("Other" for External).
+const METHODS: KeypadMethod[] = ["card_terminal", "cash", "upi_manual", "external"];
+const METHOD_BUTTON_LABEL: Record<KeypadMethod, string> = { card_terminal: "Card", cash: "Cash", upi_manual: "UPI", external: "Other" };
 
 /** Cash over this multiple of what is still due asks before it is added (issue #406). */
 const LARGE_CASH_MULTIPLE = 10;
 
 // CU-11: one tap for the notes a customer usually hands over.
 const QUICK_NOTES_MINOR: Record<string, number[]> = { INR: [20000, 50000, 100000, 200000], AUD: [2000, 5000, 10000] };
+
+/** restiq-web#469: what the record button does, money included - the same words for the exact amount and a keyed one. */
+function actionLabel(method: KeypadMethod, money: string, readerLabel: string): string {
+  if (method === "card_terminal") return `Send ${money} to ${readerLabel}`;
+  if (method === "cash") return `Take ${money} cash`;
+  if (method === "upi_manual") return `Record ${money} UPI`;
+  return `Record ${money} paid elsewhere`;
+}
 
 export function TenderKeypad({
   currency,
@@ -92,16 +108,19 @@ export function TenderKeypad({
   changeMinor = 0,
   cashLocked = false,
 }: Readonly<TenderKeypadProps>) {
-  const [chosenMethod, setChosenMethod] = useState<KeypadMethod>("cash");
+  // restiq-web#469: null until the cashier picks - nothing can be recorded before that.
+  const [chosenMethod, setChosenMethod] = useState<KeypadMethod | null>(null);
+  const [customOpen, setCustomOpen] = useState(false);
   const [digits, setDigits] = useState("");
   const [reference, setReference] = useState("");
   const [largeCashMinor, setLargeCashMinor] = useState<number | null>(null);
-  // Whole rupees / dollars (issue #306): cashiers key the note value; "Exact remaining" covers paise/cents.
+  // Whole rupees / dollars (issue #306): cashiers key the note value; the exact-amount button covers paise/cents.
   const amountMinor = digitsToMinor(digits) * 100;
-  // Card terminal can drop out mid-sale (issue #407) - fall back to cash.
-  const method: KeypadMethod = chosenMethod === "card_terminal" && !onSendToTerminal ? "cash" : chosenMethod;
+  // Card terminal can drop out mid-sale (issue #407) - back to choosing a method.
+  const method: KeypadMethod | null = chosenMethod === "card_terminal" && !onSendToTerminal ? null : chosenMethod;
   const isTerminal = method === "card_terminal";
   const terminalReady = !terminalBusy && (readers.length === 0 || canSendToReader(readers, readerId));
+  const readerLabel = readers.find((reader) => reader.id === readerId)?.label ?? "card terminal";
   const isExternal = method === "external";
   const referenceReady = !isExternal || reference.trim() !== "";
   const blocked = cashLocked && method === "cash";
@@ -110,13 +129,13 @@ export function TenderKeypad({
   const query = useSearchParams()?.toString();
   const shiftHref = pathname ? `/pos/shift?returnTo=${encodeURIComponent(query ? `${pathname}?${query}` : pathname)}` : "/pos/shift";
   const canAdd = !blocked && amountMinor > 0 && referenceReady && (!isTerminal || (amountMinor <= remainingMinor && terminalReady));
-  const offered = hasUpi(currency) ? METHODS : METHODS.filter((m) => m !== "upi_manual");
-  const methods: KeypadMethod[] = onSendToTerminal ? [...offered, "card_terminal"] : offered;
+  const methods = METHODS.filter((m) => (m === "card_terminal" ? Boolean(onSendToTerminal) : m !== "upi_manual" || hasUpi(currency)));
   // CU-11 / restiq-web#377: cash is collected to the nearest rupee / 5 cents; finalize stores the round-off on the bill.
   const isCash = method === "cash";
   const roundOffMinor = isCash ? cashRoundOffMinor(remainingMinor, currency) : 0;
   const fillMinor = remainingMinor + roundOffMinor;
   const quickNotes = isCash ? (QUICK_NOTES_MINOR[currency] ?? []).filter((note) => note >= fillMinor) : [];
+  const anyRecorded = capturedTenders.length > 0 || tenders.length > 0;
 
   function changeDigits(next: (current: string) => string) {
     setLargeCashMinor(null);
@@ -124,7 +143,7 @@ export function TenderKeypad({
   }
 
   function submit(minor: number, confirmed = false) {
-    if (blocked || minor <= 0 || !referenceReady) return;
+    if (!method || blocked || minor <= 0 || !referenceReady) return;
     if (isCash && !confirmed && minor > remainingMinor * LARGE_CASH_MULTIPLE) {
       setLargeCashMinor(minor);
       return;
@@ -134,12 +153,15 @@ export function TenderKeypad({
     else onAddTender(method, minor, isExternal ? reference.trim() : undefined);
     setDigits("");
     setReference("");
+    // A part payment leaves the rest to pay - the cashier picks its method again (restiq-web#469).
+    setChosenMethod(null);
+    setCustomOpen(false);
   }
 
   return (
     <section data-testid="tender-keypad" className="flex min-h-fit flex-1 flex-col gap-3 p-4">
       <div className="text-center">
-        <p className="font-label text-xs font-semibold uppercase tracking-wider text-muted-foreground">Remaining amount due</p>
+        <p className="font-label text-xs font-semibold uppercase tracking-wider text-muted-foreground">{anyRecorded ? "Still due" : "Amount due"}</p>
         <p data-testid="tender-remaining" className="font-headline text-3xl font-bold tabular-nums text-foreground">
           {formatMinor(remainingMinor, currency)}
         </p>
@@ -157,7 +179,7 @@ export function TenderKeypad({
         )}
       </div>
 
-      {(capturedTenders.length > 0 || tenders.length > 0) && (
+      {anyRecorded && (
         <ul data-testid="tender-captured-list" className="flex flex-col gap-1.5">
           {capturedTenders.map((tender) => (
             <li
@@ -198,140 +220,162 @@ export function TenderKeypad({
         </ul>
       )}
 
-      <div>
-        <p className="font-label mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Payment method</p>
-        {/* Fits as many >=6.5rem buttons as the column holds (issue #240) - two in the
-            counter's narrow tender column, one row on the wide settle screen. */}
-        <div data-testid="tender-method-group" className="grid auto-rows-fr grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-2">
-          {methods.map((option) => (
-            <button
-              key={option}
-              type="button"
-              data-testid={`tender-method-${option}`}
-              aria-pressed={method === option}
-              onClick={() => {
-                setChosenMethod(option);
-                setLargeCashMinor(null);
-              }}
-              className={`rounded-lg border px-3 py-3 text-sm leading-tight font-semibold transition-colors ${
-                method === option ? "border-primary bg-primary text-primary-foreground" : "border-border text-foreground hover:bg-accent"
-              }`}
-            >
-              {TENDER_METHOD_LABEL[option]}
-            </button>
-          ))}
-        </div>
-      </div>
+      {/* Nothing left to pay (the bill is closing, or its close failed): no method to pick. */}
+      {remainingMinor > 0 && (
+        <>
+          <div>
+            <p className="font-label mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">How is the guest paying?</p>
+            {/* Fits as many >=6.5rem buttons as the column holds (issue #240) - two in the
+                counter's narrow tender column, one row on the wide settle screen. */}
+            <div data-testid="tender-method-group" className="grid auto-rows-fr grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-2">
+              {methods.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  data-testid={`tender-method-${option}`}
+                  aria-pressed={method === option}
+                  onClick={() => {
+                    setChosenMethod(option);
+                    setLargeCashMinor(null);
+                  }}
+                  className={`rounded-lg border px-3 py-3 text-sm leading-tight font-semibold transition-colors ${
+                    method === option ? "border-primary bg-primary text-primary-foreground" : "border-border text-foreground hover:bg-accent"
+                  }`}
+                >
+                  {METHOD_BUTTON_LABEL[option]}
+                </button>
+              ))}
+            </div>
+          </div>
 
-      {isTerminal && readers.length > 0 && (
-        <div data-testid="tender-reader-group">
-          <p className="font-label mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Card reader</p>
-          {readers.length === 1 ? (
-            <p data-testid="tender-reader-single" className="text-sm text-foreground">
-              {readers[0].label}
-              {!isReaderAvailable(readers[0]) && <span className="text-status-alert"> · offline</span>}
-            </p>
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              {readers.map((reader) => {
-                const offline = !isReaderAvailable(reader);
-                return (
-                  <button
-                    key={reader.id}
-                    type="button"
-                    data-testid={`tender-reader-${reader.id}`}
-                    aria-pressed={readerId === reader.id}
-                    disabled={offline}
-                    onClick={() => onSelectReader?.(reader.id)}
-                    className={`rounded-lg border px-3 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-                      readerId === reader.id ? "border-primary bg-primary text-primary-foreground" : "border-border text-foreground hover:bg-accent"
-                    }`}
-                  >
-                    {reader.label}
-                    {offline && <span className="font-normal"> · offline</span>}
-                  </button>
-                );
-              })}
+          {isTerminal && readers.length > 0 && (
+            <div data-testid="tender-reader-group">
+              <p className="font-label mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Card reader</p>
+              {readers.length === 1 ? (
+                <p data-testid="tender-reader-single" className="text-sm text-foreground">
+                  {readers[0].label}
+                  {!isReaderAvailable(readers[0]) && <span className="text-status-alert"> · {readerUnavailableText(readers[0])}</span>}
+                </p>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {readers.map((reader) => {
+                    const unavailable = !isReaderAvailable(reader);
+                    return (
+                      <button
+                        key={reader.id}
+                        type="button"
+                        data-testid={`tender-reader-${reader.id}`}
+                        aria-pressed={readerId === reader.id}
+                        disabled={unavailable}
+                        onClick={() => onSelectReader?.(reader.id)}
+                        className={`max-md:min-h-10 rounded-lg border px-3 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                          readerId === reader.id ? "border-primary bg-primary text-primary-foreground" : "border-border text-foreground hover:bg-accent"
+                        }`}
+                      >
+                        {reader.label}
+                        {unavailable && <span className="font-normal"> · {readerUnavailableText(reader)}</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
-        </div>
-      )}
 
-      {isExternal && (
-        <label className="flex flex-col gap-1.5">
-          <span className="font-label text-xs font-semibold uppercase tracking-wider text-muted-foreground">Reference / bill no.</span>
-          <input
-            data-testid="tender-external-reference"
-            value={reference}
-            maxLength={64}
-            placeholder="e.g. EFTPOS receipt 004512"
-            onChange={(event) => setReference(event.target.value)}
-            className="rounded-lg border border-border bg-transparent px-3 py-2.5 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
-        </label>
-      )}
+          {isExternal && (
+            <label className="flex flex-col gap-1.5">
+              <span className="font-label text-xs font-semibold uppercase tracking-wider text-muted-foreground">Reference / bill no.</span>
+              <input
+                data-testid="tender-external-reference"
+                value={reference}
+                maxLength={64}
+                placeholder="e.g. EFTPOS receipt 004512"
+                onChange={(event) => setReference(event.target.value)}
+                className="rounded-lg border border-border bg-transparent px-3 py-2.5 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+            </label>
+          )}
 
-      <div className="flex min-h-fit flex-1 flex-col items-center justify-center gap-2">
-        <AmountKeypad
-          testId="tender-keypad-amount"
-          digits={digits}
-          currency={currency}
-          display={formatMinor(amountMinor, currency)}
-          onDigit={(digit) => changeDigits((current) => appendDigit(current, digit))}
-          onBackspace={() => changeDigits((current) => current.slice(0, -1))}
-          onClear={() => changeDigits(() => "")}
-        />
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="h-10"
-          data-testid="tender-fill-remaining"
-          disabled={blocked || remainingMinor <= 0 || !referenceReady || (isTerminal && !terminalReady)}
-          onClick={() => submit(fillMinor)}
-        >
-          {isTerminal ? "Send exact remaining" : "Exact remaining"} · {formatMinor(fillMinor, currency)}
-        </Button>
-        {quickNotes.length > 0 && remainingMinor > 0 && (
-          <div data-testid="tender-quick-notes" className="flex flex-wrap justify-center gap-2">
-            {quickNotes.map((note) => (
-              <Button key={note} type="button" variant="outline" size="sm" data-testid={`tender-quick-note-${note}`} className="h-10" onClick={() => submit(note)}>
-                {formatMinor(note, currency)}
+          {blocked && (
+            <div role="alert" data-testid="tender-shift-required" className="rounded-lg border border-status-alert/40 px-3 py-2 text-sm text-status-alert">
+              Open your shift with the starting cash float before taking cash.{" "}
+              <Link href={shiftHref} data-testid="tender-open-shift" className="inline-flex max-md:min-h-10 items-center font-semibold underline underline-offset-4">
+                Open shift
+              </Link>
+            </div>
+          )}
+
+          {method && (
+            <>
+              <Button
+                type="button"
+                size="lg"
+                className="max-md:min-h-10"
+                data-testid="tender-fill-remaining"
+                disabled={blocked || !referenceReady || (isTerminal && !terminalReady)}
+                onClick={() => submit(fillMinor)}
+              >
+                {isTerminal && terminalBusy ? "Sending…" : actionLabel(method, formatMinor(fillMinor, currency), readerLabel)}
               </Button>
-            ))}
-          </div>
-        )}
-      </div>
+              <button
+                type="button"
+                data-testid="tender-different-amount"
+                aria-expanded={customOpen}
+                onClick={() => setCustomOpen((open) => !open)}
+                className="inline-flex min-h-10 items-center justify-center self-center text-sm font-semibold text-primary underline-offset-4 hover:underline"
+              >
+                Different amount
+              </button>
+            </>
+          )}
 
-      {blocked && (
-        <div role="alert" data-testid="tender-shift-required" className="rounded-lg border border-status-alert/40 px-3 py-2 text-sm text-status-alert">
-          Open your shift with the starting cash float before taking cash.{" "}
-          <Link href={shiftHref} data-testid="tender-open-shift" className="font-semibold underline underline-offset-4">
-            Open shift
-          </Link>
-        </div>
+          {method && customOpen && (
+            <>
+              <div className="flex min-h-fit flex-col items-center justify-center gap-2">
+                <AmountKeypad
+                  testId="tender-keypad-amount"
+                  digits={digits}
+                  currency={currency}
+                  display={formatMinor(amountMinor, currency)}
+                  onDigit={(digit) => changeDigits((current) => appendDigit(current, digit))}
+                  onBackspace={() => changeDigits((current) => current.slice(0, -1))}
+                  onClear={() => changeDigits(() => "")}
+                />
+                {quickNotes.length > 0 && (
+                  <div data-testid="tender-quick-notes" className="flex flex-wrap justify-center gap-2">
+                    {quickNotes.map((note) => (
+                      <Button key={note} type="button" variant="outline" size="sm" data-testid={`tender-quick-note-${note}`} className="h-10" onClick={() => submit(note)}>
+                        {formatMinor(note, currency)}
+                      </Button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {largeCashMinor !== null && (
+                <div role="alert" data-testid="tender-large-cash-confirm" className="flex flex-col gap-2 rounded-lg border border-status-alert/40 px-3 py-2 text-sm">
+                  <p>
+                    <span className="font-semibold tabular-nums">{formatMinor(largeCashMinor, currency)}</span> cash is more than {LARGE_CASH_MULTIPLE}× the{" "}
+                    {formatMinor(remainingMinor, currency)} still due. Is that right?
+                  </p>
+                  <div className="flex gap-2">
+                    <Button type="button" size="sm" className="h-10" data-testid="tender-large-cash-accept" onClick={() => submit(largeCashMinor, true)}>
+                      Yes, add {formatMinor(largeCashMinor, currency)}
+                    </Button>
+                    <Button type="button" size="sm" variant="outline" className="h-10" data-testid="tender-large-cash-cancel" onClick={() => changeDigits(() => "")}>
+                      Re-enter
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              <Button size="lg" variant="outline" data-testid={isTerminal ? "tender-send-terminal" : "tender-add"} disabled={!canAdd} onClick={() => submit(amountMinor)}>
+                {isTerminal && terminalBusy ? "Sending…" : actionLabel(method, formatMinor(amountMinor, currency), readerLabel)}
+              </Button>
+            </>
+          )}
+        </>
       )}
-
-      {largeCashMinor !== null && (
-        <div role="alert" data-testid="tender-large-cash-confirm" className="flex flex-col gap-2 rounded-lg border border-status-alert/40 px-3 py-2 text-sm">
-          <p>
-            <span className="font-semibold tabular-nums">{formatMinor(largeCashMinor, currency)}</span> cash is more than {LARGE_CASH_MULTIPLE}× the{" "}
-            {formatMinor(remainingMinor, currency)} still due. Is that right?
-          </p>
-          <div className="flex gap-2">
-            <Button type="button" size="sm" data-testid="tender-large-cash-accept" onClick={() => submit(largeCashMinor, true)}>
-              Yes, add {formatMinor(largeCashMinor, currency)}
-            </Button>
-            <Button type="button" size="sm" variant="outline" data-testid="tender-large-cash-cancel" onClick={() => changeDigits(() => "")}>
-              Re-enter
-            </Button>
-          </div>
-        </div>
-      )}
-
-      <Button size="lg" data-testid={isTerminal ? "tender-send-terminal" : "tender-add"} disabled={!canAdd} onClick={() => submit(amountMinor)}>
-        {isTerminal ? (terminalBusy ? "Sending…" : "Send to terminal") : `Add ${TENDER_METHOD_LABEL[method]} tender`}
-      </Button>
     </section>
   );
 }

@@ -9,7 +9,7 @@
 // are removed - seats are optional metadata only now (see
 // order-taking-state.ts's canSendToKitchen).
 //
-// The footer's "Settle" link is CAP-7 Bill & Settle's entry point
+// The footer's "Pay" link (restiq-web#469; "Settle" before) is CAP-7 Bill & Settle's entry point
 // (story 8/#53) - the order-taking screen itself never computes tax or
 // discounts (see computeOrderTotalMinor's own comment), it only hands off.
 // It sits below Send to kitchen rather than gated behind `firedAt` - this
@@ -220,7 +220,7 @@ export function OrderPanel({
             {formatPriceMinor(totalMinor, currency)}
           </span>
         </div>
-        <p className="mt-1 text-[11px] text-muted-foreground max-lg:hidden">Tax and discounts apply at Bill &amp; Settle.</p>
+        <p className="mt-1 text-[11px] text-muted-foreground max-lg:hidden">Tax and discounts apply on the bill.</p>
         <button
           type="button"
           data-testid="order-panel-toggle-lines"
@@ -248,7 +248,7 @@ export function OrderPanel({
           {lines.length === 0 ? (
             <>
               <Button size="lg" className="w-full" data-testid="go-to-settle" disabled>
-                Settle
+                Pay
               </Button>
               {editable && !closed && (
                 <Button size="lg" variant="outline" className="w-full max-lg:col-span-2" data-testid="discard-order" disabled={discarding} onClick={onDiscard}>
@@ -258,7 +258,7 @@ export function OrderPanel({
             </>
           ) : (
             <Button asChild size="lg" variant={closed ? "outline" : "default"} className="w-full" data-testid="go-to-settle">
-              <Link href={`/pos/orders/${orderId}/settle`}>{closed ? "View bill" : "Settle"}</Link>
+              <Link href={`/pos/orders/${orderId}/settle`}>{closed ? "View bill" : "Pay"}</Link>
             </Button>
           )}
         </div>

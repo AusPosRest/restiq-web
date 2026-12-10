@@ -127,6 +127,7 @@ describe("CounterView - no shift open (restiq-web#341)", () => {
     });
     render(<CounterView outletId={OUTLET_ID} currentStaffId={CURRENT_STAFF_ID} currentStaffName="Priya" />);
 
+    await userEvent.click(await screen.findByTestId("tender-method-cash"));
     await screen.findByTestId("tender-shift-required");
     expect(screen.getByTestId("tender-open-shift").getAttribute("href")).toBe("/pos/shift?returnTo=%2Fpos%2Fcounter");
     expect(screen.getByTestId("tender-fill-remaining")).toHaveProperty("disabled", true);
@@ -227,7 +228,7 @@ describe("CounterView - starting a counter order (restiq-web#343)", () => {
 });
 
 describe("CounterView - ring up and settle in one continuous flow", () => {
-  it("rings up an item and settles the bill without navigating away from /pos/counter", async () => {
+  it("rings up an item, takes the exact cash, closes the bill by itself and starts the next order - all on /pos/counter", async () => {
     const user = userEvent.setup();
     let currentBill = bill("order-47");
 
@@ -281,23 +282,27 @@ describe("CounterView - ring up and settle in one continuous flow", () => {
     expect(screen.getByTestId("bill-line-line-1").textContent).toContain("Butter Naan");
     expect(screen.getByTestId("bill-line-line-1").textContent).not.toContain("item-naan");
 
-    // Print bill (issues #160, #224): next to Charge while the bill is still
+    // Print bill (issues #160, #224): in the pay column while the bill is still
     // open; a button that sends to the printer, not a link to the invoice page.
     const printBill = screen.getByTestId("print-bill");
     expect(printBill.textContent).toBe("Print bill");
     expect(printBill.getAttribute("href")).toBeNull();
 
-    // Settle right here, no navigation to a /settle route.
+    // Pay right here, no navigation to a /settle route. restiq-web#469: no
+    // method preselected, and the exact-cash tap closes the bill by itself.
+    expect(screen.queryByTestId("tender-fill-remaining")).toBeNull();
+    await user.click(screen.getByTestId("tender-method-cash"));
+    expect(screen.getByTestId("tender-fill-remaining").textContent).toBe("Take ₹63.00 cash");
     await user.click(screen.getByTestId("tender-fill-remaining"));
-    await waitFor(() => expect(screen.getByTestId("finalize-bill")).toHaveProperty("disabled", false));
 
-    await user.click(screen.getByTestId("finalize-bill"));
-
-    await screen.findByTestId("counter-settled-panel");
+    const paid = await screen.findByTestId("counter-settled-panel");
+    expect(paid.textContent).toContain("Paid");
+    expect(screen.getByTestId("paid-total").textContent).toBe("₹63.00");
+    expect(fetchMock.mock.calls.filter(([input]) => String(input).endsWith("/bills/bill-order-47/finalize"))).toHaveLength(1);
     // restiq-web#377: the cash goes up with what was handed over.
     const finalizeCall = fetchMock.mock.calls.find(([input]) => String(input).endsWith("/bills/bill-order-47/finalize"));
     expect(JSON.parse(String(finalizeCall![1]?.body)).tenders).toEqual([{ method: "cash", amountMinor: 6300, tenderedMinor: 6300 }]);
-    // restiq-web#361: the web never sends to the kitchen itself on Charge - a
+    // restiq-web#361: the web never sends to the kitchen itself on closing the bill - a
     // successful finalize fires the ticket server-side.
     expect(sentToKitchen(fetchMock)).toBe(false);
     expect(screen.getByTestId("token-badge-number").textContent).toBe("#47");
@@ -305,9 +310,14 @@ describe("CounterView - ring up and settle in one continuous flow", () => {
     expect(screen.queryByTestId("tender-keypad")).toBeNull();
     expect(screen.queryByTestId("item-grid")).toBeNull();
     expect(screen.getByTestId("print-invoice-link").getAttribute("href")).toBe("/pos/bills/bill-order-47/invoice");
+
+    // Paid -> Start next order: a fresh, empty counter (restiq-web#469).
+    await user.click(screen.getByTestId("counter-start-next-order"));
+    await screen.findByTestId("counter-new-order");
+    expect(screen.getByTestId("counter-empty-cart")).toBeTruthy();
   });
 
-  it("does not send to the kitchen when finalize fails; shows the error and keeps the cart (restiq-web#361)", async () => {
+  it("does not send to the kitchen when the automatic close fails; shows the error, Close bill and keeps the cart (restiq-web#361, #469)", async () => {
     const user = userEvent.setup();
     resumeOrder47();
     const fetchMock = stubFetch({
@@ -319,12 +329,13 @@ describe("CounterView - ring up and settle in one continuous flow", () => {
     });
     render(<CounterView outletId={OUTLET_ID} currentStaffId={CURRENT_STAFF_ID} currentStaffName="Priya" />);
 
-    await user.click(await screen.findByTestId("tender-fill-remaining"));
-    await waitFor(() => expect(screen.getByTestId("finalize-bill")).toHaveProperty("disabled", false));
-    await user.click(screen.getByTestId("finalize-bill"));
+    await user.click(await screen.findByTestId("tender-method-cash"));
+    await user.click(screen.getByTestId("tender-fill-remaining"));
 
     const error = await screen.findByTestId("finalize-error");
     expect(error.textContent).toContain("Open a shift");
+    expect(screen.getByTestId("finalize-bill").textContent).toBe("Close bill");
+    expect(fetchMock.mock.calls.filter(([input]) => String(input).endsWith("/finalize"))).toHaveLength(1);
     expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith("/finalize"))).toBe(true);
     expect(sentToKitchen(fetchMock)).toBe(false);
     // The cart survives so the cashier can fix the problem and charge again.
@@ -453,7 +464,7 @@ describe("CounterView - ring up and settle in one continuous flow", () => {
 });
 
 describe("CounterView - card terminal (issue #188)", () => {
-  it("charges through the terminal: approval lands the server-written tender and Charge finalises with no cashier tender", async () => {
+  it("takes the card through the terminal: approval lands the server-written tender and the bill closes itself with no cashier tender", async () => {
     const user = userEvent.setup();
     const rungUp = counterOrder({
       lines: [
@@ -511,22 +522,14 @@ describe("CounterView - card terminal (issue #188)", () => {
 
     await screen.findByTestId("tender-remaining");
     expect(screen.getByTestId("tender-remaining").textContent).toBe("₹63.00");
-    expect(screen.getByTestId("finalize-bill").hasAttribute("disabled")).toBe(true);
+    expect(screen.queryByTestId("finalize-bill")).toBeNull();
 
     await user.click(screen.getByTestId("tender-method-card_terminal"));
+    expect(screen.getByTestId("tender-fill-remaining").textContent).toBe("Send ₹63.00 to card terminal");
     await user.click(screen.getByTestId("tender-fill-remaining"));
 
-    const panel = await screen.findByTestId("intent-panel");
-    await waitFor(() => expect(panel.getAttribute("data-phase")).toBe("paid"));
-    await user.click(screen.getByTestId("intent-dismiss"));
-
-    expect(screen.getByTestId("tender-captured-server-tender-c1").textContent).toContain("Card terminal");
-    expect(screen.getByTestId("tender-remaining").textContent).toBe("₹0.00");
-    await waitFor(() => expect(screen.getByTestId("finalize-bill").hasAttribute("disabled")).toBe(false));
-
-    await user.click(screen.getByTestId("finalize-bill"));
-    await screen.findByTestId("counter-settled-panel");
-    expect(screen.getByTestId("counter-settled-panel").textContent).toContain("1 tender captured");
+    const paid = await screen.findByTestId("counter-settled-panel");
+    expect(paid.textContent).toContain("Paid");
   });
 });
 
