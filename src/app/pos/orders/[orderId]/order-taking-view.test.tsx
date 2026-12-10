@@ -3,7 +3,7 @@
 // RawOrderLine, orders.dtos.ts) - order-taking-state.ts's `toOrderView`/
 // `toOrderLineView` do the item/variant-name join against the loaded menu,
 // same as the production code path.
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { OrderTakingView } from "./order-taking-view";
@@ -326,6 +326,7 @@ describe("OrderTakingView", () => {
     renderView();
     await waitFor(() => expect(screen.getByTestId("order-taking-view")).toBeTruthy());
     expect(screen.getByTestId("order-panel-total").textContent).toBe("₹0");
+    expect(screen.getByTestId("order-panel-item-count").textContent).toBe("· 0 items");
 
     await user.click(screen.getByTestId("item-tile-item-paneer"));
     await user.click(screen.getByTestId("variant-chip-v-half"));
@@ -333,6 +334,8 @@ describe("OrderTakingView", () => {
     await user.click(screen.getByTestId("modifier-sheet-confirm"));
 
     await waitFor(() => expect(screen.getByTestId("order-panel-total").textContent).toBe("₹340"));
+    // restiq-web#471: the pinned bar's item count is the add feedback on a small screen.
+    expect(screen.getByTestId("order-panel-item-count").textContent).toBe("· 1 item");
     expect(screen.queryByTestId("modifier-sheet")).toBeNull();
     expect(screen.queryByTestId("order-panel-empty")).toBeNull();
     expect(screen.getByText("Half", { exact: false })).toBeTruthy();
@@ -526,6 +529,27 @@ describe("OrderTakingView - long category names (CU-16)", () => {
     expect(tab.getAttribute("title")).toBe(longName);
     expect(tab.className).toContain("line-clamp-2");
     expect(tab.className).toContain("truncate");
+  });
+});
+
+describe("OrderTakingView - fits the screen (restiq-web#471)", () => {
+  it("keeps the view one screen tall with the menu and the order lines scrolling on their own", async () => {
+    stubFetch((url) => (url.includes("/menu") ? jsonResponse(MENU) : jsonResponse(order())));
+    renderView();
+    const view = await screen.findByTestId("order-taking-view");
+    expect(view.className).toContain("h-dvh");
+    expect(view.className).toContain("overflow-hidden");
+    expect(screen.getByTestId("item-grid").closest("main")?.className).toContain("overflow-y-auto");
+    expect(screen.getByTestId("order-panel").className).toContain("max-h-[55dvh]");
+    // Below lg the lines start folded away (the menu keeps the screen) and the pinned bar opens them.
+    const lines = screen.getByTestId("order-panel-lines");
+    expect(lines.className).toContain("overflow-y-auto");
+    expect(lines.className).toContain("hidden");
+    const toggle = screen.getByTestId("order-panel-toggle-lines");
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByTestId("order-panel-lines").className).not.toContain("hidden");
   });
 });
 

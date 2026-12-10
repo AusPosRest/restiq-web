@@ -134,4 +134,10 @@ describe("ModifierSheet", () => {
     expect(onCancel).toHaveBeenCalled();
     expect(onConfirm).not.toHaveBeenCalled();
   });
+
+  it("lets the Add button wrap so it fits a narrow phone (restiq-web#471)", () => {
+    render(<ModifierSheet item={PANEER_TIKKA} currency="INR" onCancel={vi.fn()} onConfirm={vi.fn()} />);
+    expect(screen.getByTestId("modifier-sheet-confirm").className).toContain("whitespace-normal");
+    expect(screen.getByTestId("modifier-sheet-confirm").parentElement?.className).toContain("flex-wrap");
+  });
 });
