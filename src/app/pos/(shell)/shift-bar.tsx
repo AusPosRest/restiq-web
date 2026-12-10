@@ -32,14 +32,14 @@
 //
 // restiq-web#437: the connectivity pill and Sync issues link come from
 // ../hub-status.tsx, whose poller lives in the /pos layout.
-import { ClipboardList, LogOut, MonitorSmartphone, Receipt, Wallet } from "lucide-react";
+import { ArrowLeft, ClipboardList, LogOut, MonitorSmartphone, Receipt, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { clockOut } from "../api";
 import { HubStatusStrip } from "../hub-status";
 import { LoadErrorPanel } from "./data-states";
-import type { PosStaffDisplay } from "@/lib/pos-session";
+import { posLandingPath, type PosStaffDisplay } from "@/lib/pos-session";
 
 async function signOut(): Promise<void> {
   await fetch("/pos/auth/logout", { method: "POST" }).catch(() => undefined);
@@ -68,6 +68,8 @@ export function ShiftBar({ initial }: Readonly<{ initial: PosStaffDisplay | null
     router.replace("/pos/login");
   }
 
+  const sellHref = posLandingPath(initial?.outlet.type);
+
   return (
     <header data-testid="pos-shift-bar" className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border/40 bg-card px-4 sm:px-6">
       <div className="flex shrink-0 items-center gap-4">
@@ -88,6 +90,14 @@ export function ShiftBar({ initial }: Readonly<{ initial: PosStaffDisplay | null
               {initial.outlet.name}
             </p>
           </div>
+          {/* restiq-web#470: every shell page needs a way back to selling; the outlet type that picks the landing screen at login picks it here too (the mode toggle persists nothing). */}
+          <Link
+            href={sellHref}
+            data-testid="pos-shift-bar-sell-link"
+            className="flex items-center gap-1.5 min-h-10 shrink-0 rounded-lg px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <ArrowLeft className="size-3.5" aria-hidden="true" /> {sellHref === "/pos/counter" ? "Counter" : "Tables"}
+          </Link>
           <Link
             href="/pos/open-orders"
             data-testid="pos-shift-bar-open-orders-link"

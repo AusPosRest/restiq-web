@@ -51,6 +51,17 @@ describe("ShiftBar", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("links back to selling: Tables by default, Counter for a counter-service outlet (#470)", () => {
+    routeFetch({});
+    const { unmount } = render(<ShiftBar initial={DISPLAY} />);
+    expect(screen.getByTestId("pos-shift-bar-sell-link").textContent).toContain("Tables");
+    expect(screen.getByTestId("pos-shift-bar-sell-link")).toHaveProperty("href", expect.stringContaining("/pos/table-map"));
+    unmount();
+    render(<ShiftBar initial={{ ...DISPLAY, outlet: { ...DISPLAY.outlet, type: "qsr" } }} />);
+    expect(screen.getByTestId("pos-shift-bar-sell-link").textContent).toContain("Counter");
+    expect(screen.getByTestId("pos-shift-bar-sell-link")).toHaveProperty("href", expect.stringContaining("/pos/counter"));
+  });
+
   it("wraps its links onto extra lines on a phone instead of scrolling sideways (#384)", () => {
     routeFetch({});
     render(<ShiftBar initial={DISPLAY} />);

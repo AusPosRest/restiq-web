@@ -63,3 +63,8 @@ export function validateCountedCash(digits: string): string | null {
   if (digits.length === 0) return "Count the cash before submitting.";
   return null;
 }
+
+/** restiq-web#470: where "Back to bill" goes. Only a same-site /pos/ path passes - no scheme, no `//` host, no backslash (open-redirect boundary). */
+export function safeReturnTo(value: string | string[] | undefined): string | null {
+  return typeof value === "string" && /^\/pos\/[^\\\s]*$/.test(value) ? value : null;
+}

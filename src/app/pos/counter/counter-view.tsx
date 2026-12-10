@@ -440,6 +440,14 @@ function CounterLoaded({
             </span>
           )}
         </div>
+        {/* restiq-web#470: same Payments entry as the table map header. */}
+        <Link
+          href="/pos/payments"
+          data-testid="counter-payments-link"
+          className="inline-flex max-md:min-h-10 items-center whitespace-nowrap rounded-md border border-border px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+        >
+          Payments
+        </Link>
       </PosHeader>
 
       {actionError && (

@@ -67,7 +67,7 @@ describe("PaymentsScreen", () => {
 
     const links = screen.getAllByTestId(/^pos-payment-refund-/);
     expect(links.map((link) => link.getAttribute("data-testid"))).toEqual(["pos-payment-refund-b2", "pos-payment-refund-b1"]);
-    expect(screen.getByTestId("pos-payment-refund-b2").getAttribute("href")).toBe("/pos/orders/o2/refund?billId=b2");
+    expect(screen.getByTestId("pos-payment-refund-b2").getAttribute("href")).toBe("/pos/orders/o2/refund?billId=b2&from=payments");
     expect(screen.getByTestId("pos-payment-row-t3").contains(screen.getByTestId("pos-payment-refund-b2"))).toBe(true);
   });
 
