@@ -44,6 +44,7 @@ import {
   orderOriginLabel,
   staffLabel,
   toOrderView,
+  unsentLineCount,
   type OrderLineView,
   type OrderView,
   type PosMenuItemView,
@@ -98,10 +99,13 @@ function OrderTakingLoaded({
   const [voidLine, setVoidLine] = useState<OrderLineView | null>(null);
   const [discarding, setDiscarding] = useState(false);
   const [takingOver, setTakingOver] = useState(false);
+  const [confirmingLeave, setConfirmingLeave] = useState(false);
   const router = useRouter();
   // SE-22: only the owner (or anyone, on an unclaimed QR order) changes an order - everyone else sees it read-only with a Take over action.
   const isMine = order.ownerStaffId === null || order.ownerStaffId === currentStaffId;
   const editable = isMine && order.status !== "closed";
+  // restiq-web#473: only someone who can send the lines is asked about leaving them behind.
+  const unsent = editable ? unsentLineCount(order) : 0;
 
   const sortedCategories = useMemo(() => [...menu.categories].sort((a, b) => a.sortOrder - b.sortOrder), [menu.categories]);
   const effectiveCategoryId = selectedCategoryId ?? sortedCategories[0]?.id ?? null;
@@ -242,13 +246,16 @@ function OrderTakingLoaded({
       .finally(() => setTakingOver(false));
   }
 
-  function handleSendToKitchen() {
+  function handleSendToKitchen(onSent?: () => void) {
     // Defensive re-check mirroring the button's own disabled state.
     if (!canSendToKitchen(order)) return;
     setSendingToKitchen(true);
     setActionError(null);
     sendOrderToKitchen(orderId, menu)
-      .then(setOrder)
+      .then((updated) => {
+        setOrder(updated);
+        onSent?.();
+      })
       .catch((error: unknown) => setActionError(errorMessage(error, "Couldn't send this order to the kitchen.")))
       .finally(() => setSendingToKitchen(false));
   }
@@ -262,9 +269,32 @@ function OrderTakingLoaded({
           <p className="font-headline text-lg font-bold text-primary">RESTIQ POS</p>
           <p className="font-label text-xs font-semibold uppercase tracking-wider text-muted-foreground">{orderOriginLabel(order)}</p>
         </div>
-        <Link href="/pos/table-map" data-testid="back-to-table-map" className="inline-flex min-h-10 items-center text-sm text-primary underline-offset-4 hover:underline">
+        <Link
+          href="/pos/table-map"
+          data-testid="back-to-table-map"
+          onClick={(event) => {
+            if (unsent === 0) return;
+            event.preventDefault();
+            setConfirmingLeave(true);
+          }}
+          className="inline-flex min-h-10 items-center text-sm text-primary underline-offset-4 hover:underline"
+        >
           ← Back to table map
         </Link>
+        {/* restiq-web#473: unsent items are easy to forget once the screen is gone. */}
+        {confirmingLeave && unsent > 0 && (
+          <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/60 bg-card px-3 py-2 text-sm">
+            <span className="font-semibold text-primary">
+              {unsent} item{unsent === 1 ? "" : "s"} not sent to the kitchen
+            </span>
+            <Button size="sm" autoFocus data-testid="leave-unsent-send" disabled={sendingToKitchen} onClick={() => handleSendToKitchen(() => router.push("/pos/table-map"))}>
+              {sendingToKitchen ? "Sending…" : "Send to kitchen"}
+            </Button>
+            <Button size="sm" variant="outline" data-testid="leave-unsent-leave" onClick={() => router.push("/pos/table-map")}>
+              Leave anyway
+            </Button>
+          </div>
+        )}
         <div className="relative ml-auto w-80 max-w-full">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <input
@@ -365,7 +395,7 @@ function OrderTakingLoaded({
           onDiscard={handleDiscard}
           discarding={discarding}
           sendingToKitchen={sendingToKitchen}
-          onSendToKitchen={handleSendToKitchen}
+          onSendToKitchen={() => handleSendToKitchen()}
         />
       </div>
 

@@ -7,6 +7,7 @@
 // Shaped like /admin's confirm-reason-dialog.tsx, but reason is optional here
 // (stories.yaml story 3: transfer is audited but isn't one of CAP-8's six
 // manager-gated actions, so no PIN and no mandatory reason).
+import Link from "next/link";
 import { Dialog } from "radix-ui";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,8 @@ export interface TransferOwnershipDialogProps {
   /** The full origin label, e.g. "Table T4" or "Counter" - callers format this themselves (see originLabel() in table-map-state.ts/open-orders-state.ts), this dialog doesn't assume every order has a table. */
   originLabel: string;
   ownerName: string;
+  /** restiq-web#472: when given, offers billing this order without taking it over. */
+  orderId?: string;
   busy?: boolean;
   onCancel: () => void;
   onConfirm: (reason: string) => void;
@@ -26,7 +29,7 @@ export function TransferOwnershipDialog(props: Readonly<TransferOwnershipDialogP
   return props.open ? <DialogBody key="open" {...props} /> : null;
 }
 
-function DialogBody({ originLabel, ownerName, busy, onCancel, onConfirm }: Readonly<TransferOwnershipDialogProps>) {
+function DialogBody({ originLabel, ownerName, orderId, busy, onCancel, onConfirm }: Readonly<TransferOwnershipDialogProps>) {
   const [reason, setReason] = useState("");
 
   return (
@@ -73,6 +76,20 @@ function DialogBody({ originLabel, ownerName, busy, onCancel, onConfirm }: Reado
               </Button>
             </div>
           </form>
+
+          {/* restiq-web#472: a cashier with settle permission bills a waiter's table without owning it. */}
+          {orderId && !busy && (
+            <div className="mt-4 border-t border-border/60 pt-3 text-center">
+              <Link
+                href={`/pos/orders/${orderId}/settle`}
+                data-testid="transfer-take-payment"
+                className="inline-flex min-h-10 items-center text-sm font-semibold text-primary underline-offset-4 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Just take payment
+              </Link>
+              <p className="text-xs text-muted-foreground">Take payment without becoming the owner.</p>
+            </div>
+          )}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
