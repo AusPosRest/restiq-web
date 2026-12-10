@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { opsApi, OpsApiError, PaymentsView, StripeLink } from "../../api";
 import { StatusBadge } from "../../status-badge";
 import { useToast } from "../../toast";
-import { blocksLabel, groupRequirements, requirementsSummary, sortRequirements, StepState, stripeSteps, URGENCY_LABELS, waitingOnLabel } from "./payments-state";
+import { blocksLabel, groupRequirements, requirementsSummary, sortRequirements, StepState, stripeModeText, stripeSteps, URGENCY_LABELS, waitingOnLabel } from "./payments-state";
 import { copyToClipboard, openBlankTab, StripeLinkResult } from "./stripe-link";
 
 const MARKER: Record<StepState, string> = {
@@ -32,13 +32,15 @@ export function StripeAccountCard({
   reload,
   link,
   setLink,
-}: Readonly<{ tenantId: string; view: PaymentsView; reload: () => void; link: StripeLink | null; setLink: (link: StripeLink) => void }>) {
+  testMode,
+}: Readonly<{ tenantId: string; view: PaymentsView; reload: () => void; link: StripeLink | null; setLink: (link: StripeLink) => void; testMode: boolean }>) {
   const toast = useToast();
   const [busy, setBusy] = useState<"open" | "copy" | null>(null);
   const steps = stripeSteps(view);
   const requirements = sortRequirements(view.requirements);
   const groups = groupRequirements(requirements);
   const allSet = view.status === "active" && requirements.length === 0;
+  const sandbox = view.mode === "test";
 
   async function requestLink(): Promise<StripeLink | null> {
     try {
@@ -90,6 +92,9 @@ export function StripeAccountCard({
           </span>
         )}
       </div>
+      <p className="mt-2 text-sm text-muted-foreground" data-testid="stripe-mode">
+        {stripeModeText(view, testMode)}
+      </p>
 
       <ol className="mt-5" data-testid="payments-steps">
         {steps.map((step, i) => (
@@ -166,7 +171,7 @@ export function StripeAccountCard({
         <div className="mt-5 flex flex-wrap gap-2">
           <Button size="sm" data-testid="payments-continue" disabled={busy !== null} onClick={() => void continueOnStripe()}>
             <ExternalLink aria-hidden="true" />
-            {busy === "open" ? "Opening..." : view.status === "not_connected" ? "Set up Stripe account" : "Continue on Stripe"}
+            {busy === "open" ? "Opening..." : view.status === "not_connected" ? (sandbox ? "Set up sandbox payments" : "Set up Stripe account") : "Continue on Stripe"}
           </Button>
           <Button size="sm" variant="secondary" data-testid="payments-copy-link" disabled={busy !== null} onClick={() => void copyForOwner()}>
             <Copy aria-hidden="true" />

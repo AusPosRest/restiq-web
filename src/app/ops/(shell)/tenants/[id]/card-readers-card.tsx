@@ -21,7 +21,7 @@ const INPUT = "w-full rounded-lg border border-border bg-input px-3 py-2 text-sm
 const LABEL = "font-label mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground";
 const DOT: Record<CardReaderView["status"], string> = { online: "bg-status-healthy", offline: "bg-status-critical", unknown: "bg-muted-foreground" };
 
-export function CardReadersCard({ tenantId, outlets, stripeActive }: Readonly<{ tenantId: string; outlets: OutletOption[]; stripeActive: boolean }>) {
+export function CardReadersCard({ tenantId, outlets, stripeActive, sandbox }: Readonly<{ tenantId: string; outlets: OutletOption[]; stripeActive: boolean; sandbox: boolean }>) {
   const toast = useToast();
   const { loading, failed, data, retry } = useOpsLoad<{ readers: CardReaderView[] }>(`tenants/${tenantId}/card-readers`);
   const [registering, setRegistering] = useState(false);
@@ -126,6 +126,7 @@ export function CardReadersCard({ tenantId, outlets, stripeActive }: Readonly<{ 
         <RegisterReaderDialog
           tenantId={tenantId}
           outlets={outlets}
+          sandbox={sandbox}
           onClose={() => setRegistering(false)}
           onRegistered={(label) => {
             setRegistering(false);
@@ -152,10 +153,11 @@ export function CardReadersCard({ tenantId, outlets, stripeActive }: Readonly<{ 
 function RegisterReaderDialog({
   tenantId,
   outlets,
+  sandbox,
   onClose,
   onRegistered,
-}: Readonly<{ tenantId: string; outlets: OutletOption[]; onClose: () => void; onRegistered: (label: string) => void }>) {
-  const [form, setForm] = useState<RegisterForm>(() => emptyRegisterForm(outlets.length === 1 ? outlets[0].id : ""));
+}: Readonly<{ tenantId: string; outlets: OutletOption[]; sandbox: boolean; onClose: () => void; onRegistered: (label: string) => void }>) {
+  const [form, setForm] = useState<RegisterForm>(() => emptyRegisterForm(outlets.length === 1 ? outlets[0].id : "", sandbox));
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);

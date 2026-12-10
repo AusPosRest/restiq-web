@@ -70,6 +70,19 @@ export function isDirty(form: PaymentsForm, view: PaymentsView): boolean {
   return methods(form.methods) !== methods(original.methods) || form.percent.trim() !== original.percent || form.fixed.trim() !== original.fixed;
 }
 
+/**
+ * restiq-web#475: which Stripe world the account card works on, in plain words, so ops never
+ * mistakes the sandbox account for the live one. A Test-mode tenant on a server without sandbox
+ * keys comes back as mode live (the backend falls back), so the tenant's own mode decides that case.
+ */
+export function stripeModeText(view: PaymentsView, testMode: boolean): string {
+  if (view.mode === "test") return "Stripe sandbox (test payments, no real money).";
+  if (testMode) return "Test mode: card payments are simulated. Sandbox payments are not available on this server.";
+  // A live tenant with no live account yet, on a server that has a sandbox: any sandbox setup stays behind.
+  const again = view.sandboxAvailable && view.status === "not_connected" ? " The sandbox setup doesn't carry over - the restaurant onboards again for live payments." : "";
+  return `Stripe live (real money).${again}`;
+}
+
 // --- Stripe account progress (restiq-backend#284 onboarding UX).
 
 export type StepState = "done" | "current" | "waiting";
