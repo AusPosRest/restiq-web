@@ -35,7 +35,12 @@
 // progress is remembered for this tab (counter-session.ts) so a reload
 // resumes it instead of orphaning it. An order emptied again can be
 // discarded.
-import { useEffect, useMemo, useState } from "react";
+//
+// restiq-web#469: no "Charge" button - the bill closes itself once what is
+// recorded covers it, as the direct result of a tender added or a card
+// payment succeeding here (finalizeIfCovered); a failed close, or a bill
+// covered some other way (a line removed, a reload), shows "Close bill".
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -58,6 +63,7 @@ import {
   type BillView,
   type PendingTender,
 } from "../api";
+import type { PaymentIntentView } from "@/lib/payment-intent";
 import { LoadErrorPanel, Skeleton } from "../data-states";
 import { usePosLoad } from "../use-pos-load";
 import { useMenuRefresh } from "../use-menu-refresh";
@@ -189,6 +195,8 @@ function CounterLoaded({
   const [finalizeError, setFinalizeError] = useState<string | null>(null);
   const [changeGiven, setChangeGiven] = useState(0);
   const [discarding, setDiscarding] = useState(false);
+  // Guards the automatic close against a second fire while one is in flight (restiq-web#469).
+  const finalizing = useRef(false);
 
   // Refreshes after add / quantity / remove / tender keep the counter on
   // screen (#269) - no loading shell for a refresh.
@@ -206,7 +214,10 @@ function CounterLoaded({
     () => {
       if (!bill) return;
       getBill(bill.id)
-        .then(setBill)
+        .then((fresh) => {
+          setBill(fresh);
+          finalizeIfCovered(fresh, pendingTenders, []);
+        })
         .catch(() => undefined);
     },
     outletId,
@@ -362,7 +373,13 @@ function CounterLoaded({
   }
 
   function handleAddTender(method: PostableTenderMethod, amountMinor: number, reference?: string) {
-    setPendingTenders((current) => [...current, { method, amountMinor, ...(reference ? { reference } : {}) }]);
+    const next = [...pendingTenders, { method, amountMinor, ...(reference ? { reference } : {}) }];
+    setPendingTenders(next);
+    if (bill) finalizeIfCovered(bill, next, terminal.intent ? [terminal.intent] : []);
+  }
+
+  function finalizeIfCovered(current: BillView, tenders: PendingTender[], activeIntents: PaymentIntentView[]) {
+    if (canFinalizeWithElectronic(current, billTotalMinor(current), tenders, activeIntents, menu.currency)) handleFinalize(current, tenders);
   }
 
   function handleRemoveTender(index: number) {
@@ -381,25 +398,29 @@ function CounterLoaded({
       });
   }
 
-  function handleFinalize() {
-    if (!bill || !order) return;
-    const change = cashChangeMinor(billTotalMinor(bill), bill, pendingTenders, menu.currency);
+  function handleFinalize(current: BillView | null = bill, tenders: PendingTender[] = pendingTenders) {
+    if (!current || !order || finalizing.current) return;
+    finalizing.current = true;
+    const change = cashChangeMinor(billTotalMinor(current), current, tenders, menu.currency);
     setFinalizeBusy(true);
     setFinalizeError(null);
     // restiq-web#361: no web pre-send. A successful finalize fires the unsent
     // lines to the kitchen in the same transaction (restiq-backend#210), so a
     // failed payment (e.g. shift_not_open) never leaves a ticket for an
     // unpaid order on the KDS.
-    finalizeBill(bill.id, { tenders: tendersForFinalize(billTotalMinor(bill), bill, pendingTenders, menu.currency) })
+    finalizeBill(current.id, { tenders: tendersForFinalize(billTotalMinor(current), current, tenders, menu.currency) })
       .then((finalised) => {
         setBill(finalised);
         // Paid: a reload now starts a fresh order rather than resuming this one.
         clearCounterOrderId(currentStaffId);
         setChangeGiven(change);
-        openDrawerForTenders(pendingTenders);
+        openDrawerForTenders(tenders);
       })
-      .catch((error: unknown) => setFinalizeError(errorMessage(error, "Couldn't finalise this bill.")))
-      .finally(() => setFinalizeBusy(false));
+      .catch((error: unknown) => setFinalizeError(errorMessage(error, "Couldn't close this bill.")))
+      .finally(() => {
+        finalizing.current = false;
+        setFinalizeBusy(false);
+      });
   }
 
   if (billError && order) {
@@ -531,9 +552,9 @@ function CounterLoaded({
 
         {!bill ? null : readOnly ? (
           <section data-testid="counter-settled-panel" className="flex w-full shrink-0 flex-col items-center justify-center gap-3 p-6 text-center lg:w-80">
-            <p className="font-headline text-xl font-semibold text-status-available">Order settled</p>
-            <p className="text-sm text-muted-foreground">
-              {bill.tenders.length} tender{bill.tenders.length === 1 ? "" : "s"} captured · no further changes are possible.
+            <p className="font-headline text-xl font-semibold text-status-available">Paid</p>
+            <p data-testid="paid-total" className="font-headline text-3xl font-bold tabular-nums text-foreground">
+              {formatMinor(bill.totalMinor, menu.currency)}
             </p>
             {changeGiven > 0 && (
               <p data-testid="counter-change-due" className="font-headline text-2xl font-bold tabular-nums text-foreground">
@@ -598,15 +619,17 @@ function CounterLoaded({
                 </Button>
               )}
               <div className="flex gap-2">
-                <Button
-                  size="lg"
-                  className="flex-1"
-                  data-testid="finalize-bill"
-                  disabled={!canFinalizeWithElectronic(bill, totalMinor, pendingTenders, intents, menu.currency) || finalizeBusy}
-                  onClick={handleFinalize}
-                >
-                  {finalizeBusy ? "Charging…" : "Charge"}
-                </Button>
+                {finalizeBusy ? (
+                  <p role="status" data-testid="finalize-busy" className="flex flex-1 items-center text-sm font-semibold text-foreground">
+                    Closing bill…
+                  </p>
+                ) : (
+                  canFinalizeWithElectronic(bill, totalMinor, pendingTenders, intents, menu.currency) && (
+                    <Button size="lg" className="flex-1" data-testid="finalize-bill" onClick={() => handleFinalize()}>
+                      Close bill
+                    </Button>
+                  )
+                )}
                 <PrintBillButton billId={bill.id} label="Print bill" testId="print-bill" size="lg" />
               </div>
             </footer>

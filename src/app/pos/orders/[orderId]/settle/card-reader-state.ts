@@ -5,9 +5,14 @@
 import { isActiveIntent, type PaymentIntentView } from "@/lib/payment-intent";
 import type { CardReaderView } from "../../../api";
 
-/** `unknown` (Stripe didn't say) is still offered - only a known-offline reader is refused. */
-export function isReaderAvailable(reader: Pick<CardReaderView, "status">): boolean {
-  return reader.status !== "offline";
+/** `unknown` (Stripe didn't say) is still offered - a known-offline reader, or one already taking another payment (restiq-web#469), is refused. */
+export function isReaderAvailable(reader: Pick<CardReaderView, "status" | "busy">): boolean {
+  return reader.status !== "offline" && !reader.busy;
+}
+
+/** Why the picker greys a reader out. */
+export function readerUnavailableText(reader: Pick<CardReaderView, "status" | "busy">): string {
+  return reader.status === "offline" ? "offline" : "In use";
 }
 
 /** The remembered reader if it is still here and not offline, else the first available one; null when none can take a payment. */

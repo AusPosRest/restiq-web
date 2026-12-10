@@ -1,7 +1,7 @@
 "use client";
 
-// P8 Bill & Settle (CAP-7, story 8). Reached from order-taking-view.tsx's
-// "Settle" link.
+// P8 Bill & Settle (CAP-7, story 8). Reached from order-panel.tsx's "Pay"
+// button (restiq-web#469; it said "Settle" before).
 //
 // RECONCILED (2026-09-02, restiq-web#98) against the real, merged
 // restiq-backend `src/pos/bills/*` (see bill-state.ts's file header for the
@@ -15,8 +15,14 @@
 //    `pendingTenders`) and are only ever sent together, in the one Finalize
 //    call - AD-14's "no mutation UI after finalization" rule still holds,
 //    it's just that "mutation" now means "local state" until that one call.
+//
+// restiq-web#469: no Finalise button. The bill closes itself the moment what
+// is recorded covers the total - but only as the direct result of a tender
+// added or a card payment succeeding on this screen (finalizeIfCovered), never
+// on mount: a bill opened already covered (a card payment landed before a
+// reload) and a failed close both get a "Close bill" button instead.
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { PrintBillButton } from "../../../bills/print-bill-button";
 import {
@@ -36,7 +42,7 @@ import { formatMinor } from "../../../(shell)/shift/shift-state";
 import { TenderKeypad } from "./tender-keypad";
 import { DiscountDialog } from "./discount-dialog";
 import { billTotalMinor, isBillReadOnly, type BillView } from "./bill-state";
-import { canFinalizeWithElectronic, cashChangeMinor, isElectronicMethod, remainingToTenderMinor, tendersForFinalize } from "./electronic-tender-state";
+import { canFinalizeWithElectronic, capturedElectronicMinor, cashChangeMinor, isElectronicMethod, remainingToTenderMinor, tendersForFinalize } from "./electronic-tender-state";
 import { TerminalIntentPanel } from "./terminal-intent-panel";
 import { useTerminalIntent } from "./use-terminal-intent";
 import { openDrawerForTenders } from "@/lib/desktop";
@@ -118,13 +124,19 @@ function BillSettleLoaded({
   const [finalizeBusy, setFinalizeBusy] = useState(false);
   const [finalizeError, setFinalizeError] = useState<string | null>(null);
   const [changeGiven, setChangeGiven] = useState(0);
+  // Guards the automatic close against a second fire while one is in flight (restiq-web#469).
+  const finalizing = useRef(false);
   // Card terminal (issue #188): once the terminal approves, the tender is
   // already on the server - re-read the bill rather than inventing it here.
+  // That approval is one of the two events that may close the bill (restiq-web#469).
   const terminal = useTerminalIntent(
     bill.id,
     () => {
       getBill(bill.id)
-        .then(setBill)
+        .then((fresh) => {
+          setBill(fresh);
+          finalizeIfCovered(fresh, pendingTenders, []);
+        })
         .catch(() => undefined);
     },
     rawOrder.outletId,
@@ -136,32 +148,49 @@ function BillSettleLoaded({
   const remainingMinor = remainingToTenderMinor(totalMinor, bill, pendingTenders);
   const intents = terminal.intent ? [terminal.intent] : [];
 
+  const coveredNow = canFinalizeWithElectronic(bill, totalMinor, pendingTenders, intents, menu.currency);
+  // restiq-web#469: discount only before any money is taken, so a card amount already sent can't end up over the total.
+  const moneyTaken = pendingTenders.length > 0 || capturedElectronicMinor(bill) > 0 || terminal.intent !== null;
+
   function handleAddTender(method: PostableTenderMethod, amountMinor: number, reference?: string) {
-    setPendingTenders((current) => [...current, { method, amountMinor, ...(reference ? { reference } : {}) }]);
+    const next = [...pendingTenders, { method, amountMinor, ...(reference ? { reference } : {}) }];
+    setPendingTenders(next);
+    finalizeIfCovered(bill, next, intents);
   }
 
   function handleRemoveTender(index: number) {
     setPendingTenders((current) => current.filter((_, i) => i !== index));
   }
 
-  function handleFinalize() {
-    const change = cashChangeMinor(totalMinor, bill, pendingTenders, menu.currency);
+  function finalizeIfCovered(current: BillView, tenders: PendingTender[], activeIntents: typeof intents) {
+    const total = billTotalMinor(current, pendingDiscount?.amountMinor ?? 0);
+    if (canFinalizeWithElectronic(current, total, tenders, activeIntents, menu.currency)) handleFinalize(current, tenders);
+  }
+
+  function handleFinalize(current: BillView = bill, tenders: PendingTender[] = pendingTenders) {
+    if (finalizing.current) return;
+    finalizing.current = true;
+    const total = billTotalMinor(current, pendingDiscount?.amountMinor ?? 0);
+    const change = cashChangeMinor(total, current, tenders, menu.currency);
     setFinalizeBusy(true);
     setFinalizeError(null);
-    finalizeBill(bill.id, {
+    finalizeBill(current.id, {
       discountMinor: pendingDiscount?.amountMinor,
       discountReason: pendingDiscount?.reason,
       managerPin: pendingDiscount?.managerPin,
-      tenders: tendersForFinalize(totalMinor, bill, pendingTenders, menu.currency),
+      tenders: tendersForFinalize(total, current, tenders, menu.currency),
     })
       .then((finalised) => {
         setBill(finalised);
         setChangeGiven(change);
         // The drawer opens for the cash handed over, even when it all goes back as change.
-        openDrawerForTenders(pendingTenders);
+        openDrawerForTenders(tenders);
       })
-      .catch((error: unknown) => setFinalizeError(errorMessage(error, "Couldn't finalise this bill.")))
-      .finally(() => setFinalizeBusy(false));
+      .catch((error: unknown) => setFinalizeError(errorMessage(error, "Couldn't close this bill.")))
+      .finally(() => {
+        finalizing.current = false;
+        setFinalizeBusy(false);
+      });
   }
 
   return (
@@ -173,7 +202,8 @@ function BillSettleLoaded({
         <p className="font-headline text-lg font-bold text-primary">RESTIQ POS</p>
       </header>
 
-      {/* Below md (issue #229) the bill stacks above the keypad and the column scrolls. */}
+      {/* Below md (issue #229) the bill stacks under the pay column (restiq-web#469: amount due and
+          its action first on a phone) and the column scrolls. */}
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
         <BillSummary
           bill={bill}
@@ -181,27 +211,39 @@ function BillSettleLoaded({
           currency={menu.currency}
           originLabel={orderOriginLabel(order)}
           pendingDiscount={pendingDiscount}
-          onAddDiscount={() => setDiscountDialogOpen(true)}
+          onAddDiscount={moneyTaken ? undefined : () => setDiscountDialogOpen(true)}
         />
 
         {readOnly ? (
-          <section data-testid="bill-finalised-panel" className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
-            <p className="font-headline text-xl font-semibold text-status-available">Bill finalised</p>
-            <p className="text-sm text-muted-foreground">
-              {bill.tenders.length} tender{bill.tenders.length === 1 ? "" : "s"} captured · no further changes are possible.
+          <section data-testid="bill-finalised-panel" className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center max-md:order-first">
+            <p className="font-headline text-xl font-semibold text-status-available">Paid</p>
+            <p data-testid="paid-total" className="font-headline text-3xl font-bold tabular-nums text-foreground">
+              {formatMinor(bill.totalMinor, menu.currency)}
             </p>
             {changeGiven > 0 && (
               <p data-testid="finalised-change-due" className="font-headline text-2xl font-bold tabular-nums text-foreground">
                 Change due {formatMinor(changeGiven, menu.currency)}
               </p>
             )}
-            {/* issue #226: no actions here - Back to table map, Refund… and
-                Print invoice were removed at the owner's request. Refund
-                (/pos/orders/:id/refund?billId=) is reached from the POS
-                Payments list instead (issue #405). */}
+            {/* Issue #226 removed every action here; restiq-web#469 brings them
+                back at the owner's request (issue #277): back to the floor,
+                a receipt, and a quiet Refund link (also on the Payments list, #405). */}
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button asChild size="lg" data-testid="paid-back-to-tables">
+                <Link href="/pos/table-map">Back to tables</Link>
+              </Button>
+              <PrintBillButton billId={bill.id} label="Print receipt" testId="paid-print-receipt" size="lg" />
+            </div>
+            <Link
+              href={`/pos/orders/${orderId}/refund?billId=${encodeURIComponent(bill.id)}`}
+              data-testid="paid-refund-link"
+              className="inline-flex min-h-10 items-center text-sm text-muted-foreground underline-offset-4 hover:underline"
+            >
+              Refund
+            </Link>
           </section>
         ) : (
-          <div className="flex flex-1 flex-col">
+          <div className="flex flex-1 flex-col max-md:order-first">
             {terminal.intent ? (
               <TerminalIntentPanel
                 intent={terminal.intent}
@@ -242,15 +284,17 @@ function BillSettleLoaded({
                 </p>
               )}
               <div className="flex gap-2">
-                <Button
-                  size="lg"
-                  className="flex-1"
-                  data-testid="finalize-bill"
-                  disabled={!canFinalizeWithElectronic(bill, totalMinor, pendingTenders, intents, menu.currency) || finalizeBusy}
-                  onClick={handleFinalize}
-                >
-                  {finalizeBusy ? "Finalising…" : "Finalise"}
-                </Button>
+                {finalizeBusy ? (
+                  <p role="status" data-testid="finalize-busy" className="flex flex-1 items-center text-sm font-semibold text-foreground">
+                    Closing bill…
+                  </p>
+                ) : (
+                  coveredNow && (
+                    <Button size="lg" className="flex-1" data-testid="finalize-bill" onClick={() => handleFinalize()}>
+                      Close bill
+                    </Button>
+                  )
+                )}
                 <PrintBillButton billId={bill.id} label="Print bill" testId="print-bill" size="lg" />
               </div>
             </footer>

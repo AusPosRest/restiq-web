@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TenderKeypad } from "./tender-keypad";
 
@@ -34,7 +34,7 @@ describe("TenderKeypad payment methods", () => {
     expect(screen.queryByTestId("tender-method-upi_manual")).toBeNull();
   });
 
-  it("adds Card terminal for AUD when the outlet can send to a terminal", () => {
+  it("adds Card for AUD when the outlet can send to a terminal", () => {
     keypad("AUD", true);
     expect(screen.getByTestId("tender-method-card_terminal")).toBeTruthy();
     expect(screen.queryByTestId("tender-method-upi_manual")).toBeNull();
@@ -51,6 +51,34 @@ describe("TenderKeypad - cash locked without a shift (restiq-web#470)", () => {
     pathname = "/pos/orders/o1/settle";
     query = "x=1";
     render(<TenderKeypad currency="AUD" remainingMinor={5000} tenders={[]} cashLocked onAddTender={vi.fn()} onRemoveTender={vi.fn()} />);
+    fireEvent.click(screen.getByTestId("tender-method-cash"));
     expect(screen.getByTestId("tender-open-shift").getAttribute("href")).toBe(`/pos/shift?returnTo=${encodeURIComponent("/pos/orders/o1/settle?x=1")}`);
+  });
+});
+
+describe("TenderKeypad - nothing preselected (restiq-web#469)", () => {
+  it("records nothing until a method is chosen, then the one exact-amount action records it", () => {
+    const onAddTender = vi.fn();
+    render(<TenderKeypad currency="AUD" remainingMinor={3750} tenders={[]} onAddTender={onAddTender} onRemoveTender={vi.fn()} />);
+    expect(screen.queryByTestId("tender-fill-remaining")).toBeNull();
+    expect(screen.queryByTestId("tender-add")).toBeNull();
+
+    fireEvent.click(screen.getByTestId("tender-method-cash"));
+    expect(screen.getByTestId("tender-fill-remaining").textContent).toBe("Take A$37.50 cash");
+    fireEvent.click(screen.getByTestId("tender-fill-remaining"));
+    expect(onAddTender).toHaveBeenCalledTimes(1);
+    expect(onAddTender).toHaveBeenCalledWith("cash", 3750, undefined);
+  });
+
+  it("keeps the keypad behind Different amount", () => {
+    render(<TenderKeypad currency="AUD" remainingMinor={3750} tenders={[]} onAddTender={vi.fn()} onRemoveTender={vi.fn()} />);
+    fireEvent.click(screen.getByTestId("tender-method-cash"));
+    expect(screen.queryByTestId("tender-keypad-amount-display")).toBeNull();
+    const toggle = screen.getByTestId("tender-different-amount");
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByTestId("tender-keypad-amount-display")).toBeTruthy();
+    expect(screen.getByTestId("tender-add")).toHaveProperty("disabled", true);
   });
 });
