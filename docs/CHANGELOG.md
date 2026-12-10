@@ -5,6 +5,14 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Table map keeps itself fresh, and small till fixes (#472, #473)
+
+- Fixed: a table opened on another tablet stayed "Available" until Refresh was pressed. The table map now reloads quietly every 10 seconds while it is on screen, and as soon as the tab comes back - never while a dialog is open or an action is running.
+- Added: a cashier can take payment on a waiter's table without taking it over - **Just take payment** in the "someone else's table" dialog, on the table map and on Open orders.
+- Fixed: Open orders showed amounts in rupees on an Australian restaurant; it now uses the restaurant's currency.
+- Added: Open orders marks orders with items not yet sent ("2 not sent"), and leaving an order with unsent items asks first: **Send to kitchen** or **Leave anyway**.
+- Changed: "Not this restaurant? Re-enrol" on the PIN pad asks before unlinking the till.
+
 ## Unreleased - New pay step: choose how, one button, the bill closes itself (#469)
 
 - Changed: no payment method is preselected (Cash used to be, so one tap on "Exact remaining" recorded cash by mistake). The pay screen asks "How is the guest paying?" - Card, Cash, UPI (India), Other - and nothing can be recorded before a choice.
