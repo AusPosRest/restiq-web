@@ -38,7 +38,8 @@ import {
   type RefundSelection,
 } from "./refund-state";
 
-const REFUND_REASON_OPTIONS: ManagerPinDialogReasonCode[] = [
+// Also offered by the Payments screen's refund-owed action (restiq-web#468) - one set of refund reasons.
+export const REFUND_REASON_OPTIONS: ManagerPinDialogReasonCode[] = [
   { value: "customer-complaint", label: "Customer complaint" },
   { value: "order-error", label: "Order entry error" },
   { value: "quality-issue", label: "Quality issue" },

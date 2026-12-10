@@ -65,6 +65,8 @@ export interface TenderKeypadProps {
   terminalBusy?: boolean;
   /** The outlet's Stripe readers (restiq-web#429); empty keeps the simulated terminal. */
   readers?: CardReaderView[];
+  /** The reader list hasn't landed yet - a send now would go to no reader (restiq-web#468). */
+  readersLoading?: boolean;
   readerId?: string | null;
   onSelectReader?: (readerId: string) => void;
   /** Cash over the total, to hand back (issue #306). */
@@ -103,6 +105,7 @@ export function TenderKeypad({
   onSendToTerminal,
   terminalBusy = false,
   readers = [],
+  readersLoading = false,
   readerId = null,
   onSelectReader,
   changeMinor = 0,
@@ -119,7 +122,9 @@ export function TenderKeypad({
   // Card terminal can drop out mid-sale (issue #407) - back to choosing a method.
   const method: KeypadMethod | null = chosenMethod === "card_terminal" && !onSendToTerminal ? null : chosenMethod;
   const isTerminal = method === "card_terminal";
-  const terminalReady = !terminalBusy && (readers.length === 0 || canSendToReader(readers, readerId));
+  const terminalReady = !terminalBusy && !readersLoading && (readers.length === 0 || canSendToReader(readers, readerId));
+  // restiq-web#468: say why Send is greyed out rather than leave a dead button.
+  const terminalWaitLabel = terminalBusy ? "Sending…" : readersLoading ? "Finding card readers…" : null;
   const readerLabel = readers.find((reader) => reader.id === readerId)?.label ?? "card terminal";
   const isExternal = method === "external";
   const referenceReady = !isExternal || reference.trim() !== "";
@@ -315,7 +320,7 @@ export function TenderKeypad({
                 disabled={blocked || !referenceReady || (isTerminal && !terminalReady)}
                 onClick={() => submit(fillMinor)}
               >
-                {isTerminal && terminalBusy ? "Sending…" : actionLabel(method, formatMinor(fillMinor, currency), readerLabel)}
+                {(isTerminal && terminalWaitLabel) || actionLabel(method, formatMinor(fillMinor, currency), readerLabel)}
               </Button>
               <button
                 type="button"
@@ -370,7 +375,7 @@ export function TenderKeypad({
               )}
 
               <Button size="lg" variant="outline" data-testid={isTerminal ? "tender-send-terminal" : "tender-add"} disabled={!canAdd} onClick={() => submit(amountMinor)}>
-                {isTerminal && terminalBusy ? "Sending…" : actionLabel(method, formatMinor(amountMinor, currency), readerLabel)}
+                {(isTerminal && terminalWaitLabel) || actionLabel(method, formatMinor(amountMinor, currency), readerLabel)}
               </Button>
             </>
           )}

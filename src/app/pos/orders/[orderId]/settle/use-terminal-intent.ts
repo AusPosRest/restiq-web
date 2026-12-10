@@ -16,7 +16,8 @@
 // Stripe readers (restiq-web#429): when the outlet has registered readers the
 // intent goes to the picked one (`readerId`), the server drives the reader,
 // and the same poll below sees it succeed or fail. `simulate` presents a test
-// card on a sandbox reader; the first 404 means a live key and hides it.
+// card - offered only for a test payment (restiq-web#468: a simulated reader or
+// the built-in fake terminal); a 404 still hides it as a safety net.
 import { useEffect, useRef, useState } from "react";
 import {
   isActiveIntent,
@@ -35,7 +36,7 @@ import {
   simulatePaymentIntent,
   type CardReaderView,
 } from "../../../api";
-import { defaultReaderId, readRememberedReader, rememberReader } from "./card-reader-state";
+import { defaultReaderId, readRememberedReader, rememberReader, showSimulateControls } from "./card-reader-state";
 
 // Same per-tab, best-effort storage posture as terminal-binding.ts.
 const NO_TERMINAL_KEY = "pos:no-terminal";
@@ -67,9 +68,11 @@ export interface TerminalIntent {
   dismiss: () => void;
   /** The outlet's Stripe readers - empty means the simulated terminal (today's flow). */
   readers: CardReaderView[];
+  /** True until the reader list has loaded or failed - a card send waits for it (restiq-web#468). */
+  readersLoading: boolean;
   readerId: string | null;
   selectReader: (readerId: string) => void;
-  /** False once the server 404'd a simulate call (live key) - hide the test buttons. */
+  /** The intent is a test payment (simulated reader or fake terminal) - show the Simulate buttons (restiq-web#468). */
   sandbox: boolean;
   simulate: (outcome: "approve" | "decline") => void;
 }
@@ -87,7 +90,10 @@ export function useTerminalIntent(billId: string | null, onSettled: () => void, 
   const [available, setAvailable] = useState(() => !readNoTerminal());
   const [readers, setReaders] = useState<CardReaderView[]>([]);
   const [readerId, setReaderId] = useState<string | null>(null);
-  const [sandbox, setSandbox] = useState(true);
+  // restiq-web#468: the outlet whose reader list has landed (or failed) - until then a send would go to "no reader".
+  const [readersFor, setReadersFor] = useState<string | null>(null);
+  const readersLoading = Boolean(outletId) && readersFor !== outletId;
+  const [simulateRefused, setSimulateRefused] = useState(false);
   const settledFor = useRef<string | null>(null);
   // Latest callback without re-arming the effects below on every render.
   const onSettledRef = useRef(onSettled);
@@ -156,7 +162,10 @@ export function useTerminalIntent(billId: string | null, onSettled: () => void, 
         setReaders(loaded);
         setReaderId(defaultReaderId(loaded, readRememberedReader(outletId)));
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setReadersFor(outletId);
+      });
     return () => {
       cancelled = true;
     };
@@ -176,7 +185,8 @@ export function useTerminalIntent(billId: string | null, onSettled: () => void, 
   }, [intent]);
 
   function send(amountMinor: number) {
-    if (!billId) return;
+    // restiq-web#468: the keypad disables Send until the list lands; this guards any other caller.
+    if (!billId || readersLoading) return;
     setBusy(true);
     setError(null);
     createPaymentIntent(billId, {
@@ -223,12 +233,13 @@ export function useTerminalIntent(billId: string | null, onSettled: () => void, 
     simulatePaymentIntent(intent.id, outcome === "approve" ? "success" : "failure")
       .then((next) => setIntent((current) => mergeIntentPoll(current, next)))
       .catch((cause: unknown) => {
-        if (cause instanceof PosApiError && cause.status === 404) setSandbox(false);
+        if (cause instanceof PosApiError && cause.status === 404) setSimulateRefused(true);
         else setError(cause instanceof PosApiError ? cause.message : "Couldn't reach the card reader.");
       })
       .finally(() => setBusy(false));
   }
 
   // Readers stand in for the simulated terminal, so a past `no_terminal` doesn't hide them.
-  return { intent, available: available || readers.length > 0, busy, error, send, cancel, dismiss, readers, readerId, selectReader, sandbox, simulate };
+  const sandbox = !simulateRefused && intent !== null && showSimulateControls(intent, readers);
+  return { intent, available: available || readers.length > 0, busy, error, send, cancel, dismiss, readers, readersLoading, readerId, selectReader, sandbox, simulate };
 }

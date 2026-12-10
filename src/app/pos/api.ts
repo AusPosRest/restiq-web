@@ -629,6 +629,15 @@ export function listPendingPaymentIntents(outletId: string): Promise<PaymentInte
   return posApi<PaymentIntentView[]>(`outlets/${encodeURIComponent(outletId)}/payment-intents${deviceQuery()}`);
 }
 
+/**
+ * POST payment-intents/:id/refund-due (restiq-web#468, restiq-backend#329) - gives a late-captured card payment
+ * (PaymentHistoryView.refundsDue) back to the guest. Same manager PIN + reason as a bill refund. 401
+ * invalid_credentials (wrong PIN), 403 forbidden, 404 not_found, 409 not_refund_due, 502 refund_failed.
+ */
+export function refundDuePayment(intentId: string, input: { managerPin: string; reason: string }): Promise<{ id: string; billId: string; amountMinor: number; refunded: true }> {
+  return posApi(`payment-intents/${encodeURIComponent(intentId)}/refund-due`, { method: "POST", body: JSON.stringify(input) });
+}
+
 /** `success`/`failure` drive the simulated terminal, and on a sandbox Stripe reader present an approving/declining test card (404 with a live key). */
 export function simulatePaymentIntent(intentId: string, outcome: "success" | "failure"): Promise<PaymentIntentView> {
   return posApi<PaymentIntentView>(`payment-intents/${encodeURIComponent(intentId)}/simulate`, { method: "POST", body: JSON.stringify({ outcome }) });
