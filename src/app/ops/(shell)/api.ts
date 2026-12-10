@@ -342,6 +342,10 @@ export interface PaymentsView {
   /** Platform fixed fee per payment, minor units. */
   feeFixedMinor: string;
   currency: "AUD" | "INR";
+  /** restiq-web#475 (restiq-backend#331): the Stripe world the account above is in; 'test' = the sandbox. Absent from older servers = live. */
+  mode?: "live" | "test";
+  /** restiq-web#475: the server has sandbox keys, so a Test-mode tenant onboards on the sandbox. Absent = false. */
+  sandboxAvailable?: boolean;
 }
 
 /** One thing Stripe still needs before it switches a capability on. */

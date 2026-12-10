@@ -22,10 +22,10 @@ const VIEW: PaymentsView = {
   currency: "AUD",
 };
 
-function renderCard(view: PaymentsView, reload = vi.fn()) {
+function renderCard(view: PaymentsView, reload = vi.fn(), testMode = false) {
   render(
     <ToastProvider>
-      <StripeAccountCard tenantId="t1" view={view} reload={reload} link={null} setLink={vi.fn()} />
+      <StripeAccountCard tenantId="t1" view={view} reload={reload} link={null} setLink={vi.fn()} testMode={testMode} />
     </ToastProvider>,
   );
   return reload;
@@ -70,6 +70,28 @@ describe("StripeAccountCard", () => {
     expect(screen.getByTestId("payments-all-set")).toBeTruthy();
     expect(screen.queryByTestId("payments-requirements")).toBeNull();
     expect(screen.queryByTestId("payments-continue")).toBeNull();
+  });
+
+  it("states the Stripe mode: live, sandbox, and Test mode without sandbox keys (restiq-web#475)", () => {
+    renderCard(VIEW);
+    expect(screen.getByTestId("stripe-mode").textContent).toBe("Stripe live (real money).");
+    cleanup();
+    renderCard({ ...VIEW, mode: "test", sandboxAvailable: true }, vi.fn(), true);
+    expect(screen.getByTestId("stripe-mode").textContent).toBe("Stripe sandbox (test payments, no real money).");
+    cleanup();
+    renderCard({ ...VIEW, mode: "live", sandboxAvailable: false }, vi.fn(), true);
+    expect(screen.getByTestId("stripe-mode").textContent).toContain("Sandbox payments are not available on this server");
+  });
+
+  it("after going Live with no live account yet, says the restaurant onboards again (restiq-web#475)", () => {
+    renderCard({ ...VIEW, mode: "live", sandboxAvailable: true, status: "not_connected", stripeAccountId: null, requirements: [] });
+    expect(screen.getByTestId("stripe-mode").textContent).toContain("onboards again for live payments");
+    expect(screen.getByTestId("payments-continue").textContent).toContain("Set up Stripe account");
+  });
+
+  it("labels the button Set up sandbox payments on the sandbox (restiq-web#475)", () => {
+    renderCard({ ...VIEW, mode: "test", sandboxAvailable: true, status: "not_connected", stripeAccountId: null, detailsSubmitted: false, cardPaymentsActive: false, requirements: [] }, vi.fn(), true);
+    expect(screen.getByTestId("payments-continue").textContent).toContain("Set up sandbox payments");
   });
 
   it("labels the button Set up Stripe account before an account exists", () => {

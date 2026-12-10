@@ -5,6 +5,13 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Sandbox card payments for Test-mode restaurants on the ops console (#475)
+
+- Added: the Stripe account card on a tenant's Payments tab says which Stripe the restaurant is on: "Stripe sandbox (test payments, no real money)" or "Stripe live (real money)". A Test-mode restaurant on a server without sandbox keys reads "card payments are simulated", as before. Needs restiq-backend#335.
+- Added: for a Test-mode restaurant the first button reads **Set up sandbox payments** - it creates the restaurant's test Stripe account, never the live one. After the switch to Live the card shows live and says the restaurant onboards again for live payments.
+- Changed: on the sandbox, Register reader starts with **Use a simulated reader** ticked, since there is no real reader to pair. Live is unchanged.
+- Confirmed: the till needs no change - the TEST badge stays in Test mode, and Simulate approve / decline already shows for a simulated reader (#468).
+
 ## Unreleased - Custom-amount refunds, a readable refund receipt, a dark manager PIN pad (#474)
 
 - Added: the refund screen has **By item** and **Custom amount**. Custom amount takes a goodwill amount on the keypad (tax included), shows how much of the bill is left to refund, and won't process more than that. Method, reason and manager PIN work as for an item refund. Needs restiq-backend#334.

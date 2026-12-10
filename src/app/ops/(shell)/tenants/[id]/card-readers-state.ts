@@ -22,8 +22,9 @@ export interface RegisterBody {
   address?: { line1: string; city: string; state: string; postcode: string };
 }
 
-export function emptyRegisterForm(outletId: string): RegisterForm {
-  return { outletId, label: "", registrationCode: "", simulated: false, needsAddress: false, line1: "", city: "", state: "", postcode: "" };
+/** restiq-web#475: on the Stripe sandbox there is no real reader to pair, so a simulated one is the default. */
+export function emptyRegisterForm(outletId: string, sandbox = false): RegisterForm {
+  return { outletId, label: "", registrationCode: "", simulated: sandbox, needsAddress: false, line1: "", city: "", state: "", postcode: "" };
 }
 
 export function validateRegisterForm(form: RegisterForm): RegisterBody | { error: string } {

@@ -12,6 +12,12 @@ describe("card-readers-state", () => {
     expect(validateRegisterForm({ ...base, registrationCode: "", simulated: true })).toMatchObject({ registrationCode: "simulated-wpe" });
   });
 
+  it("defaults to a simulated reader on the sandbox, a real one otherwise (restiq-web#475)", () => {
+    expect(emptyRegisterForm("o1", true).simulated).toBe(true);
+    expect(validateRegisterForm({ ...emptyRegisterForm("o1", true), label: "Counter 1" })).toMatchObject({ registrationCode: "simulated-wpe" });
+    expect(emptyRegisterForm("o1").simulated).toBe(false);
+  });
+
   it("requires outlet, label and code", () => {
     expect(validateRegisterForm({ ...base, outletId: "" })).toHaveProperty("error");
     expect(validateRegisterForm({ ...base, label: " " })).toHaveProperty("error");
