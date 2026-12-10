@@ -5,6 +5,13 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Card reader follow-ups: send waits for readers, Simulate only for test payments, refund owed from the till (#468)
+
+- Fixed: tapping the card send button before the reader list had loaded sent to no reader and failed ("Choose the card reader"). The button now reads "Finding card readers…" and waits; if the list can't be loaded the till keeps using the simulated terminal as before.
+- Fixed: **Simulate approve** / **Simulate decline** showed on every reader payment until one was pressed. They now show only for a test payment - a simulated Stripe reader, or the built-in test terminal - never on a real reader.
+- Added: each row under "Refunds owed" on the Payments screen has a **Refund** button. A manager approves it with their PIN and a reason (same as a bill refund); the card is refunded and the row goes. If the refund fails the message shows and the row stays. Needs restiq-backend#329.
+- Confirmed: re-opening a bill whose card payment is still waiting shows the waiting panel with **Cancel** straight away, on the table pay screen and at the counter (the backend now keeps returning a reader payment past its 5-minute clock, restiq-backend#327). A reader busy with another bill shows "In use" (#469).
+
 ## Unreleased - Every tap counts on the order screens (#473)
 
 - Fixed: taps on a menu item while the previous one was still on the network were dropped (five fast taps on a 400 ms network gave quantity 3). Taps made meanwhile now wait their turn and go out once the screen is free, repeat taps on one item as a single quantity change. Counter and table order screens.

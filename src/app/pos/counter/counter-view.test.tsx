@@ -563,6 +563,45 @@ describe("CounterView - card terminal (issue #188)", () => {
   });
 });
 
+describe("CounterView - a card payment still waiting on a reader (restiq-web#468)", () => {
+  it("shows the waiting panel with Cancel straight away when the order is reopened", async () => {
+    const openBill = bill("order-47", { subtotalMinor: 6000, taxMinor: 300, totalMinor: 6300 });
+    const onReader: PaymentIntentView = {
+      id: "pi-r1",
+      billId: openBill.id,
+      shareGuestId: null,
+      rail: "card_terminal",
+      provider: "stripe",
+      amountMinor: 6300,
+      currency: "INR",
+      status: "pending",
+      failureReason: null,
+      providerRef: "pi_123",
+      client: {},
+      createdAt: "2026-08-25T09:02:00.000Z",
+      expiresAt: "2099-01-01T00:00:00.000Z",
+      succeededAt: null,
+      tenderId: null,
+      readerId: "rdr-1",
+      readerLabel: "Counter 1",
+    };
+    stubFetch({
+      "GET menu": () => jsonResponse(MENU),
+      "GET orders/order-47": () => jsonResponse(counterOrder({ lines: [NAAN_LINE] })),
+      "POST orders/order-47/bill": () => jsonResponse(openBill, 201),
+      [`GET bills/${openBill.id}/intents/active`]: () => jsonResponse({ intent: onReader }),
+      "GET payment-intents/pi-r1": () => jsonResponse(onReader),
+    });
+    resumeOrder47();
+    render(<CounterView outletId={OUTLET_ID} currentStaffId={CURRENT_STAFF_ID} currentStaffName="Priya" />);
+
+    expect((await screen.findByTestId("intent-panel")).getAttribute("data-phase")).toBe("showing");
+    expect(screen.getByTestId("intent-reader-waiting").textContent).toBe("Tap, insert or swipe on Counter 1");
+    expect(screen.getByTestId("intent-cancel")).toBeTruthy();
+    expect(screen.queryByTestId("tender-keypad")).toBeNull();
+  });
+});
+
 describe("CounterView - an item sold out since the menu loaded (restiq-web#374)", () => {
   const DAL = { ...MENU.items[0], id: "item-dal", name: "Dal Makhani", shortName: "Dal Makhani", priceMinor: 22000 };
   const FRESH_MENU: PosMenuView = { ...MENU, items: [MENU.items[0], DAL] };

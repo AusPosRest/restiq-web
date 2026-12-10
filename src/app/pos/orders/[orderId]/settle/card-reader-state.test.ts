@@ -79,10 +79,17 @@ describe("reader panel text", () => {
 });
 
 describe("showSimulateControls", () => {
-  it("shows for a waiting Stripe intent until the server says it isn't a sandbox", () => {
-    expect(showSimulateControls(intent, true)).toBe(true);
-    expect(showSimulateControls(intent, false)).toBe(false);
-    expect(showSimulateControls({ ...intent, status: "succeeded" }, true)).toBe(false);
-    expect(showSimulateControls({ ...intent, provider: "simulated" }, true)).toBe(false);
+  // restiq-web#468: a test payment only - a simulated reader or the built-in fake terminal, never a real reader.
+  it("shows for a waiting payment on a simulated reader, hides for a real one", () => {
+    const onReader = { ...intent, readerId: "r1" };
+    expect(showSimulateControls(onReader, [{ ...reader("r1"), simulated: true }])).toBe(true);
+    expect(showSimulateControls(onReader, [reader("r1")])).toBe(false);
+    expect(showSimulateControls(onReader, [])).toBe(false);
+    expect(showSimulateControls({ ...onReader, status: "succeeded" }, [{ ...reader("r1"), simulated: true }])).toBe(false);
+  });
+
+  it("shows for the built-in fake terminal (no reader)", () => {
+    expect(showSimulateControls({ ...intent, provider: "simulated", readerId: null }, [])).toBe(true);
+    expect(showSimulateControls({ ...intent, provider: "simulated", status: "expired" }, [])).toBe(false);
   });
 });

@@ -607,6 +607,7 @@ function CounterLoaded({
                   onSendToTerminal={terminal.available ? terminal.send : undefined}
                   terminalBusy={terminal.busy}
                   readers={terminal.readers}
+                  readersLoading={terminal.readersLoading}
                   readerId={terminal.readerId}
                   onSelectReader={terminal.selectReader}
                   changeMinor={cashChangeMinor(totalMinor, bill, pendingTenders, menu.currency)}

@@ -81,7 +81,7 @@ function makeBill(overrides: Partial<BillView> = {}): BillView {
   };
 }
 
-function stubFetch(handlers: Partial<Record<string, (init?: RequestInit) => Response>> = {}) {
+function stubFetch(handlers: Partial<Record<string, (init?: RequestInit) => Response | Promise<Response>>> = {}) {
   const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     const method = init?.method ?? "GET";
@@ -716,6 +716,18 @@ describe("BillSettleView - card terminal (issue #188)", () => {
     expect(screen.getByTestId("intent-cancel")).toBeTruthy();
   });
 
+  // restiq-web#468: the built-in fake terminal (Test-mode tenants only) is a test payment too.
+  it("offers Simulate on a waiting payment on the built-in fake terminal, shown straight away on re-open", async () => {
+    stubFetch({
+      "GET bills/bill-1/intents/active": () => jsonResponse({ intent: pending }),
+      "GET payment-intents/pi-1": () => jsonResponse(pending),
+    });
+    render(<BillSettleView orderId={ORDER_ID} />);
+    expect((await screen.findByTestId("intent-panel")).getAttribute("data-phase")).toBe("showing");
+    expect(screen.getByTestId("intent-cancel")).toBeTruthy();
+    expect(screen.getByTestId("intent-simulate-approve")).toBeTruthy();
+  });
+
   it("shows the server's plain reason when there is no card terminal, and keeps the other ways to pay with none chosen (PE-22)", async () => {
     const message = "No card terminal is set up for this till. Take the card on your own machine and record it as External, or choose Cash or UPI.";
     stubFetch({ "POST bills/bill-1/intents": () => jsonResponse({ error: { code: "no_terminal", message } }, 409) });
@@ -912,6 +924,60 @@ describe("BillSettleView - Stripe card readers (restiq-web#429)", () => {
     await userEvent.click(screen.getByTestId("intent-reader-retry"));
     await waitFor(() => expect(created).toBe(2));
     await screen.findByTestId("intent-reader-waiting");
+  });
+
+  // restiq-web#468: a send before the reader list lands went to no reader (400 reader_required).
+  it("waits for the reader list before a card send, then sends to the default reader", async () => {
+    let landReaders: (response: Response) => void = () => undefined;
+    const fetchMock = stubFetch({
+      "GET outlets/outlet-1/card-readers": () => new Promise<Response>((resolve) => (landReaders = resolve)),
+      "POST bills/bill-1/intents": () => jsonResponse(readerIntent, 201),
+      "GET payment-intents/pi-s1": () => jsonResponse(readerIntent),
+    });
+    render(<BillSettleView orderId={ORDER_ID} />);
+    await screen.findByTestId("bill-summary");
+    await userEvent.click(screen.getByTestId("tender-method-card_terminal"));
+
+    const send = screen.getByTestId("tender-fill-remaining");
+    expect(send.textContent).toBe("Finding card readers…");
+    expect(send.hasAttribute("disabled")).toBe(true);
+    await userEvent.click(send);
+    const intentPosts = () => fetchMock.mock.calls.filter(([input, init]) => String(input).endsWith("bills/bill-1/intents") && init?.method === "POST");
+    expect(intentPosts()).toHaveLength(0);
+
+    landReaders(jsonResponse({ readers: [front] }));
+    await waitFor(() => expect(screen.getByTestId("tender-fill-remaining").textContent).toBe("Send ₹819.00 to Front counter"));
+    await userEvent.click(screen.getByTestId("tender-fill-remaining"));
+    await screen.findByTestId("intent-reader-waiting");
+    expect(intentPosts()).toHaveLength(1);
+    expect(JSON.parse(String(intentPosts()[0]?.[1]?.body))).toMatchObject({ readerId: "rdr-front" });
+  });
+
+  it("a failed reader list keeps the simulated terminal (restiq-web#468)", async () => {
+    stubFetch({ "GET outlets/outlet-1/card-readers": () => jsonResponse({ error: { code: "boom", message: "down" } }, 500) });
+    render(<BillSettleView orderId={ORDER_ID} />);
+    await screen.findByTestId("bill-summary");
+    await userEvent.click(screen.getByTestId("tender-method-card_terminal"));
+    await waitFor(() => expect(screen.getByTestId("tender-fill-remaining").textContent).toBe("Send ₹819.00 to card terminal"));
+    expect(screen.getByTestId("tender-fill-remaining").hasAttribute("disabled")).toBe(false);
+  });
+
+  // restiq-web#468: Simulate is for test payments only - never on a real reader.
+  it("never offers Simulate on a real (non-simulated) reader", async () => {
+    stubFetch({
+      "GET outlets/outlet-1/card-readers": () => jsonResponse({ readers: [{ ...front, simulated: false }] }),
+      "POST bills/bill-1/intents": () => jsonResponse(readerIntent, 201),
+      "GET payment-intents/pi-s1": () => jsonResponse(readerIntent),
+    });
+    render(<BillSettleView orderId={ORDER_ID} />);
+    await screen.findByTestId("bill-summary");
+    await userEvent.click(screen.getByTestId("tender-method-card_terminal"));
+    await screen.findByTestId("tender-reader-single");
+    await userEvent.click(screen.getByTestId("tender-fill-remaining"));
+
+    await screen.findByTestId("intent-reader-waiting");
+    expect(screen.queryByTestId("intent-simulate-approve")).toBeNull();
+    expect(screen.queryByTestId("intent-simulate-decline")).toBeNull();
   });
 
   it("hides the simulate buttons after a 404 (live key)", async () => {

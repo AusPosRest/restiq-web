@@ -38,9 +38,15 @@ export function readerFailureText(intent: Pick<PaymentIntentView, "provider" | "
   return intent.failureReason || "The card reader couldn't take this payment.";
 }
 
-/** Sandbox-only test controls: a Stripe intent still waiting, until the server 404s the simulate call (a live key). */
-export function showSimulateControls(intent: PaymentIntentView, sandbox: boolean): boolean {
-  return sandbox && intent.provider === "stripe" && isActiveIntent(intent);
+/**
+ * Test-payment controls (restiq-web#468): only while waiting, and only on a simulated Stripe reader or
+ * the built-in fake terminal (Test-mode tenants only) - never a real reader. Its reader is looked up in
+ * `readers`, so they stay hidden until the list has loaded.
+ */
+export function showSimulateControls(intent: PaymentIntentView, readers: readonly CardReaderView[]): boolean {
+  if (!isActiveIntent(intent)) return false;
+  if (intent.readerId) return readers.some((reader) => reader.id === intent.readerId && reader.simulated);
+  return intent.provider === "simulated";
 }
 
 const LAST_READER_KEY = "pos:card-reader:";

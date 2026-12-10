@@ -11,10 +11,14 @@
 //
 // Refunds owed (issue #386): a card payment that succeeded after its bill was
 // already paid is not added to the bill; the backend flags it and this panel
-// tells staff to refund the guest in the card provider's dashboard.
+// lists it. restiq-web#468: each row's Refund gives it back from the till -
+// manager PIN + reason, same as a bill refund - and the list reloads without it.
 import Link from "next/link";
+import { useState } from "react";
 import { RotateCcw } from "lucide-react";
-import type { PaymentHistoryEntry, PaymentHistoryView } from "../../api";
+import { PosApiError, refundDuePayment, type PaymentHistoryEntry, type PaymentHistoryView } from "../../api";
+import { ManagerPinDialog, type ManagerApprovalResult } from "../../components/manager-pin-dialog";
+import { REFUND_REASON_OPTIONS } from "../../orders/[orderId]/refund/refund-config-panel";
 import { usePosLoad } from "../../use-pos-load";
 import { TENDER_METHOD_LABEL } from "../../orders/[orderId]/settle/bill-state";
 import { formatMinor } from "../shift/shift-state";
@@ -49,6 +53,20 @@ function formatDay(isoDay: string): string {
 
 export function PaymentsScreen({ outletId }: Readonly<{ outletId: string }>) {
   const { loading, failed, data, retry } = usePosLoad<PaymentHistoryView>(`outlets/${encodeURIComponent(outletId)}/payments`);
+  const [refundingId, setRefundingId] = useState<string | null>(null);
+
+  async function approveRefundDue(pin: string, reasonCode: string): Promise<ManagerApprovalResult> {
+    if (!refundingId) return { ok: false, error: "Choose a payment to refund." };
+    const reason = REFUND_REASON_OPTIONS.find((option) => option.value === reasonCode)?.label ?? reasonCode;
+    try {
+      await refundDuePayment(refundingId, { managerPin: pin, reason });
+      retry();
+      return { ok: true };
+    } catch (error) {
+      // The dialog shows the server's words (wrong PIN, Stripe refused…) and the row stays.
+      return { ok: false, error: error instanceof PosApiError ? error.message : "Couldn't refund this payment." };
+    }
+  }
 
   return (
     <div className="flex flex-1 flex-col">
@@ -89,7 +107,7 @@ export function PaymentsScreen({ outletId }: Readonly<{ outletId: string }>) {
                 Refunds owed (<span data-testid="pos-payments-refunds-due-count">{data.refundsDue.length}</span>)
               </h2>
               <p className="mt-1 text-muted-foreground">
-                These card payments went through after the bill was already paid. The customer was charged and needs a refund. Refund each one in your card provider&apos;s dashboard.
+                These card payments went through after the bill was already paid. The customer was charged and needs a refund. Refund each one here - a manager approves it.
               </p>
               <ul className="mt-3 space-y-2">
                 {data.refundsDue.map((refund) => (
@@ -99,6 +117,14 @@ export function PaymentsScreen({ outletId }: Readonly<{ outletId: string }>) {
                     {(refund.tableLabel || refund.tokenNumber !== null) && <span>{refund.tableLabel ? `Table ${refund.tableLabel}` : `Token ${refund.tokenNumber}`}</span>}
                     <span>{methodLabel(refund.method)}</span>
                     <span className="font-medium tabular-nums">{formatMinor(refund.amountMinor, data.currency)}</span>
+                    <button
+                      type="button"
+                      data-testid={`pos-payments-refund-due-action-${refund.id}`}
+                      onClick={() => setRefundingId(refund.id)}
+                      className="inline-flex max-md:min-h-10 items-center self-start rounded-md px-2 py-1 text-xs font-semibold text-primary underline-offset-4 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:ml-auto"
+                    >
+                      Refund
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -167,6 +193,17 @@ export function PaymentsScreen({ outletId }: Readonly<{ outletId: string }>) {
           )}
         </div>
       )}
+
+      {/* Outside the list: the reload after a refund unmounts the list, not the closing dialog. */}
+      <ManagerPinDialog
+        open={refundingId !== null}
+        onOpenChange={(open) => {
+          if (!open) setRefundingId(null);
+        }}
+        actionTitle="Refund"
+        reasonCodeOptions={REFUND_REASON_OPTIONS}
+        onApprove={approveRefundDue}
+      />
     </div>
   );
 }
