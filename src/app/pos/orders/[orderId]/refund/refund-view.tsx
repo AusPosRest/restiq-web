@@ -125,7 +125,14 @@ function RefundLoaded({
       </header>
 
       {creditNote ? (
-        <CreditNoteResult creditNote={creditNote} lines={order.lines} currency={menu.currency} />
+        <CreditNoteResult
+          creditNote={creditNote}
+          lines={order.lines}
+          currency={menu.currency}
+          billNumber={bill.billNumber}
+          // restiq-web#474: a counter order is named by its token, as the guest was called.
+          originLabel={order.tableId === null && order.tokenNumber !== null ? `Token ${order.tokenNumber}` : orderOriginLabel(order)}
+        />
       ) : !canRefundBill(bill) ? (
         <section data-testid="refund-not-eligible" className="flex flex-1 items-center justify-center p-6 text-center text-sm text-muted-foreground">
           Only a finalized bill can be refunded.

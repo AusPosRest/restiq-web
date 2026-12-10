@@ -88,9 +88,11 @@ function makeFinalizedBill(overrides: Partial<BillView> = {}): BillView {
 }
 
 let bill: BillView;
-let refundRequests: Array<{ lines?: { orderLineId: string; quantity: number }[]; reason: string; managerPin: string; method?: string }>;
+type RefundBody = { lines?: { orderLineId: string; quantity: number }[]; amountMinor?: number; reason: string; managerPin: string; method?: string };
+let refundRequests: RefundBody[];
 
-function stubFetch(options: { rejectPin?: string } = {}) {
+// creditNotes: what earlier refunds already gave back (the invoice's list, restiq-web#474); overRefund: the server refuses the amount.
+function stubFetch(options: { rejectPin?: string; creditNotes?: { amountMinor: number }[]; overRefund?: boolean } = {}) {
   refundRequests = [];
   const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
@@ -100,13 +102,38 @@ function stubFetch(options: { rejectPin?: string } = {}) {
     if (key === "GET menu") return Promise.resolve(jsonResponse(MENU));
     if (key === `GET orders/${ORDER_ID}`) return Promise.resolve(jsonResponse(rawOrder()));
     if (key === `GET bills/${BILL_ID}`) return Promise.resolve(jsonResponse(bill));
+    if (key === `GET bills/${BILL_ID}/invoice`) return Promise.resolve(jsonResponse({ creditNotes: options.creditNotes ?? [] }));
 
     if (key === `POST bills/${BILL_ID}/refund`) {
-      const body = JSON.parse(String(init?.body)) as { lines?: { orderLineId: string; quantity: number }[]; reason: string; managerPin: string; method?: string };
+      const body = JSON.parse(String(init?.body)) as RefundBody;
       refundRequests.push(body);
 
       if (options.rejectPin && body.managerPin === options.rejectPin) {
         return Promise.resolve(jsonResponse({ error: { code: "invalid_pin", message: "Incorrect manager PIN." } }, 401));
+      }
+      if (options.overRefund) {
+        return Promise.resolve(jsonResponse({ error: { code: "over_refund", message: "Only ₹56.00 is left to refund on this bill." } }, 400));
+      }
+      if (body.amountMinor !== undefined) {
+        const taxMinor = Math.floor((body.amountMinor * bill.taxMinor) / bill.totalMinor);
+        return Promise.resolve(
+          jsonResponse(
+            {
+              id: "credit-note-2",
+              originalBillId: bill.id,
+              reason: body.reason,
+              approvedByStaffId: "manager-1",
+              createdByStaffId: "staff-1",
+              subtotalMinor: body.amountMinor - taxMinor,
+              taxMinor,
+              totalMinor: body.amountMinor,
+              method: body.method ?? null,
+              createdAt: "2026-08-25T10:00:00.000Z",
+              lines: [],
+            },
+            201,
+          ),
+        );
       }
 
       const order = rawOrder();
@@ -292,7 +319,12 @@ describe("RefundView - successful refund", () => {
     await userEvent.click(within(dialog).getByTestId("manager-pin-dialog-confirm"));
 
     await screen.findByTestId("credit-note-result");
-    expect(screen.getByTestId("credit-note-number").textContent).toContain("credit-note-1");
+    // restiq-web#474: the bill's number and table, never the credit note's or bill's id.
+    const heading = screen.getByTestId("credit-note-number").textContent ?? "";
+    expect(heading).toContain("#482");
+    expect(heading).toContain("Table T12");
+    expect(heading).not.toContain("credit-note-1");
+    expect(heading).not.toContain(BILL_ID);
     expect(screen.getByTestId("credit-note-total").textContent).toBe("₹126.00");
     // The original, finalized bill is never re-fetched or shown as edited -
     // the read-only invoice view is simply swapped out.
@@ -359,5 +391,79 @@ describe("RefundView - ineligible bill", () => {
 
     await screen.findByTestId("refund-not-eligible");
     expect(screen.queryByTestId("refund-config-panel")).toBeNull();
+  });
+});
+
+describe("RefundView - custom amount (restiq-web#474)", () => {
+  async function key(entry: string) {
+    for (const k of entry) {
+      await userEvent.click(screen.getByTestId(k === "." ? "refund-amount-keypad-decimal" : `refund-amount-keypad-digit-${k}`));
+    }
+  }
+
+  async function approve() {
+    await userEvent.click(screen.getByTestId("process-refund"));
+    const dialog = await screen.findByTestId("manager-pin-dialog");
+    for (const digit of "1234") {
+      await userEvent.click(within(dialog).getByTestId(`manager-pin-dialog-digit-${digit}`));
+    }
+    await userEvent.selectOptions(within(dialog).getByTestId("manager-pin-dialog-reason-select"), "customer-complaint");
+    await userEvent.click(within(dialog).getByTestId("manager-pin-dialog-confirm"));
+  }
+
+  it("posts the keyed amount with no lines and shows it on the credit note", async () => {
+    bill = makeFinalizedBill();
+    stubFetch();
+    render(<RefundView orderId={ORDER_ID} billId={BILL_ID} />);
+
+    await screen.findByTestId("refund-config-panel");
+    await userEvent.click(screen.getByTestId("refund-mode-amount"));
+    expect(screen.getByTestId("refund-mode-amount").getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByTestId("refund-line-list")).toBeNull();
+    expect(screen.getByTestId("process-refund")).toHaveProperty("disabled", true);
+
+    await key("50.5");
+    await approve();
+
+    await screen.findByTestId("credit-note-result");
+    expect(refundRequests).toHaveLength(1);
+    expect(refundRequests[0]).toEqual({ amountMinor: 5050, reason: "Customer complaint", managerPin: "1234", method: "cash" });
+    expect(screen.getByTestId("credit-note-custom-amount").textContent).toContain("₹50.50");
+    expect(screen.queryByTestId("credit-note-lines")).toBeNull();
+    expect(screen.getByTestId("credit-note-number").textContent).toContain("#482");
+  });
+
+  it("caps the amount at what earlier credit notes left", async () => {
+    bill = makeFinalizedBill();
+    stubFetch({ creditNotes: [{ amountMinor: 70000 }] });
+    render(<RefundView orderId={ORDER_ID} billId={BILL_ID} />);
+
+    await screen.findByTestId("refund-config-panel");
+    await userEvent.click(screen.getByTestId("refund-mode-amount"));
+    await waitFor(() => expect(screen.getByTestId("refund-amount-left").textContent).toContain("₹56.00"));
+
+    await key("57");
+    expect(screen.getByTestId("refund-amount-over").textContent).toContain("₹56.00");
+    expect(screen.getByTestId("process-refund")).toHaveProperty("disabled", true);
+
+    await userEvent.click(screen.getByTestId("refund-amount-keypad-backspace"));
+    await key("6");
+    expect(screen.queryByTestId("refund-amount-over")).toBeNull();
+    expect(screen.getByTestId("process-refund")).toHaveProperty("disabled", false);
+  });
+
+  it("shows the server's over_refund message", async () => {
+    bill = makeFinalizedBill();
+    stubFetch({ overRefund: true });
+    render(<RefundView orderId={ORDER_ID} billId={BILL_ID} />);
+
+    await screen.findByTestId("refund-config-panel");
+    await userEvent.click(screen.getByTestId("refund-mode-amount"));
+    await waitFor(() => expect(screen.getByTestId("refund-amount-left").textContent).toContain("₹756.00"));
+    await key("100");
+    await approve();
+
+    expect((await screen.findByTestId("manager-pin-dialog-error")).textContent).toBe("Only ₹56.00 is left to refund on this bill.");
+    expect(screen.queryByTestId("credit-note-result")).toBeNull();
   });
 });

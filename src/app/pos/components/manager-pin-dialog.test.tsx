@@ -36,6 +36,12 @@ describe("ManagerPinDialog", () => {
     expect(screen.queryByTestId("manager-pin-dialog")).toBeNull();
   });
 
+  it("carries the POS dark theme even though it is portalled outside the /pos wrapper (restiq-web#474)", () => {
+    renderDialog();
+    const dialog = screen.getByTestId("manager-pin-dialog");
+    expect(dialog.closest(".pos-theme")).toBe(dialog);
+  });
+
   it("shows a title naming the specific action being gated", () => {
     renderDialog({ actionTitle: "Refund" });
     expect(screen.getByTestId("manager-pin-dialog-title").textContent).toBe("Manager approval — Refund");

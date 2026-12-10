@@ -172,6 +172,8 @@ export interface CreateRefundInput {
   reason: string;
   /** Omitted entirely to mean "refund every line's full remaining quantity" - a whole-bill refund, not a separate code path (matches `RefundBillDto.lines`'s own optionality). */
   lines?: RefundLineInput[];
+  /** restiq-web#474 (restiq-backend#330): a custom (goodwill) amount, tax included, sent instead of `lines` - never both. */
+  amountMinor?: number;
   /** How the money went back; the server defaults it to the bill's main tender when omitted. */
   method?: BillTenderMethod;
 }
@@ -197,7 +199,7 @@ export interface CreditNoteView {
   /** How the money went back; null on a note issued before this was recorded (restiq-backend#221). */
   method: BillTenderMethod | null;
   createdAt: string;
-  /** Each line's amount is net of its share of the bill discount, so they add up to subtotalMinor. */
+  /** Each line's amount is net of its share of the bill discount, so they add up to subtotalMinor. Empty for a custom-amount refund (restiq-web#474). */
   lines: CreditNoteLineView[];
 }
 

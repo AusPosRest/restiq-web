@@ -5,6 +5,12 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Custom-amount refunds, a readable refund receipt, a dark manager PIN pad (#474)
+
+- Added: the refund screen has **By item** and **Custom amount**. Custom amount takes a goodwill amount on the keypad (tax included), shows how much of the bill is left to refund, and won't process more than that. Method, reason and manager PIN work as for an item refund. Needs restiq-backend#334.
+- Fixed: the "Credit note issued" screen showed long internal ids for the credit note and the bill. It now shows the bill number and the table or token, and a custom refund shows its amount instead of an empty item list.
+- Fixed: the manager PIN pad opened as a light box on the dark till. It now uses the till's dark theme everywhere it appears: bill refunds, refunds owed on Payments, discounts and voids.
+
 ## Unreleased - Card reader follow-ups: send waits for readers, Simulate only for test payments, refund owed from the till (#468)
 
 - Fixed: tapping the card send button before the reader list had loaded sent to no reader and failed ("Choose the card reader"). The button now reads "Finding card readers…" and waits; if the list can't be loaded the till keeps using the simulated terminal as before.
