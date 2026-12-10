@@ -5,7 +5,7 @@
 // reused components behaving as before) rather than re-testing modifier-
 // sheet/tender-keypad/bill-summary internals already covered by story 4/8's
 // own suites.
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CounterView } from "./counter-view";
@@ -74,7 +74,7 @@ function bill(orderId: string, overrides: Partial<BillView> = {}): BillView {
   };
 }
 
-function stubFetch(handlers: Partial<Record<string, (init?: RequestInit) => Response>>) {
+function stubFetch(handlers: Partial<Record<string, (init?: RequestInit) => Response | Promise<Response>>>) {
   const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     const method = init?.method ?? "GET";
@@ -429,6 +429,36 @@ describe("CounterView - ring up and settle in one continuous flow", () => {
     // Exactly one line row (row ids are bill-line-<lineId>; child cells carry longer ids).
     expect(screen.queryAllByTestId(/^bill-line-line-\d+$/)).toHaveLength(1);
     expect(screen.getByTestId("bill-line-line-1").textContent).toContain("2");
+  });
+
+  it("keeps taps made during a quantity change and sends them once it lands - five fast taps make five (restiq-web#473)", async () => {
+    const user = userEvent.setup();
+    const quantities: number[] = [];
+    let releasePatch: () => void = () => undefined;
+    stubFetch({
+      "GET menu": () => jsonResponse(MENU),
+      [`POST outlets/${OUTLET_ID}/counter-orders`]: () => jsonResponse(counterOrder(), 201),
+      "POST orders/order-47/bill": () => jsonResponse(bill("order-47"), 201),
+      "POST orders/order-47/lines": () => jsonResponse(counterOrder({ lines: [NAAN_LINE] })),
+      "PATCH orders/order-47/lines/line-1": (init) => {
+        const { quantity } = JSON.parse(String(init?.body)) as { quantity: number };
+        quantities.push(quantity);
+        const response = jsonResponse(counterOrder({ lines: [{ ...NAAN_LINE, quantity }] }));
+        // The first quantity change hangs on the network while the cashier keeps tapping.
+        return quantities.length === 1 ? new Promise<Response>((resolve) => (releasePatch = () => resolve(response))) : response;
+      },
+    });
+
+    render(<CounterView outletId={OUTLET_ID} currentStaffId={CURRENT_STAFF_ID} currentStaffName="Priya" />);
+    await screen.findByTestId("counter-view");
+    await user.click(screen.getByTestId("item-tile-item-naan"));
+    await waitFor(() => expect(screen.getByTestId("bill-line-line-1")).toBeTruthy());
+
+    for (let i = 0; i < 4; i += 1) await user.click(screen.getByTestId("item-tile-item-naan"));
+    act(() => releasePatch());
+
+    await waitFor(() => expect(quantities).toEqual([2, 5]));
+    await waitFor(() => expect(screen.getByTestId("bill-line-line-1").textContent).toContain("5"));
   });
 
   it("Start next order after settling goes back to a fresh screen; the next token comes with its first item", async () => {
