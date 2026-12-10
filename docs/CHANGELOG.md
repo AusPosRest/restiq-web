@@ -185,6 +185,7 @@ with the payments epic.
 - **Dev environment** (#423): `pnpm run deploy:dev` builds with the dev API (`restiq-backend-dev.fly.dev`) and base domain and deploys the `restiq-web-dev` Worker on `dev.niftypos.com.au/*`.
 
 ### Changed
+- **Ops: Switch to Test is allowed after real sales** (#484, backend#336): the dialog no longer says a tenant with real sales can't go back to Test; it says bills from its Live time will show as test sales and that its live Stripe account is kept for when it goes Live again.
 - **Production domain is niftypos.com.au** (#421): Worker routes, `NEXT_PUBLIC_API_URL` (`https://api.niftypos.com.au`) and `NEXT_PUBLIC_BASE_DOMAIN` move off dailypos.shop; tenant subdomains are now `<slug>.niftypos.com.au`.
 
 ### Fixed

@@ -264,20 +264,21 @@ describe("TenantDetailPage lifecycle actions", () => {
       expect(await screen.findByTestId("toast-success")).toBeTruthy();
     });
 
-    it("shows no badge for a Live tenant and explains why it can't go back to Test", async () => {
-      renderPage(tenantDetail(), (url) => {
-        if (url.endsWith(`/ops/api/tenants/${TENANT_ID}/mode`)) {
-          return jsonResponse({ error: { code: "tenant_has_live_sales", message: "This tenant has real sales since it went Live, so it cannot go back to Test mode" } }, 409);
-        }
+    it("shows no badge for a Live tenant and switches it back to Test, saying what happens to its sales", async () => {
+      const fetchMock = renderPage(tenantDetail(), (url) => {
+        if (url.endsWith(`/ops/api/tenants/${TENANT_ID}/mode`)) return jsonResponse({ tenant: { id: TENANT_ID, testMode: true, liveSince: null } });
         return undefined;
       });
       await screen.findByTestId("tenant-detail");
       expect(screen.queryByTestId("tenant-detail-test-badge")).toBeNull();
       await userEvent.click(screen.getByTestId("tenant-mode-switch"));
-      await userEvent.type(screen.getByTestId("confirm-reason"), "Demo");
+      expect(screen.getByTestId("confirm-dialog").textContent).toContain("Bills from its Live time will show as test sales");
+      await userEvent.type(screen.getByTestId("confirm-reason"), "Still testing");
       await userEvent.click(screen.getByTestId("confirm-checkbox"));
       await userEvent.click(screen.getByTestId("confirm-submit"));
-      expect((await screen.findByTestId("toast-error")).textContent).toContain("real sales");
+      expect(await screen.findByTestId("toast-success")).toBeTruthy();
+      const call = fetchMock.mock.calls.find(([url]) => (url as string).endsWith(`/ops/api/tenants/${TENANT_ID}/mode`))!;
+      expect(JSON.parse((call[1] as RequestInit).body as string)).toEqual({ mode: "test", reason: "Still testing" });
     });
   });
 });
