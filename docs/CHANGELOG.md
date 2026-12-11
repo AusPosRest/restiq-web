@@ -5,6 +5,10 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Ops console: saving on a restaurant's page no longer blanks the page (#511)
+
+- Fixed: on a restaurant's page in the operator console, every save (status change, notes, subscription, card readers and so on) briefly replaced the whole page with a loading placeholder and jumped back to the top, closing the open tab. The page now stays on screen while it refreshes, and if the refresh fails the last loaded details stay visible.
+
 ## Unreleased - Guest checkout keeps the bill up to date while others pay (#510)
 
 - Fixed: while other guests paid their shares on their own phones, the bill screen kept showing them as "Outstanding" and kept offering "Pay full bill" until the page was reloaded. The bill now refreshes itself every few seconds while it is open, so paid shares show as paid straight away.
