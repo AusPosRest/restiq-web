@@ -54,7 +54,10 @@ actually built here, story by story. Backend counterpart:
     the `pos_staff` cookie server-side and passes the staff/outlet display down as a prop,
     so a page reload keeps showing the right name with no client fetch and no invented
     `/pos/v1/auth/me` endpoint. Shows the staff name, the outlet name, a single "Clock Out"
-    control (`POST /pos/api/clock/out`, then signs out and returns to `/pos/login`), and a
+    control (`POST /pos/api/clock/out`, then signs out and returns to `/pos/login`; since
+    restiq-web#501 it first asks "Clock out?" in a dialog - `clock-out-cancel` "Stay signed in",
+    `clock-out-confirm` "Clock out" - and a failure shows `clock-out-error` inside the dialog
+    while the link row stays), and a
     separate Sign out action - the real backend has no clock-in toggle (clock-in is
     automatic on login, once per local calendar day), so there is no "Clock In" state to
     render here. A mocked "Online" status pill (green, `title="... (demo)"`) appears here
