@@ -5,6 +5,10 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Till: a rejected manager PIN on a discount no longer leaves the bill stuck (#529)
+
+- Fixed: a large discount needs a manager PIN, but the PIN is only checked when the bill closes. If it was wrong, the cashier saw an error after the money was already taken and "Close bill" kept failing. Now the till says the manager PIN for the discount was not accepted and offers "Re-enter manager PIN" (closes the bill straight away with the new PIN) or "Remove discount" (the full total comes back and the till shows what is still to collect). The PIN screen for a discount also says the PIN is checked when the bill is closed.
+
 ## Unreleased - Plain connection messages on the till, kitchen, guest and operator screens (#517)
 
 - Fixed: when a request failed, the till, kitchen screen, guest ordering pages, operator console, device setup screen and the sign-in pages showed technical lines such as "The API could not be reached" or "The request failed". They now use the same plain words as the owner console: "Couldn't reach the server. Check your internet connection and try again." when the device got no answer, and "Something went wrong on our side. Please try again." when something failed on our end.

@@ -552,7 +552,7 @@ describe("BillSettleView - discount", () => {
     await userEvent.click(screen.getByTestId("discount-continue-to-approval"));
     const dialog = await screen.findByTestId("manager-pin-dialog");
     expect(within(dialog).getByTestId("manager-pin-dialog-title").textContent).toContain("Discount above threshold");
-    expect(within(dialog).getByTestId("manager-pin-summary").textContent).toBe("Discount 25% (₹195.00)");
+    expect(within(dialog).getByTestId("manager-pin-summary").textContent).toBe("Discount 25% (₹195.00). The PIN is checked when the bill is closed.");
 
     await userEvent.click(within(dialog).getByTestId("manager-pin-dialog-digit-1"));
     await userEvent.click(within(dialog).getByTestId("manager-pin-dialog-digit-2"));
@@ -602,6 +602,81 @@ describe("BillSettleView - discount", () => {
 
     await userEvent.click(screen.getByTestId("tender-remove-0"));
     expect(screen.getByTestId("bill-add-discount")).toBeTruthy();
+  });
+});
+
+describe("BillSettleView - a refused discount PIN (restiq-web#529)", () => {
+  async function enterPin(digits: string) {
+    const dialog = await screen.findByTestId("manager-pin-dialog");
+    for (const digit of digits) await userEvent.click(within(dialog).getByTestId(`manager-pin-dialog-digit-${digit}`));
+    const select = within(dialog).getByTestId("manager-pin-dialog-reason-select") as HTMLSelectElement;
+    await userEvent.selectOptions(select, select.options[1].value);
+    await userEvent.click(within(dialog).getByTestId("manager-pin-dialog-confirm"));
+    await waitFor(() => expect(screen.queryByTestId("manager-pin-dialog")).toBeNull());
+  }
+
+  async function discountThenPayCash() {
+    await screen.findByTestId("bill-summary");
+    await userEvent.click(screen.getByTestId("bill-add-discount"));
+    await userEvent.click(await screen.findByTestId("discount-amount-digit-2"));
+    await userEvent.click(screen.getByTestId("discount-amount-digit-5"));
+    await userEvent.click(screen.getByTestId("discount-continue-to-approval"));
+    await enterPin("1234");
+    await userEvent.click(screen.getByTestId("tender-method-cash"));
+    await userEvent.click(screen.getByTestId("tender-fill-remaining"));
+  }
+
+  function finalizeBodies(fetchMock: ReturnType<typeof stubFetch>) {
+    return finalizeCalls(fetchMock).map((call) => JSON.parse(String(call[1]?.body)) as { discountMinor?: number; managerPin?: string });
+  }
+
+  const wrongPin = () => jsonResponse({ error: { code: "invalid_credentials", message: "Incorrect manager PIN" } }, 401);
+
+  it("shows the panel instead of the bare error, and Re-enter manager PIN closes the bill with the new PIN and the same discount", async () => {
+    let attempts = 0;
+    const fetchMock = stubFetch({
+      "POST bills/bill-1/finalize": (init) => {
+        attempts += 1;
+        return attempts === 1 ? wrongPin() : finalizeEcho()(init);
+      },
+    });
+    render(<BillSettleView orderId={ORDER_ID} />);
+    await discountThenPayCash();
+
+    const panel = await screen.findByTestId("discount-pin-rejected");
+    expect(panel.textContent).toContain("The manager PIN for the discount was not accepted. The bill is not closed.");
+    expect(screen.queryByTestId("finalize-error")).toBeNull();
+    expect(screen.queryByTestId("bill-add-discount")).toBeNull();
+
+    await userEvent.click(screen.getByTestId("discount-pin-reenter"));
+    expect((await screen.findByTestId("manager-pin-summary")).textContent).toBe("Discount ₹195.00. The PIN is checked when the bill is closed.");
+    await enterPin("5678");
+
+    await screen.findByTestId("bill-finalised-panel");
+    expect(finalizeBodies(fetchMock).map((body) => [body.discountMinor, body.managerPin])).toEqual([
+      [19500, "1234"],
+      [19500, "5678"],
+    ]);
+  });
+
+  it("Remove discount clears the panel and the total goes back up, leaving the rest to collect", async () => {
+    stubFetch({ "POST bills/bill-1/finalize": wrongPin });
+    render(<BillSettleView orderId={ORDER_ID} />);
+    await discountThenPayCash();
+
+    await userEvent.click(await screen.findByTestId("discount-pin-remove"));
+    expect(screen.queryByTestId("discount-pin-rejected")).toBeNull();
+    expect(screen.getByTestId("bill-grand-total").textContent).toBe("₹819.00");
+    expect(screen.getByTestId("tender-remaining").textContent).toBe("₹195.00");
+  });
+
+  it("any other close failure still shows the plain error line", async () => {
+    stubFetch({ "POST bills/bill-1/finalize": () => jsonResponse({ error: { code: "shift_not_open", message: "Open a shift first." } }, 409) });
+    render(<BillSettleView orderId={ORDER_ID} />);
+    await discountThenPayCash();
+
+    expect((await screen.findByTestId("finalize-error")).textContent).toBe("Open a shift first.");
+    expect(screen.queryByTestId("discount-pin-rejected")).toBeNull();
   });
 });
 
