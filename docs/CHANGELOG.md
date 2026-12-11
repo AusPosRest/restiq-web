@@ -5,6 +5,10 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Device enrolment recovers when the network fails (#490)
+
+- Fixed: if the connection dropped while setting up a till or kitchen screen with an enrolment code, the screen stayed on "Enrolling..." forever and could only be fixed by reloading the page. It now shows "Enrolment failed. Check your connection and try again." and the Enrol button works again, with the code and name you typed still filled in.
+
 ## Unreleased - Guest ordering no longer loops when the table session has ended (#489)
 
 - Fixed: when a guest's table session had ended (bill settled, closed by staff, or timed out) and they opened the menu, cart, checkout or order status, the browser bounced between pages forever and never showed anything. They now land on the "Scan your table's QR code" page and can scan again to rejoin.
