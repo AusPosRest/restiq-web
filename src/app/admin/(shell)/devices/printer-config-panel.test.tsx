@@ -51,6 +51,17 @@ afterEach(() => {
 });
 
 describe("PrinterConfigPanel", () => {
+  it("points an empty printers list to where printers are added (#505)", () => {
+    render(
+      <ToastProvider>
+        <PrinterConfigPanel outletId="outlet-1" printers={[]} stations={[]} onPrinterUpdated={vi.fn()} onStationUpdated={vi.fn()} />
+      </ToastProvider>,
+    );
+
+    expect(screen.getByTestId("printers-empty").textContent).toContain("Printers are added in Floor plan, under Kitchen Routing.");
+    expect(screen.getByTestId("printers-empty-floor-plan-link").getAttribute("href")).toBe("/admin/floor-plan");
+  });
+
   it("shows each printer's assigned station and the printer as fallback target", () => {
     const stations: StationView[] = [
       { id: "s1", name: "Billing", ageingThresholdMinutes: 5, primaryPrinterId: "printer-1", fallbackPrinterId: "printer-2" },

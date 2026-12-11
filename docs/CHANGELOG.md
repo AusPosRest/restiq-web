@@ -5,6 +5,11 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Owner console: the empty Printers list points to where printers are added (#505)
+
+- Fixed: the Devices page said no printers were set up but gave no way to add one. It now says printers are added in Floor plan, under Kitchen Routing, with a "Go to Floor plan" link.
+- Fixed: Floor plan only showed Kitchen Routing (where stations and printers are added) after you had added a floor. It now shows it straight away, below "No floor plan yet".
+
 ## Unreleased - Ops console: the new restaurant can be opened straight after creating it (#504)
 
 - Fixed: after creating a restaurant, the last screen only offered the restaurant list, so you had to find the new restaurant again to set up payments, card readers or devices. The main button is now "Open <restaurant name>" and takes you straight to it.
