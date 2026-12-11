@@ -29,7 +29,7 @@ import { Dialog } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import { ManagerPinDialog, type ManagerPinDialogReasonCode } from "../../../components/manager-pin-dialog";
 import { AmountKeypad } from "../../../(shell)/shift/amount-keypad";
-import { appendDigit, digitsToMinor } from "../../../(shell)/shift/shift-state";
+import { appendDigit, digitsToMinor, formatMinor } from "../../../(shell)/shift/shift-state";
 import { discountRequiresManagerApproval, type PendingDiscount } from "./bill-state";
 
 const DISCOUNT_REASON_OPTIONS: ManagerPinDialogReasonCode[] = [
@@ -42,6 +42,7 @@ const DISCOUNT_REASON_OPTIONS: ManagerPinDialogReasonCode[] = [
 export interface DiscountDialogProps {
   open: boolean;
   subtotalMinor: number;
+  currency: string;
   onCancel: () => void;
   onApply: (discount: PendingDiscount) => void;
 }
@@ -50,7 +51,7 @@ export function DiscountDialog(props: Readonly<DiscountDialogProps>) {
   return props.open ? <DiscountDialogBody key="open" {...props} /> : null;
 }
 
-function DiscountDialogBody({ subtotalMinor, onCancel, onApply }: Readonly<Omit<DiscountDialogProps, "open">>) {
+function DiscountDialogBody({ subtotalMinor, currency, onCancel, onApply }: Readonly<Omit<DiscountDialogProps, "open">>) {
   const [digits, setDigits] = useState("");
   const [reason, setReason] = useState("");
   const [stage, setStage] = useState<"form" | "manager-approval">("form");
@@ -77,6 +78,7 @@ function DiscountDialogBody({ subtotalMinor, onCancel, onApply }: Readonly<Omit<
           if (!next) onCancel();
         }}
         actionTitle="Discount above threshold"
+        summary={`Discount ${percent}% (${formatMinor(discountMinor, currency)})`}
         reasonCodeOptions={DISCOUNT_REASON_OPTIONS}
         onApprove={(pin, reasonCode) => {
           const label = DISCOUNT_REASON_OPTIONS.find((option) => option.value === reasonCode)?.label ?? reasonCode;

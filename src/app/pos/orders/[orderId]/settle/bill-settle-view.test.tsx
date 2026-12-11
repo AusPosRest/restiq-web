@@ -552,6 +552,7 @@ describe("BillSettleView - discount", () => {
     await userEvent.click(screen.getByTestId("discount-continue-to-approval"));
     const dialog = await screen.findByTestId("manager-pin-dialog");
     expect(within(dialog).getByTestId("manager-pin-dialog-title").textContent).toContain("Discount above threshold");
+    expect(within(dialog).getByTestId("manager-pin-summary").textContent).toBe("Discount 25% (₹195.00)");
 
     await userEvent.click(within(dialog).getByTestId("manager-pin-dialog-digit-1"));
     await userEvent.click(within(dialog).getByTestId("manager-pin-dialog-digit-2"));

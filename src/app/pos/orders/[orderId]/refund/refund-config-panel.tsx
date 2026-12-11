@@ -261,6 +261,7 @@ export function RefundConfigPanel({ billId, lines, bill, currency, onRefunded }:
         open={pinDialogOpen}
         onOpenChange={setPinDialogOpen}
         actionTitle="Refund"
+        summary={`Refund ${formatMinor(mode === "items" ? totals.totalMinor : amountMinor, currency)} to ${refundChoices(currency).find((option) => option.value === choice)?.label ?? choice}`}
         reasonCodeOptions={REFUND_REASON_OPTIONS}
         onApprove={handleApprove}
       />

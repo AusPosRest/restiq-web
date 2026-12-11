@@ -334,6 +334,7 @@ function BillSettleLoaded({
       <DiscountDialog
         open={discountDialogOpen}
         subtotalMinor={bill.subtotalMinor}
+        currency={menu.currency}
         onCancel={() => setDiscountDialogOpen(false)}
         onApply={setPendingDiscount}
       />

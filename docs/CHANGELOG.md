@@ -5,6 +5,11 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Manager PIN dialog shows what is being approved (#500)
+
+- Fixed: the manager PIN screen only said "Refund" or "Discount above threshold", and the screen behind it is dimmed, so a manager approved money without seeing how much. It now shows one clear line under the title: "Refund <amount> to <method>" for a refund (from a bill or from Refunds owed on the Payments screen), and "Discount <percent>% (<amount>)" for a large discount.
+- Unchanged: when the PIN is asked for and how it is checked.
+
 ## Unreleased - Till says the card was approved when the bill cannot be refreshed (#498)
 
 - Fixed: after the card reader approved a payment, if the till could not reload the bill it quietly went back to the pay step showing the old amount due, which made it easy to charge the card a second time. The till now shows "Card approved" while it updates the bill, and if that fails it says the card payment went through and not to charge the card again, with a Retry button.
