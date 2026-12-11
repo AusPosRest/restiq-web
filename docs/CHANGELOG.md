@@ -5,6 +5,10 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Public page: "Sign in" shows in the header on phones (#538)
+
+- Fixed: on a phone the "Sign in" link at the top of the public page was hidden, so an owner had to scroll to the bottom of the page to sign in. It now shows on phones too.
+
 ## Unreleased - Kitchen display: a failed bump no longer says "retrying" (#537)
 
 - Fixed: when a bump, recall or refire failed, the ticket showed the error followed by "- retrying" in small red text, although nothing was retrying any more, so the cook waited. It now reads "Didn't go through:" followed by the reason, in larger text, so the cook knows to tap again.

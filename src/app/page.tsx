@@ -88,7 +88,7 @@ function SiteHeader({ demo }: Readonly<{ demo: boolean }>) {
           ))}
         </div>
         <div className="ml-auto flex items-center gap-2">
-          <Link href="/admin/login" data-testid="landing-sign-in" className={`hidden rounded-full px-3 py-2 text-sm font-medium hover:bg-white/10 sm:inline-block ${FOCUS}`}>
+          <Link href="/admin/login" data-testid="landing-sign-in" className={`rounded-full px-3 py-2 text-sm font-medium whitespace-nowrap hover:bg-white/10 ${demo ? "max-[359px]:hidden" : ""} ${FOCUS}`}>
             Sign in
           </Link>
           {demo && (
