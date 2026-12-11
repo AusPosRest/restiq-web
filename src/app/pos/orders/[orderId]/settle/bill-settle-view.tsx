@@ -126,19 +126,27 @@ function BillSettleLoaded({
   const [changeGiven, setChangeGiven] = useState(0);
   // Guards the automatic close against a second fire while one is in flight (restiq-web#469).
   const finalizing = useRef(false);
+  // restiq-web#498: while the bill re-reads after an approval, nothing that takes money is shown,
+  // and a failed re-read says the card went through instead of showing the old amount due.
+  const [approvalRefresh, setApprovalRefresh] = useState<"idle" | "loading" | "failed">("idle");
+
+  function refreshAfterApproval() {
+    setApprovalRefresh("loading");
+    getBill(bill.id)
+      .then((fresh) => {
+        setBill(fresh);
+        setApprovalRefresh("idle");
+        finalizeIfCovered(fresh, pendingTenders, []);
+      })
+      .catch(() => setApprovalRefresh("failed"));
+  }
+
   // Card terminal (issue #188): once the terminal approves, the tender is
   // already on the server - re-read the bill rather than inventing it here.
   // That approval is one of the two events that may close the bill (restiq-web#469).
   const terminal = useTerminalIntent(
     bill.id,
-    () => {
-      getBill(bill.id)
-        .then((fresh) => {
-          setBill(fresh);
-          finalizeIfCovered(fresh, pendingTenders, []);
-        })
-        .catch(() => undefined);
-    },
+    () => refreshAfterApproval(),
     rawOrder.outletId,
   );
 
@@ -241,6 +249,26 @@ function BillSettleLoaded({
             >
               Refund
             </Link>
+          </section>
+        ) : approvalRefresh !== "idle" ? (
+          <section
+            role="status"
+            data-testid="card-approved-refresh"
+            className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center max-md:order-first"
+          >
+            <p className="font-headline text-xl font-semibold text-status-available">Card approved</p>
+            {approvalRefresh === "loading" ? (
+              <p className="text-sm text-foreground">Updating the bill...</p>
+            ) : (
+              <>
+                <p className="text-sm text-foreground">
+                  The card payment went through, but the bill could not be updated. Do not charge the card again.
+                </p>
+                <Button size="lg" data-testid="card-approved-refresh-retry" onClick={refreshAfterApproval}>
+                  Retry
+                </Button>
+              </>
+            )}
           </section>
         ) : (
           <div className="flex flex-1 flex-col max-md:order-first">

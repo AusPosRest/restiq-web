@@ -5,6 +5,11 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Till says the card was approved when the bill cannot be refreshed (#498)
+
+- Fixed: after the card reader approved a payment, if the till could not reload the bill it quietly went back to the pay step showing the old amount due, which made it easy to charge the card a second time. The till now shows "Card approved" while it updates the bill, and if that fails it says the card payment went through and not to charge the card again, with a Retry button.
+- Unchanged: no other way to pay, and no Close bill, is offered until the bill is updated. Once it is, the bill closes itself as before when the card covered it.
+
 ## Unreleased - Closing a shift asks to confirm the counted cash (#495)
 
 - Fixed: when closing a shift, one tap on "Submit count" closed the shift straight away, so a mistyped drawer amount became the final over/short. The till now asks "Submit counted cash?" and repeats the amount you keyed. "Go back" lets you fix it without losing what you typed; only "Submit <amount>" closes the shift.
