@@ -412,6 +412,14 @@ This pass reconciled the guess against it:
   Every pre-existing caller (`status-screen.tsx`, `menu`/`item-detail`) keeps
   rendering the original `variant="closed"` copy unchanged (the prop
   defaults to it).
+- **Live bill (issue #510):** while the bill is open and no payment sheet
+  is showing, `BillLoaded` re-reads it every 5s (`BILL_POLL_MS`, the status
+  poll's cadence) through the idempotent `createOrFetchBill`, skipping ticks
+  while the page is hidden, so other guests' payments show as paid and
+  "Pay full bill" locks without a reload. A failed poll keeps the last bill;
+  a 410 shows the settled framing; a settled bill unmounts `BillLoaded`,
+  which stops the poll. A poll showing this guest paid clears the card
+  "pending" notice, the same as its Refresh button.
 - **a11y (WCAG 2.1 AA floor):** the mode toggle is a real `role="tablist"`
   with `aria-selected`; the payment sheet is `role="dialog"
   aria-modal="true"` with an `aria-label`; the phone input carries a
