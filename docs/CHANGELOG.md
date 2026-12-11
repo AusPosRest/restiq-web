@@ -5,6 +5,11 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Ops console: device filters inside a tenant stay on the Devices tab (#492)
+
+- Fixed: on a restaurant's page in the ops console, changing a filter, clearing filters or moving to the next page of the Devices tab jumped back to the Overview tab. The page now stays on the Devices tab.
+- Unchanged: the main Devices page works exactly as before.
+
 ## Unreleased - Add item explains when the menu has no categories (#491)
 
 - Fixed: in a brand-new menu with no categories, clicking "Add item" in the item panel did nothing and said nothing. The panel now says "Add a category first: close this form and use + Add under the category list." as soon as it opens, and clicking "Add item" without a category shows "Choose a category." under the Category box.
