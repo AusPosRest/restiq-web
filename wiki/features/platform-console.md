@@ -116,6 +116,7 @@ first 12 characters of the SHA-256 evidence hash with the full hash in the
   - Standard is recommended for one outlet and Enterprise for more.
   - Fixed fields lose their errors as you type.
   - The owner step starts from the primary contact.
+  - The success screen's main button opens the new tenant ("Open <name>", `/ops/tenants/<id>`). If the backend sends no tenant id, only "Go to Tenants" and "Onboard another tenant" show (#504).
 
 ## Integration points for later stories
 
