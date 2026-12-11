@@ -5,6 +5,11 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Closing a shift asks to confirm the counted cash (#495)
+
+- Fixed: when closing a shift, one tap on "Submit count" closed the shift straight away, so a mistyped drawer amount became the final over/short. The till now asks "Submit counted cash?" and repeats the amount you keyed. "Go back" lets you fix it without losing what you typed; only "Submit <amount>" closes the shift.
+- Unchanged: the count is still blind - the expected total only appears after the shift is closed. If closing fails, the error shows in the confirm.
+
 ## Unreleased - Guest checkout locks the pay buttons while a card payment is being confirmed (#494)
 
 - Fixed: after a guest paid by card and the bill had not caught up yet ("Payment received - updating your bill"), the "Pay your share" and "Pay full bill" buttons still worked, so a worried guest could start a second card payment. While the payment is being confirmed both buttons are now greyed out and read "Checking your payment...".

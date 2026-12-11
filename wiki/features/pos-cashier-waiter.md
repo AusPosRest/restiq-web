@@ -539,7 +539,11 @@ tests and pure-logic unit tests stubbed against the real DTOs read directly from
     `BlindCountKeypad`: counted-amount entry only, via the same shared
     `AmountKeypad` component (EXPERIENCE.md: numeric entry never uses the
     OS's native keyboard) - there is no expected-amount field anywhere in its
-    props, state, or render output. Step 2, `CloseShiftResult`: an immutable
+    props, state, or render output. "Submit count" opens a confirm
+    (`blind-count-confirm`, issue #495) that repeats the keyed amount -
+    "Go back" (`blind-count-confirm-cancel`) keeps the digits, only
+    "Submit <amount>" (`blind-count-confirm-submit`) closes the shift; a
+    failed close shows `blind-count-error` inside it. Step 2, `CloseShiftResult`: an immutable
     reveal (counted/expected/over-short, green for over-or-exact, red for
     short) shown only once `POST /pos/api/shifts/:id/close`'s response
     arrives; no edit or recount action (AD-14: a closed shift's over/short
