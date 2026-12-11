@@ -5,6 +5,14 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Quantity and remove buttons keep a full-size tap area on tablets and phones (#507)
+
+- Fixed: on a landscape tablet the till shrank the + and - buttons and the bin on the order, and the X that removes a payment, to about half size. They now stay full size on every screen.
+- Not changed yet: the same buttons on the counter screen's bill. At tablet width full-size buttons leave no room for the item name there, so that row needs a new layout first (#521).
+- Fixed: on the refund screen you can tap anywhere on an item's name or price to tick it, not just the small box. Its + and - buttons and the "Back to payments" / "Back to bill" link are bigger.
+- Fixed: in the guest cart and on the item page, the + and - buttons, the bin and the close X are bigger, and the bin sits a little further from + so it is harder to hit by mistake. In the cart, the item name now sits on its own line above the price and buttons, so a long name is no longer squeezed.
+- Unchanged: what every button does.
+
 ## Unreleased - Owner console: the empty Printers list points to where printers are added (#505)
 
 - Fixed: the Devices page said no printers were set up but gave no way to add one. It now says printers are added in Floor plan, under Kitchen Routing, with a "Go to Floor plan" link.

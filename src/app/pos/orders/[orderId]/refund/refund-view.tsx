@@ -118,7 +118,7 @@ function RefundLoaded({
   return (
     <div data-testid="refund-view" className="flex flex-1 flex-col">
       <header className="flex items-center gap-4 border-b border-border/60 px-6 py-3">
-        <Link href={fromPayments ? "/pos/payments" : `/pos/orders/${orderId}/settle`} data-testid="back-to-bill" className="text-sm text-primary underline-offset-4 hover:underline">
+        <Link href={fromPayments ? "/pos/payments" : `/pos/orders/${orderId}/settle`} data-testid="back-to-bill" className="inline-flex min-h-11 items-center text-sm text-primary underline-offset-4 hover:underline">
           ← {fromPayments ? "Back to payments" : "Back to bill"}
         </Link>
         <p className="font-headline text-lg font-bold text-primary">RESTIQ POS · Refund mode</p>

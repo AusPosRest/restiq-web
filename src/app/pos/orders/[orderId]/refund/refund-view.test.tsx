@@ -225,6 +225,22 @@ describe("RefundView - selecting items to refund", () => {
     expect(screen.getByTestId("refund-total-value").textContent).toBe("₹399.00");
   });
 
+  it("toggles a line when its row text is tapped, not just the small checkbox (restiq-web#507)", async () => {
+    bill = makeFinalizedBill();
+    stubFetch();
+    render(<RefundView orderId={ORDER_ID} billId={BILL_ID} />);
+
+    await screen.findByTestId("refund-config-panel");
+    const row = screen.getByTestId("refund-line-line-naan");
+    const checkbox = screen.getByTestId("refund-line-select-line-naan") as HTMLInputElement;
+    expect(checkbox.checked).toBe(false);
+
+    await userEvent.click(within(row).getByText(/each$/));
+    expect(checkbox.checked).toBe(true);
+    await userEvent.click(within(row).getByText(/each$/));
+    expect(checkbox.checked).toBe(false);
+  });
+
   it("only shows the original bill (never mutated) and the finalized bill's own totals throughout selection", async () => {
     bill = makeFinalizedBill();
     stubFetch();

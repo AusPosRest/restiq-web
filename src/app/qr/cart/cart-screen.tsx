@@ -356,8 +356,9 @@ function CartLineRow({
   onRemove: () => void;
 }>) {
   return (
-    <li data-testid={`cart-line-${line.id}`} className="flex items-center gap-3">
-      <div className="flex-1">
+    // #507: with 44px buttons an editable row has no room for the name beside them on a phone, so the name gets its own line.
+    <li data-testid={`cart-line-${line.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+      <div className={editable ? "basis-full" : "flex-1"}>
         <p className="text-sm font-medium text-foreground">
           {line.itemName}
           {line.variantName ? <span className="text-muted-foreground"> · {line.variantName}</span> : null}
@@ -376,7 +377,7 @@ function CartLineRow({
           </p>
         ) : null}
       </div>
-      <span data-testid={`cart-line-total-${line.id}`} className="text-sm font-semibold tabular-nums text-foreground">
+      <span data-testid={`cart-line-total-${line.id}`} className={`text-sm font-semibold tabular-nums text-foreground ${editable ? "mr-auto" : ""}`}>
         {formatMinor(line.lineTotalMinor, currency)}
       </span>
       {editable ? (
@@ -387,7 +388,7 @@ function CartLineRow({
             aria-label={`Decrease quantity of ${line.itemName}`}
             disabled={busy}
             onClick={onDecrement}
-            className="flex size-7 items-center justify-center rounded-md border border-border text-foreground hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-40"
+            className="flex size-11 items-center justify-center rounded-md border border-border text-foreground hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-40"
           >
             <Minus className="size-3.5" aria-hidden="true" />
           </button>
@@ -400,7 +401,7 @@ function CartLineRow({
             aria-label={`Increase quantity of ${line.itemName}`}
             disabled={busy}
             onClick={onIncrement}
-            className="flex size-7 items-center justify-center rounded-md border border-border text-foreground hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-40"
+            className="flex size-11 items-center justify-center rounded-md border border-border text-foreground hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-40"
           >
             <Plus className="size-3.5" aria-hidden="true" />
           </button>
@@ -410,7 +411,7 @@ function CartLineRow({
             aria-label={`Remove ${line.itemName}`}
             disabled={busy}
             onClick={onRemove}
-            className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-error-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-40"
+            className="ml-1.5 flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-error-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-40"
           >
             <Trash2 className="size-3.5" aria-hidden="true" />
           </button>
