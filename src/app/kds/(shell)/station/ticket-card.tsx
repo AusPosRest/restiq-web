@@ -183,8 +183,9 @@ export function TicketCard({
         </div>
 
         {isLast && errorMessage && (
-          <p role="alert" data-testid={`kds-ticket-${ticket.id}-error`} className="px-3 pb-1 text-xs font-medium text-ticket-urgent">
-            {errorMessage} - retrying
+          <p role="alert" data-testid={`kds-ticket-${ticket.id}-error`} className="px-3 pb-1 text-sm font-medium text-ticket-urgent">
+            {/* #537: the one automatic retry is already spent when this shows, so say it failed, not "retrying". */}
+            Didn&apos;t go through: {errorMessage}
           </p>
         )}
 
