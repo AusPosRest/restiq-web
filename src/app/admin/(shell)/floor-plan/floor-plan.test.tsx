@@ -236,6 +236,8 @@ describe("FloorPlan", () => {
       expect(await screen.findByTestId("floor-plan-no-floors")).toBeTruthy();
       expect(screen.queryByTestId("floor-plan-view-toggle")).toBeNull();
       expect(screen.queryByTestId("floor-plan-toolbar")).toBeNull();
+      // #505: stations and printers can be added before any floor exists.
+      expect(screen.getByTestId("stations-panel")).toBeTruthy();
 
       await userEvent.click(screen.getByTestId("floor-plan-add-first-floor"));
       await userEvent.type(screen.getByTestId("floor-plan-add-floor-name"), "Ground Floor");

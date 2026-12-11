@@ -274,6 +274,20 @@ function FloorPlanEditor({ outletId, initial, onReload }: Readonly<{ outletId: s
     window.print();
   }, [printCards, outletName]);
 
+  // Not tied to a floor, so a brand-new outlet can add stations and printers before laying out tables (#505).
+  const stationsPanel = (
+    <StationsPanel
+      outletId={outletId}
+      stations={stations}
+      printers={printers}
+      onStationUpdated={(saved) => setStations((current) => current.map((s) => (s.id === saved.id ? saved : s)))}
+      onStationCreated={(created) => setStations((current) => [...current, created])}
+      onStationDeleted={(stationId) => setStations((current) => current.filter((s) => s.id !== stationId))}
+      onStarterApplied={onReload}
+      onPrinterCreated={(created) => setPrinters((current) => [...current, created])}
+    />
+  );
+
   return (
     <>
       {/* print:hidden: window.print() (Print QR sheet) must render only QrPrintSheet below, never the editor chrome around it. */}
@@ -294,14 +308,17 @@ function FloorPlanEditor({ outletId, initial, onReload }: Readonly<{ outletId: s
         </div>
 
         {floors.length === 0 ? (
-          <div data-testid="floor-plan-no-floors" className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border/60 bg-card/50 px-8 py-16 text-center">
-            <Table2 className="size-8 text-muted-foreground" aria-hidden="true" />
-            <p className="font-headline text-lg font-medium">No floor plan yet</p>
-            <p className="max-w-md text-sm text-muted-foreground">Add your first floor to start laying out tables.</p>
-            <div className="mt-3">
-              <AddFloorControl outletId={outletId} triggerLabel="Add your first floor" triggerTestId="floor-plan-add-first-floor" onCreated={handleFloorCreated} />
+          <>
+            <div data-testid="floor-plan-no-floors" className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border/60 bg-card/50 px-8 py-16 text-center">
+              <Table2 className="size-8 text-muted-foreground" aria-hidden="true" />
+              <p className="font-headline text-lg font-medium">No floor plan yet</p>
+              <p className="max-w-md text-sm text-muted-foreground">Add your first floor to start laying out tables.</p>
+              <div className="mt-3">
+                <AddFloorControl outletId={outletId} triggerLabel="Add your first floor" triggerTestId="floor-plan-add-first-floor" onCreated={handleFloorCreated} />
+              </div>
             </div>
-          </div>
+            {stationsPanel}
+          </>
         ) : (
           <>
             <FloorTabsBar
@@ -346,16 +363,7 @@ function FloorPlanEditor({ outletId, initial, onReload }: Readonly<{ outletId: s
                   />
                 )}
               </div>
-              <StationsPanel
-                outletId={outletId}
-                stations={stations}
-                printers={printers}
-                onStationUpdated={(saved) => setStations((current) => current.map((s) => (s.id === saved.id ? saved : s)))}
-                onStationCreated={(created) => setStations((current) => [...current, created])}
-                onStationDeleted={(stationId) => setStations((current) => current.filter((s) => s.id !== stationId))}
-                onStarterApplied={onReload}
-                onPrinterCreated={(created) => setPrinters((current) => [...current, created])}
-              />
+              {stationsPanel}
             </div>
           </>
         )}

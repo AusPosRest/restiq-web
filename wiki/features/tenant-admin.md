@@ -411,6 +411,8 @@ device" stays in the header for both. Default tab: Devices. Test:
     canvas/list/view-toggle, matching EXPERIENCE.md's empty-state formula
     exactly (icon, one sentence, one primary action) and the same shape as
     the pre-existing "No outlets yet" state above it in this file.
+    The Kitchen Routing panel (`stations-panel`) renders below it too, so
+    stations and printers can be added before any floor exists (#505).
   - **Add floor / Add table:** a toolbar (`floor-plan-toolbar`) sits above
     the canvas-or-list split, not inside either view, so both the pointer
     canvas and the accessibility list fallback get identical add affordances
@@ -617,6 +619,9 @@ device" stays in the header for both. Default tab: Devices. Test:
     exactly one station (`devices-state.ts#stationForPrinter`); zero or
     multiple such stations disables the selector with an inline note
     pointing to Floor Plan instead of silently no-oping.
+    With no printers, the empty state (`printers-empty`) says "Printers are
+    added in Floor plan, under Kitchen Routing." and links there
+    (`printers-empty-floor-plan-link`, `/admin/floor-plan`) (#505).
 - **data-testid** on every interactive element (`devices-generate-code`,
   `generate-code-type/submit/done/close`, `device-code-chip-*`,
   `devices-row-*`, `printer-row-*`, `printer-render-mode-*`,
