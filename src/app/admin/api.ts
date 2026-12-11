@@ -22,6 +22,7 @@ import type { PaymentsResponse } from "./(shell)/reports/payments-state";
 import type { TopItemsResponse } from "./(shell)/reports/top-items-state";
 import { leaveIfSessionEnded, SESSION_ENDED_MESSAGE } from "@/lib/session-ended";
 import { fetchRetry } from "@/lib/fetch-retry";
+import { API_FAILED_MESSAGE, API_UNREACHABLE_MESSAGE } from "@/lib/api-messages";
 
 export class AdminApiError extends Error {
   constructor(
@@ -36,8 +37,8 @@ export class AdminApiError extends Error {
 }
 
 // restiq-web#502: what owners read when a request fails without a backend message.
-export const ADMIN_API_UNREACHABLE_MESSAGE = "Couldn't reach the server. Check your internet connection and try again.";
-export const ADMIN_API_FAILED_MESSAGE = "Something went wrong on our side. Please try again.";
+export const ADMIN_API_UNREACHABLE_MESSAGE = API_UNREACHABLE_MESSAGE;
+export const ADMIN_API_FAILED_MESSAGE = API_FAILED_MESSAGE;
 
 export async function adminApi<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;

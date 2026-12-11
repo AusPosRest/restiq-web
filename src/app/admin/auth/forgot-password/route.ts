@@ -3,6 +3,7 @@
 // able to tell which emails have accounts.
 import { NextResponse } from "next/server";
 import { apiUrl } from "@/lib/api-url";
+import { API_FAILED_MESSAGE } from "@/lib/api-messages";
 import { clientIpHeaders } from "@/lib/client-ip-headers";
 
 function errorResponse(status: number, code: string, message: string): NextResponse {
@@ -26,7 +27,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       cache: "no-store",
     });
   } catch {
-    return errorResponse(502, "upstream_unreachable", "The API could not be reached");
+    return errorResponse(502, "upstream_unreachable", API_FAILED_MESSAGE);
   }
   const upstreamBody: unknown = await upstream.json().catch(() => null);
   return NextResponse.json(upstreamBody ?? { error: { code: "error", message: "Could not send the reset email" } }, { status: upstream.status });

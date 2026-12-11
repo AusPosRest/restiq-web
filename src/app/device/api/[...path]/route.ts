@@ -8,6 +8,7 @@
 // route.ts and src/app/pos/api/[...path]/route.ts minus the cookie/token step.
 import { NextRequest, NextResponse } from "next/server";
 import { apiUrl } from "@/lib/api-url";
+import { API_FAILED_MESSAGE } from "@/lib/api-messages";
 import { clientIpHeaders } from "@/lib/client-ip-headers";
 
 const SEGMENT = /^[a-z0-9_-]+$/i;
@@ -36,7 +37,7 @@ async function forward(request: NextRequest, params: Promise<{ path: string[] }>
   try {
     upstream = await fetch(`${url}/device/v1/${path.join("/")}${request.nextUrl.search}`, init);
   } catch {
-    return NextResponse.json({ error: { code: "upstream_unreachable", message: "The API could not be reached" } }, { status: 502 });
+    return NextResponse.json({ error: { code: "upstream_unreachable", message: API_FAILED_MESSAGE } }, { status: 502 });
   }
 
   if (upstream.status === 204) return new NextResponse(null, { status: 204 });

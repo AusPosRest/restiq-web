@@ -9,6 +9,7 @@
 // `error.status === 410` rather than treating it as a generic failure (see
 // use-cart-poll.ts).
 import { fetchRetry } from "@/lib/fetch-retry";
+import { API_FAILED_MESSAGE, API_UNREACHABLE_MESSAGE } from "@/lib/api-messages";
 
 export class GuestApiError extends Error {
   constructor(
@@ -28,12 +29,12 @@ export async function guestApi<T>(path: string, init?: RequestInit): Promise<T> 
       headers: { "content-type": "application/json", ...init?.headers },
     });
   } catch {
-    throw new GuestApiError("The API could not be reached", 0);
+    throw new GuestApiError(API_UNREACHABLE_MESSAGE, 0);
   }
   const body: unknown = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) {
     const error = (body as { error?: { code?: string; message?: string } } | null)?.error;
-    throw new GuestApiError(error?.message ?? "The request failed", res.status, error?.code);
+    throw new GuestApiError(error?.message ?? API_FAILED_MESSAGE, res.status, error?.code);
   }
   return body as T;
 }

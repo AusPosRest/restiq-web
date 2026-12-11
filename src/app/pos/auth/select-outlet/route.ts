@@ -5,6 +5,7 @@
 // Mirrors ../login/route.ts's cookie-issuing shape via session-cookies.ts.
 import { NextResponse } from "next/server";
 import { apiUrl } from "@/lib/api-url";
+import { API_FAILED_MESSAGE } from "@/lib/api-messages";
 import { posLoginResponse } from "../session-cookies";
 import type { PosLoginResult } from "../types";
 
@@ -36,7 +37,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       cache: "no-store",
     });
   } catch {
-    return errorResponse(502, { error: { code: "upstream_unreachable", message: "The API could not be reached" } });
+    return errorResponse(502, { error: { code: "upstream_unreachable", message: API_FAILED_MESSAGE } });
   }
 
   if (!upstream.ok) {

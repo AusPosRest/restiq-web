@@ -7,6 +7,7 @@
 // file body.
 import { NextRequest, NextResponse } from "next/server";
 import { apiUrl } from "@/lib/api-url";
+import { API_FAILED_MESSAGE } from "@/lib/api-messages";
 import { tenantHostHeaders } from "@/lib/tenant-host-headers";
 import { POS_SESSION_COOKIE } from "@/lib/pos-session";
 
@@ -39,7 +40,7 @@ async function forward(request: NextRequest, params: Promise<{ path: string[] }>
   try {
     upstream = await fetch(`${url}/pos/v1/${path.join("/")}${request.nextUrl.search}`, init);
   } catch {
-    return NextResponse.json({ error: { code: "upstream_unreachable", message: "The API could not be reached" } }, { status: 502 });
+    return NextResponse.json({ error: { code: "upstream_unreachable", message: API_FAILED_MESSAGE } }, { status: 502 });
   }
 
   // restiq-web#466: hub/status exists only on the offline shop hub. On the cloud the backend has no

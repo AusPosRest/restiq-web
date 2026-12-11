@@ -3,6 +3,7 @@
 // comes from the environment only (house rule: no hostnames in source).
 import { NextResponse } from "next/server";
 import { apiUrl } from "@/lib/api-url";
+import { API_FAILED_MESSAGE } from "@/lib/api-messages";
 import { clientIpHeaders } from "@/lib/client-ip-headers";
 import { OPS_SESSION_COOKIE, OPS_SESSION_MAX_AGE_SECONDS } from "@/lib/ops-session";
 
@@ -36,7 +37,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       cache: "no-store",
     });
   } catch {
-    return errorResponse(502, "upstream_unreachable", "The API could not be reached");
+    return errorResponse(502, "upstream_unreachable", API_FAILED_MESSAGE);
   }
 
   if (!upstream.ok) {
