@@ -178,8 +178,11 @@ function BillLoaded({
   const myShare = findShare(bill.shares, myGuestId);
   const payAllEligible = canPayAll(bill.shares);
   const orderedShares = sortSharesOwnFirst(bill.shares, myGuestId);
+  // #494: a card payment is still being confirmed - no second card sheet until it settles.
+  const cardPending = cardNotice?.kind === "pending";
 
   function openSheet(kind: SheetKind) {
+    if (cardPending) return;
     setSheetError(null);
     if (cardNotice?.kind === "failed") onCardNotice(null);
     setSheet(kind);
@@ -253,12 +256,13 @@ function BillLoaded({
                   share={share}
                   own={share.guestId === myGuestId}
                   failed={failedFor === share.guestId}
+                  checking={cardPending}
                   onPay={() => openSheet("own")}
                 />
               ))}
             </ul>
           ) : (
-            <PayAllPanel bill={bill} eligible={payAllEligible} failed={failedFor === "all"} onPay={() => openSheet("all")} />
+            <PayAllPanel bill={bill} eligible={payAllEligible} failed={failedFor === "all"} checking={cardPending} onPay={() => openSheet("all")} />
           )}
 
           {cardNotice?.kind === "pending" ? <CardPendingNotice onRefresh={() => onCardRefresh(cardNotice.intentId)} /> : null}
@@ -371,8 +375,9 @@ function SplitShareRow({
   share,
   own,
   failed,
+  checking,
   onPay,
-}: Readonly<{ share: BillShareView; own: boolean; failed: boolean; onPay: () => void }>) {
+}: Readonly<{ share: BillShareView; own: boolean; failed: boolean; checking: boolean; onPay: () => void }>) {
   const money = useMoney();
   return (
     <li data-testid={`checkout-share-${share.guestId}`} className="rounded-xl border border-border bg-card p-4">
@@ -400,9 +405,10 @@ function SplitShareRow({
             type="button"
             data-testid="checkout-pay-own"
             onClick={onPay}
-            className="w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+            disabled={checking}
+            className="w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
           >
-            Pay your share
+            {checking ? "Checking your payment..." : "Pay your share"}
           </button>
         ) : (
           <span data-testid={`checkout-share-outstanding-${share.guestId}`} className="text-xs text-muted-foreground">
@@ -424,8 +430,9 @@ function PayAllPanel({
   bill,
   eligible,
   failed,
+  checking,
   onPay,
-}: Readonly<{ bill: GuestBillView; eligible: boolean; failed: boolean; onPay: () => void }>) {
+}: Readonly<{ bill: GuestBillView; eligible: boolean; failed: boolean; checking: boolean; onPay: () => void }>) {
   const money = useMoney();
   return (
     <div data-testid="checkout-payall-panel" className="mt-4 rounded-xl border border-border bg-card p-4">
@@ -435,9 +442,10 @@ function PayAllPanel({
           type="button"
           data-testid="checkout-pay-all"
           onClick={onPay}
-          className="mt-3 w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+          disabled={checking}
+          className="mt-3 w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
         >
-          Pay full bill · {money(bill.totalMinor)}
+          {checking ? "Checking your payment..." : <>Pay full bill · {money(bill.totalMinor)}</>}
         </button>
       ) : (
         <p data-testid="checkout-payall-blocked" className="mt-3 text-sm text-muted-foreground">
