@@ -13,5 +13,5 @@ import { CartScreen } from "./cart-screen";
 export default async function CartPage() {
   const cookieStore = await cookies();
   const display = parseGuestSessionDisplay(cookieStore.get(GUEST_DISPLAY_COOKIE)?.value);
-  return <CartScreen myGuestId={display?.guestId ?? ""} />;
+  return <CartScreen myGuestId={display?.guestId ?? ""} tablePin={display?.pin} />;
 }

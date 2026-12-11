@@ -58,7 +58,8 @@ const STATUS_ROUTE = "/qr/status";
 // confirmation can link straight to its bill.
 const CHECKOUT_ROUTE = "/qr/checkout";
 
-export function CartScreen({ myGuestId }: Readonly<{ myGuestId: string }>) {
+// tablePin: issue #508 - the PIN is shown once at start, so late joiners need it here too.
+export function CartScreen({ myGuestId, tablePin }: Readonly<{ myGuestId: string; tablePin?: string }>) {
   const poll = useCartPoll();
   const [placedOrder, setPlacedOrder] = useState<PlacedOrderView | null>(null);
   // The cart's currency at the moment of placing - the emptied cart that
@@ -87,6 +88,7 @@ export function CartScreen({ myGuestId }: Readonly<{ myGuestId: string }>) {
     <CartLoaded
       cart={poll.data}
       myGuestId={myGuestId}
+      tablePin={tablePin}
       stale={poll.stale}
       onUpdate={poll.applyUpdate}
       onPlaced={(order) => {
@@ -118,6 +120,7 @@ function useMenuCurrency(enabled: boolean): string | null {
 function CartLoaded({
   cart,
   myGuestId,
+  tablePin,
   stale,
   onUpdate,
   onPlaced,
@@ -126,6 +129,7 @@ function CartLoaded({
 }: Readonly<{
   cart: TableCartView;
   myGuestId: string;
+  tablePin?: string;
   stale: boolean;
   onUpdate: (next: TableCartView) => void;
   onPlaced: (order: PlacedOrderView) => void;
@@ -214,6 +218,11 @@ function CartLoaded({
         ← Add more items
       </Link>
       <h1 className="font-headline text-2xl font-semibold text-foreground">{isKioskTab() ? "Your order" : "Your table's order"}</h1>
+      {tablePin && !isKioskTab() ? (
+        <p data-testid="cart-table-pin" className="mt-1 text-sm text-muted-foreground">
+          Table PIN <span className="font-semibold tracking-widest text-foreground">{tablePin}</span> - share it so others at your table can join
+        </p>
+      ) : null}
 
       {stale ? (
         <p data-testid="cart-stale-note" className="mt-2 text-xs text-muted-foreground">

@@ -127,6 +127,19 @@ describe("CartScreen", () => {
     expect(screen.getByTestId("cart-line-l2").querySelector('[data-testid="qr-cart-line-note"]')).toBeNull();
   });
 
+  it("#508: shows the table PIN so others at the table can join", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(200, TWO_GUEST_CART)));
+    render(<CartScreen myGuestId="g1" tablePin="4729" />);
+    expect((await screen.findByTestId("cart-table-pin")).textContent).toBe("Table PIN 4729 - share it so others at your table can join");
+  });
+
+  it("#508: shows no PIN line when the display cookie has no PIN", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(200, TWO_GUEST_CART)));
+    render(<CartScreen myGuestId="g1" />);
+    await screen.findByTestId("cart-guest-g1");
+    expect(screen.queryByTestId("cart-table-pin")).toBeNull();
+  });
+
   it("groups by guest with per-guest subtotals and the combined total, rendered from the real shape", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(200, TWO_GUEST_CART)));
     render(<CartScreen myGuestId="g1" />);

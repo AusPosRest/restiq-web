@@ -47,10 +47,14 @@ changed once it landed.
       themselves (see Reconciliation below).
     - **Starting** proceeds straight to the PIN screen with no extra ceremony
       (EXPERIENCE.md "The solo lunch") - the PIN is shown large with a "share this PIN"
-      caption and a copy-to-clipboard action.
+      caption and a copy-to-clipboard action. After "Browse Menu" the PIN stays on the
+      Cart screen as one quiet line, "Table PIN 1234 - share it so others at your table
+      can join" (`cart-table-pin`, read from the `guest_display` cookie in
+      `src/app/qr/cart/page.tsx`; hidden when there is no PIN or on a kiosk) (#508).
     - **Joining** shows a plain inline error on a wrong PIN ("That PIN didn't match -
-      ask your table for the 4-digit code" - the backend's own message, passed through
-      untouched) and clears the PIN dots for another attempt; no lockout drama on a
+      ask someone at your table for the 4-digit PIN. It is shown on their Cart screen." -
+      set by the web app for `invalid_pin` so it always says where the PIN is, #508;
+      the join form's help line says the same) and clears the PIN dots for another attempt; no lockout drama on a
       merely-wrong PIN, since this PIN gates a cart, not money (SPEC Constraints) - a
       real 5-attempts/30s lockout (429 `locked_out`) still renders its own plain message.
     - **a11y (WCAG 2.1 AA floor):** labeled inputs, visible focus rings on every
