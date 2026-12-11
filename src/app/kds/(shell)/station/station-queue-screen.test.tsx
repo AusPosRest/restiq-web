@@ -175,6 +175,44 @@ describe("StationQueueScreen", () => {
     await vi.waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/tickets/t1/refire"))).toBe(true));
   });
 
+  describe("issue #512: a bump can be undone for 5 seconds", () => {
+    async function bumpT1(recallOk = true) {
+      const base = mockFetch(() => [ticket({})]);
+      const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+        !recallOk && String(input).includes("/recall")
+          ? Promise.resolve(jsonResponse({ error: { code: "error", message: "boom" } }, 500))
+          : base(input, init),
+      );
+      vi.stubGlobal("fetch", fetchMock);
+      renderScreen();
+      await vi.waitFor(() => expect(screen.getByTestId("kds-ticket-t1-bump")).toBeTruthy());
+      fireEvent.click(screen.getByTestId("kds-ticket-t1-bump"));
+      await vi.waitFor(() => expect(screen.getByTestId("kds-bump-undo-bar").textContent).toContain("Bumped #1035"));
+      return fetchMock;
+    }
+
+    it("shows the Undo bar with the ticket label after a bump, and hides it after 5 s", async () => {
+      await bumpT1();
+      expect(screen.getByTestId("kds-bump-undo-bar").getAttribute("role")).toBe("status");
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(screen.queryByTestId("kds-bump-undo-bar")).toBeNull();
+    });
+
+    it("Undo recalls that ticket", async () => {
+      const fetchMock = await bumpT1();
+      fireEvent.click(screen.getByTestId("kds-bump-undo"));
+      await vi.waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/tickets/t1/recall"))).toBe(true));
+    });
+
+    it("says to use the Done tab when the undo fails", async () => {
+      await bumpT1(false);
+      fireEvent.click(screen.getByTestId("kds-bump-undo"));
+      await vi.waitFor(() =>
+        expect(screen.getByTestId("kds-bump-undo-bar").textContent).toBe("Couldn't undo. Use the Done tab to recall it."),
+      );
+    });
+  });
+
   it("keeps the stale board on screen and shows the reconnecting notice when a poll fails", async () => {
     let succeed = true;
     vi.stubGlobal(

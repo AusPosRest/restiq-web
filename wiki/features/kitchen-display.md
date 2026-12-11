@@ -82,6 +82,11 @@ slot established by issue #66.
     number, table/type, large tabular elapsed time), ADD-ON-separated line
     groups, seat tags, struck-through-red VOID lines, RECALLED banner
     (`ticket.recalled`, real data), Bump/Refire (queued) or Recall (bumped).
+  - Bump Undo (issue #512): after a successful bump the station screen shows
+    a bar at the bottom, "Bumped <ticket number>" + Undo (`kds-bump-undo`),
+    for 5s. Undo calls the same `recallTicket` the Done tab uses and
+    re-polls; only the latest bump is undoable here. If the recall fails the
+    bar says to use the Done tab instead.
     A ticket over `TICKET_ROW_BUDGET` (12) rows splits into cards side by
     side (#388, `splitTicketLines()` in `station-queue-state.ts`): a dish, a
     modifier and a note are one row each, a line is never split, parts are

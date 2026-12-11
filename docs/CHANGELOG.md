@@ -5,6 +5,10 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Kitchen display: a bump can be undone for 5 seconds (#512)
+
+- Fixed: on the kitchen station screen, a ticket bumped by mistake disappeared with no way back except finding it on the Done tab and tapping Recall. After a bump, a bar at the bottom of the screen now shows "Bumped <ticket>" with a large Undo button for 5 seconds; Undo sends the ticket straight back to the station. If the undo fails, the bar says to use the Done tab instead.
+
 ## Unreleased - Ops console: saving on a restaurant's page no longer blanks the page (#511)
 
 - Fixed: on a restaurant's page in the operator console, every save (status change, notes, subscription, card readers and so on) briefly replaced the whole page with a loading placeholder and jumped back to the top, closing the open tab. The page now stays on screen while it refreshes, and if the refresh fails the last loaded details stay visible.
