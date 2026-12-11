@@ -5,6 +5,10 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Guests are told when someone else at the table sends the order (#531)
+
+- Fixed: when another guest at the table placed the order, everyone else's cart quietly went blank with "Nothing yet", so guests added the same dishes again. Their phones now say "Sent to the kitchen - someone at your table already placed it", with a link to follow the order. A guest who removes their own last item still sees the usual empty cart.
+
 ## Unreleased - Guests confirm before sending the whole table's order (#530)
 
 - Fixed: on the guest ordering page, any guest could tap "Place order" and send everyone's items to the kitchen while friends were still choosing. When the order holds other guests' items, the page now asks first, for example "Send 5 items for Priya, Rahul and you to the kitchen? This sends everyone's items, not just yours.", with "Send order" and "Not yet". A guest whose order holds only their own items sends straight away, as before.

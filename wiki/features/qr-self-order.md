@@ -299,6 +299,13 @@ This pass reconciled the guess against it:
   re-fetch somehow still shows a non-empty cart (not reachable in practice against the
   real transaction above), it falls back to a plain "couldn't place the order" inline
   error rather than silently pretending convergence.
+- **Order sent from another phone (issue #531):** when a 5 s cart poll comes back empty
+  after the previous read had lines, `CartScreen` shows the same `OrderPlacedElsewhere`
+  panel ("Sent to the kitchen - Someone at your table already placed it.", with the
+  order-status link) instead of the "Nothing yet" empty state, so guests do not re-add
+  sent items. An empty cart that came from this phone's own remove/decrement response
+  (tracked as `ownUpdate`) still shows the normal empty state; this phone's own placement
+  still shows its placed confirmation. No extra requests.
 - **a11y:** the placement error reuses the sticky bar's existing `role="alert"`
   pattern; the confirmation and race-convergence states are plain landmark `<main>`s
   with a real `<h1>`, no live region needed since they fully replace the screen (no
