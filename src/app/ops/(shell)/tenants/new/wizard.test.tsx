@@ -316,6 +316,11 @@ describe("OnboardingWizard", () => {
     // Issue #85: the accept link must be visible and carry the raw token.
     expect(screen.getByTestId("invite-link-url").textContent).toContain(`/admin/invite/${"a".repeat(64)}`);
     expect(screen.getByTestId("onb-success-tenants-link").getAttribute("href")).toBe("/ops/tenants");
+    // #504: the new restaurant can be opened straight away.
+    const open = screen.getByTestId("wizard-open-tenant");
+    expect(open.textContent).toBe("Open Spice Route");
+    expect(open.getAttribute("href")).toBe("/ops/tenants/t-1");
+    expect(screen.getByTestId("onb-success-new")).toBeTruthy();
   });
 
   const STEPS_1_TO_3 = {
@@ -358,5 +363,25 @@ describe("OnboardingWizard", () => {
     const submit = fetchCalls.find((call) => call.path === "/ops/api/tenants" && call.method === "POST");
     expect(submit?.body).toMatchObject({ testMode: true, subscription: { plan: "standard", billingPeriod: "monthly" } });
     expect((submit?.body as { subscription: Record<string, unknown> }).subscription).not.toHaveProperty("testMode");
+  });
+
+  // #504: an older backend that returns no tenant id keeps the old buttons.
+  it("falls back to the Tenants list when the response has no tenant id", async () => {
+    draftResponse = { status: 200, body: { draft: { steps: STEPS_1_TO_3, updatedAt: new Date().toISOString() } } };
+    submitResponse = {
+      status: 201,
+      body: { tenant: { name: "Spice Route", status: "provisioning" }, invite: { email: "asha@d.example", expiresAt: new Date().toISOString(), inviteToken: "a".repeat(64) } },
+    };
+    const user = userEvent.setup();
+    render(<OnboardingWizard />);
+    await screen.findByTestId("onb-resume-prompt");
+    await user.click(screen.getByTestId("onb-resume"));
+    await user.click(await screen.findByTestId("onb-plan-standard"));
+    await user.click(screen.getByTestId("onb-next"));
+    await user.click(await screen.findByTestId("onb-submit"));
+    await screen.findByTestId("onb-success");
+    expect(screen.queryByTestId("wizard-open-tenant")).toBeNull();
+    expect(screen.getByTestId("onb-success-tenants-link").getAttribute("href")).toBe("/ops/tenants");
+    expect(screen.getByTestId("onb-success-new")).toBeTruthy();
   });
 });

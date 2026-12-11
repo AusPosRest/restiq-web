@@ -5,6 +5,11 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Ops console: the new restaurant can be opened straight after creating it (#504)
+
+- Fixed: after creating a restaurant, the last screen only offered the restaurant list, so you had to find the new restaurant again to set up payments, card readers or devices. The main button is now "Open <restaurant name>" and takes you straight to it.
+- Unchanged: "Go to Tenants" and "Onboard another tenant" are still there. If the server does not say which restaurant was created, the screen shows those two buttons as before.
+
 ## Unreleased - Owner console uses plain wording when a save cannot reach the server (#502)
 
 - Fixed: when the owner console could not reach the server, screens showed "The API could not be reached". They now say "Couldn't reach the server. Check your internet connection and try again." The same wording is used when a report export or a menu import upload cannot reach the server.

@@ -20,7 +20,7 @@ type Phase =
   | { name: "loading" }
   | { name: "resume-prompt"; draftUpdatedAt: string; draftData: WizardData }
   | { name: "editing" }
-  | { name: "success"; tenantName: string; inviteEmail: string; inviteExpiresAt: string; inviteToken: string };
+  | { name: "success"; tenantId?: string; tenantName: string; inviteEmail: string; inviteExpiresAt: string; inviteToken: string };
 
 type DraftStatus = { state: "idle" } | { state: "saved"; at: string } | { state: "error" };
 
@@ -203,11 +203,13 @@ export function OnboardingWizard() {
       const res = await api("tenants", { method: "POST", body: JSON.stringify(toSubmitPayload(data)) });
       if (res.ok) {
         const body = (await res.json()) as {
-          tenant: { id: string; name: string; status: string };
+          // id is optional: an older backend may not return it (#504).
+          tenant: { id?: string; name: string; status: string };
           invite: { email: string; expiresAt: string; inviteToken: string };
         };
         setPhase({
           name: "success",
+          tenantId: body.tenant.id || undefined,
           tenantName: body.tenant.name,
           inviteEmail: body.invite.email,
           inviteExpiresAt: body.invite.expiresAt,
@@ -259,7 +261,12 @@ export function OnboardingWizard() {
           </div>
         </div>
         <div className="mt-10 flex items-center justify-center gap-4">
-          <Button asChild data-testid="onb-success-tenants-link">
+          {phase.tenantId && (
+            <Button asChild data-testid="wizard-open-tenant">
+              <Link href={`/ops/tenants/${encodeURIComponent(phase.tenantId)}`}>Open {phase.tenantName}</Link>
+            </Button>
+          )}
+          <Button asChild variant={phase.tenantId ? "outline" : "default"} data-testid="onb-success-tenants-link">
             <Link href="/ops/tenants">Go to Tenants</Link>
           </Button>
           <Button
