@@ -215,7 +215,7 @@ export function TenderKeypad({
                   data-testid={`tender-remove-${index}`}
                   aria-label="Remove this tender"
                   onClick={() => onRemoveTender(index)}
-                  className="flex size-10 items-center justify-center rounded-md text-muted-foreground lg:size-5 hover:bg-accent hover:text-status-alert"
+                  className="flex size-10 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-status-alert"
                 >
                   <X className="size-3.5" aria-hidden="true" />
                 </button>

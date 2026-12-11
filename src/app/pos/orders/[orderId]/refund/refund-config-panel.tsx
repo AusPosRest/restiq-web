@@ -154,18 +154,21 @@ export function RefundConfigPanel({ billId, lines, bill, currency, onRefunded }:
               const selected = selectedQty > 0;
               return (
                 <li key={line.id} data-testid={`refund-line-${line.id}`} className="flex items-center gap-3 rounded-lg border border-border/60 p-3">
-                  <input
-                    type="checkbox"
-                    data-testid={`refund-line-select-${line.id}`}
-                    aria-label={`Select ${line.itemName} for refund`}
-                    checked={selected}
-                    onChange={(event) => setSelection((current) => toggleLineSelected(current, line, event.target.checked))}
-                    className="size-4"
-                  />
-                  <div className="flex-1">
-                    <p className="text-sm font-medium text-foreground">{line.itemName}</p>
-                    <p className="text-xs text-muted-foreground">{formatMinor(line.unitPriceMinor, currency)} each</p>
-                  </div>
+                  {/* The whole row text is the tap target, not just the 16px box (restiq-web#507). */}
+                  <label className="flex min-h-11 flex-1 cursor-pointer items-center gap-3">
+                    <input
+                      type="checkbox"
+                      data-testid={`refund-line-select-${line.id}`}
+                      aria-label={`Select ${line.itemName} for refund`}
+                      checked={selected}
+                      onChange={(event) => setSelection((current) => toggleLineSelected(current, line, event.target.checked))}
+                      className="size-4"
+                    />
+                    <div className="flex-1">
+                      <p className="text-sm font-medium text-foreground">{line.itemName}</p>
+                      <p className="text-xs text-muted-foreground">{formatMinor(line.unitPriceMinor, currency)} each</p>
+                    </div>
+                  </label>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
@@ -173,7 +176,7 @@ export function RefundConfigPanel({ billId, lines, bill, currency, onRefunded }:
                       aria-label={`Decrease refund quantity for ${line.itemName}`}
                       disabled={!selected || selectedQty <= 1}
                       onClick={() => setSelection((current) => setLineQuantity(current, line, selectedQty - 1))}
-                      className="flex size-7 items-center justify-center rounded-md border border-border disabled:pointer-events-none disabled:opacity-40"
+                      className="flex size-10 items-center justify-center rounded-md border border-border disabled:pointer-events-none disabled:opacity-40"
                     >
                       <Minus className="size-3.5" aria-hidden="true" />
                     </button>
@@ -186,7 +189,7 @@ export function RefundConfigPanel({ billId, lines, bill, currency, onRefunded }:
                       aria-label={`Increase refund quantity for ${line.itemName}`}
                       disabled={!selected || selectedQty >= line.quantity}
                       onClick={() => setSelection((current) => setLineQuantity(current, line, selectedQty + 1))}
-                      className="flex size-7 items-center justify-center rounded-md border border-border disabled:pointer-events-none disabled:opacity-40"
+                      className="flex size-10 items-center justify-center rounded-md border border-border disabled:pointer-events-none disabled:opacity-40"
                     >
                       <Plus className="size-3.5" aria-hidden="true" />
                     </button>

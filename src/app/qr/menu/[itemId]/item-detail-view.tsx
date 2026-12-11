@@ -169,7 +169,7 @@ export function ItemDetailView({ itemId }: Readonly<{ itemId: string }>) {
         data-testid="qr-item-detail-close"
         aria-label="Close"
         onClick={() => router.push(menuHref)}
-        className="absolute right-4 top-4 flex size-9 items-center justify-center rounded-full bg-background/80 text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+        className="absolute right-4 top-4 flex size-11 items-center justify-center rounded-full bg-background/80 text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
       >
         ✕
       </button>
@@ -299,7 +299,7 @@ export function ItemDetailView({ itemId }: Readonly<{ itemId: string }>) {
               aria-label="Decrease quantity"
               disabled={adding || quantity <= 1}
               onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-              className="size-9 rounded-md text-lg font-semibold text-foreground disabled:opacity-40"
+              className="size-11 rounded-md text-lg font-semibold text-foreground disabled:opacity-40"
             >
               −
             </button>
@@ -312,7 +312,7 @@ export function ItemDetailView({ itemId }: Readonly<{ itemId: string }>) {
               aria-label="Increase quantity"
               disabled={adding}
               onClick={() => setQuantity((q) => q + 1)}
-              className="size-9 rounded-md text-lg font-semibold text-foreground"
+              className="size-11 rounded-md text-lg font-semibold text-foreground"
             >
               +
             </button>
