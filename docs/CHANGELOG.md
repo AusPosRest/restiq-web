@@ -5,6 +5,11 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Guests can find the table PIN on the Cart screen (#508)
+
+- Fixed: the 4-digit table PIN was only shown once, right after a guest started ordering, so a friend arriving later had no way to get it. The Cart screen now shows "Table PIN 1234 - share it so others at your table can join" near the top. It is not shown on a self-order kiosk.
+- Changed: when someone joining types a wrong PIN, and on the join screen itself, guests are now told to ask someone at the table, and that the PIN is on their Cart screen.
+
 ## Unreleased - Quantity and remove buttons keep a full-size tap area on tablets and phones (#507)
 
 - Fixed: on a landscape tablet the till shrank the + and - buttons and the bin on the order, and the X that removes a payment, to about half size. They now stay full size on every screen.

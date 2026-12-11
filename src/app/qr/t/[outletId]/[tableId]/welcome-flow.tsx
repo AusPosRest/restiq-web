@@ -42,6 +42,7 @@ function errorMessage(body: ApiErrorBody, fallback: string): string {
 }
 
 const JOIN_INVITE_NOTICE = "Someone at this table started ordering in the last 30 minutes - join them with their PIN below.";
+const WRONG_PIN_HELP = "That PIN didn't match - ask someone at your table for the 4-digit PIN. It is shown on their Cart screen.";
 const START_INVITE_NOTICE = "This table doesn't have an order started yet - you can start one below.";
 
 export function WelcomeFlow({
@@ -133,13 +134,10 @@ export function WelcomeFlow({
         setState({ step: "start-form", name, error: null, notice: START_INVITE_NOTICE, pending: false });
         return;
       }
-      const fallback =
-        res.status === 429
-          ? "Too many incorrect attempts - try again shortly"
-          : body.error?.code === "invalid_pin"
-            ? "That PIN didn't match - ask your table for the 4-digit code"
-            : "Couldn't join the table - please try again";
-      setState({ step: "join-form", name, pin: "", error: errorMessage(body, fallback), notice: null, pending: false });
+      const fallback = res.status === 429 ? "Too many incorrect attempts - try again shortly" : "Couldn't join the table - please try again";
+      // Issue #508: always say where the PIN lives - the backend's own wording doesn't.
+      const error = body.error?.code === "invalid_pin" ? WRONG_PIN_HELP : errorMessage(body, fallback);
+      setState({ step: "join-form", name, pin: "", error, notice: null, pending: false });
       setJoinAttempt((n) => n + 1);
       return;
     }
@@ -358,7 +356,7 @@ function JoinForm({
       <h2 className="font-headline text-2xl font-semibold text-foreground">Join your table.</h2>
       {/* CU-26: a stranger's abandoned start must not read as "ask your friend" forever - it frees up after 30 idle minutes. */}
       <p className="mt-1 text-sm text-muted-foreground">
-        Someone at this table already started ordering. If you&apos;re with them, ask for the 4-digit table PIN. If they left without ordering, the table frees up
+        Someone at this table already started ordering. If you&apos;re with them, ask for the 4-digit table PIN - it is shown on their Cart screen. If they left without ordering, the table frees up
         after 30 minutes - or ask our staff.
       </p>
 

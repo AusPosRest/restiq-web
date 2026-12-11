@@ -122,7 +122,7 @@ describe("WelcomeFlow", () => {
     await typeJoinPin("0000");
 
     const error = await screen.findByTestId("qr-join-error");
-    expect(error.textContent).toBe("That PIN didn't match - ask your table for the 4-digit code");
+    expect(error.textContent).toBe("That PIN didn't match - ask someone at your table for the 4-digit PIN. It is shown on their Cart screen.");
     expect(error.getAttribute("role")).toBe("alert");
     expect(screen.getByTestId("qr-join-pin-dot-0").className).not.toContain("bg-primary");
     expect(screen.queryByTestId("qr-joined")).toBeNull();
