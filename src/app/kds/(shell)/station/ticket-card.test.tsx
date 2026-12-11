@@ -21,7 +21,7 @@ function lines(count: number, addOnBatchFrom = Infinity): TicketLineView[] {
   }));
 }
 
-function renderCard(overrides: Partial<TicketView>) {
+function renderCard(overrides: Partial<TicketView>, errorMessage: string | null = null) {
   const ticket: TicketView = {
     id: "t1",
     orderId: "order-1",
@@ -40,7 +40,7 @@ function renderCard(overrides: Partial<TicketView>) {
   const noop = () => undefined;
   return render(
     <div data-testid="rail">
-      <TicketCard ticket={ticket} ageingThresholdMinutes={10} nowMs={Date.parse(FIRED_AT) + 65_000} pending={false} errorMessage={null} onBump={noop} onRecall={noop} onRefire={noop} bumpedSummary="Bumped 10:00 · took 10:00" />
+      <TicketCard ticket={ticket} ageingThresholdMinutes={10} nowMs={Date.parse(FIRED_AT) + 65_000} pending={false} errorMessage={errorMessage} onBump={noop} onRecall={noop} onRefire={noop} bumpedSummary="Bumped 10:00 · took 10:00" />
     </div>,
   );
 }
@@ -90,5 +90,11 @@ describe("TicketCard split (#388)", () => {
     expect(screen.getAllByText("RECALL")).toHaveLength(1);
     expect(within(screen.getByTestId("kds-ticket-t1-part-2")).getByTestId("kds-ticket-t1-recall")).toBeTruthy();
     expect(screen.getByTestId("kds-ticket-t1-part-2").hasAttribute("data-ageing")).toBe(false);
+  });
+  it("#537: a failed action says it didn't go through, not that it is retrying", () => {
+    renderCard({}, "Couldn't reach the server.");
+    const error = screen.getByTestId("kds-ticket-t1-error");
+    expect(error.textContent).toBe("Didn't go through: Couldn't reach the server.");
+    expect(error.textContent).not.toContain("retrying");
   });
 });

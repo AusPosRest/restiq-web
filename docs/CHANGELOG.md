@@ -5,6 +5,10 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Kitchen display: a failed bump no longer says "retrying" (#537)
+
+- Fixed: when a bump, recall or refire failed, the ticket showed the error followed by "- retrying" in small red text, although nothing was retrying any more, so the cook waited. It now reads "Didn't go through:" followed by the reason, in larger text, so the cook knows to tap again.
+
 ## Unreleased - Kitchen station screen: new tickets are marked NEW for a few seconds (#533)
 
 - Fixed: a new order just appeared at the end of the kitchen screen, easy to miss for a cook at the stove. A ticket that has just arrived now shows a NEW badge and a pulsing outline for 10 seconds. Tickets already there when the screen opens are not marked. Devices set to reduce motion get the badge without the pulse. No sound yet.
