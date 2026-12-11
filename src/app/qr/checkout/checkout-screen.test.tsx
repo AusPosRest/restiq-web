@@ -238,6 +238,7 @@ describe("CheckoutScreen", () => {
     expect(summary.textContent).toContain("₹500.00"); // subtotal
     expect(summary.textContent).toContain("₹25.00"); // tax
     expect(screen.getByTestId("checkout-total").textContent).toBe("₹525.00");
+    expect(screen.getByTestId("checkout-back-to-menu").getAttribute("href")).toBe("/qr/menu"); // #509
   });
 
   it("shows an error state with retry when the initial load fails outright", async () => {
@@ -246,6 +247,7 @@ describe("CheckoutScreen", () => {
 
     render(<CheckoutScreen orderId="o1" myGuestId="g1" />);
     const retry = await screen.findByTestId("checkout-retry");
+    expect(screen.getByTestId("checkout-back-to-menu").getAttribute("href")).toBe("/qr/menu"); // #509
     await userEvent.click(retry);
 
     await waitFor(() => expect(screen.getByTestId("checkout-bill-summary")).toBeTruthy());

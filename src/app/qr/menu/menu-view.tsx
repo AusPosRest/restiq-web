@@ -11,6 +11,7 @@
 // `aria-live` on the item list, unavailable items carry a text label (never
 // color-only), and the "+" is a separate, named button (never nested).
 import { Plus } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { VegMarker } from "@/components/veg-marker";
 import { ComboPicker, type ComboPickerConfirmValue } from "@/components/combo-picker";
@@ -273,6 +274,12 @@ export function MenuView() {
     <main data-testid="qr-menu" data-layout={kiosk ? "kiosk" : "list"} className="flex min-h-screen flex-1 flex-col pb-24">
       <div className="sticky top-0 z-20 bg-background/95 px-4 pb-3 pt-6 backdrop-blur">
         {kiosk && <h1 className="mb-3 font-headline text-2xl font-bold text-foreground">What would you like today?</h1>}
+        {/* Issue #509: a way back to order status (and from there the bill) at any time. */}
+        <div className="mb-2 flex justify-end">
+          <Link href="/qr/status" data-testid="guest-my-orders-link" className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+            My orders
+          </Link>
+        </div>
         <label htmlFor="qr-menu-search" className="sr-only">
           Search dishes
         </label>

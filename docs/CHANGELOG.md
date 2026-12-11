@@ -5,6 +5,11 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Guests can get back to their orders, the bill and the menu from every screen (#509)
+
+- Fixed: "Track your order" and "Request bill" were only on the screen shown right after an order was sent, so after adding more items or refreshing the page a guest could not find them again. The menu and the cart now always have a "My orders" link, and each order there has its "Request bill" button.
+- Fixed: the order status screen and the bill screen now have a "Back to menu" link, so guests no longer need the phone's back button to order more.
+
 ## Unreleased - Guests can find the table PIN on the Cart screen (#508)
 
 - Fixed: the 4-digit table PIN was only shown once, right after a guest started ordering, so a friend arriving later had no way to get it. The Cart screen now shows "Table PIN 1234 - share it so others at your table can join" near the top. It is not shown on a self-order kiosk.

@@ -81,6 +81,7 @@ describe("StatusScreen", () => {
 
     const link = screen.getByTestId(`status-request-bill-${PREPARING_ORDER.orderId}`) as HTMLAnchorElement;
     expect(link.getAttribute("href")).toBe(`/qr/checkout?orderId=${PREPARING_ORDER.orderId}`);
+    expect(screen.getByTestId("status-back-to-menu").getAttribute("href")).toBe("/qr/menu"); // #509
   });
 
   it("highlights the order's furthest reached step as active, marks earlier steps done, and leaves later steps upcoming", async () => {
