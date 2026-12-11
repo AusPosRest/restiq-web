@@ -47,6 +47,10 @@ import { TerminalIntentPanel } from "./terminal-intent-panel";
 import { useTerminalIntent } from "./use-terminal-intent";
 import { openDrawerForTenders } from "@/lib/desktop";
 import { useShiftOpen } from "../../../(shell)/shift/use-shift-open";
+import { ManagerPinDialog } from "../../../components/manager-pin-dialog";
+
+// restiq-web#529: the codes finalize answers when the discount's manager PIN is wrong or missing.
+const DISCOUNT_PIN_ERROR_CODES = new Set(["invalid_credentials", "manager_pin_required"]);
 
 interface BillLanded {
   attempt: number;
@@ -123,6 +127,10 @@ function BillSettleLoaded({
   const [pendingTenders, setPendingTenders] = useState<PendingTender[]>([]);
   const [finalizeBusy, setFinalizeBusy] = useState(false);
   const [finalizeError, setFinalizeError] = useState<string | null>(null);
+  // restiq-web#529: the discount's PIN is only checked at close; when it is refused the cashier can
+  // re-enter it or drop the discount (the total only goes up, so that is safe after money is taken).
+  const [discountPinRejected, setDiscountPinRejected] = useState(false);
+  const [reenterPinOpen, setReenterPinOpen] = useState(false);
   const [changeGiven, setChangeGiven] = useState(0);
   // Guards the automatic close against a second fire while one is in flight (restiq-web#469).
   const finalizing = useRef(false);
@@ -175,17 +183,18 @@ function BillSettleLoaded({
     if (canFinalizeWithElectronic(current, total, tenders, activeIntents, menu.currency)) handleFinalize(current, tenders);
   }
 
-  function handleFinalize(current: BillView = bill, tenders: PendingTender[] = pendingTenders) {
+  function handleFinalize(current: BillView = bill, tenders: PendingTender[] = pendingTenders, discount: PendingDiscount | null = pendingDiscount) {
     if (finalizing.current) return;
     finalizing.current = true;
-    const total = billTotalMinor(current, pendingDiscount?.amountMinor ?? 0);
+    const total = billTotalMinor(current, discount?.amountMinor ?? 0);
     const change = cashChangeMinor(total, current, tenders, menu.currency);
     setFinalizeBusy(true);
     setFinalizeError(null);
+    setDiscountPinRejected(false);
     finalizeBill(current.id, {
-      discountMinor: pendingDiscount?.amountMinor,
-      discountReason: pendingDiscount?.reason,
-      managerPin: pendingDiscount?.managerPin,
+      discountMinor: discount?.amountMinor,
+      discountReason: discount?.reason,
+      managerPin: discount?.managerPin,
       tenders: tendersForFinalize(total, current, tenders, menu.currency),
     })
       .then((finalised) => {
@@ -194,7 +203,10 @@ function BillSettleLoaded({
         // The drawer opens for the cash handed over, even when it all goes back as change.
         openDrawerForTenders(tenders);
       })
-      .catch((error: unknown) => setFinalizeError(errorMessage(error, "Couldn't close this bill.")))
+      .catch((error: unknown) => {
+        if (discount && error instanceof PosApiError && error.code && DISCOUNT_PIN_ERROR_CODES.has(error.code)) setDiscountPinRejected(true);
+        else setFinalizeError(errorMessage(error, "Couldn't close this bill."));
+      })
       .finally(() => {
         finalizing.current = false;
         setFinalizeBusy(false);
@@ -307,6 +319,27 @@ function BillSettleLoaded({
                   {terminal.error}
                 </p>
               )}
+              {discountPinRejected && pendingDiscount && (
+                <div role="alert" data-testid="discount-pin-rejected" className="mb-2 flex flex-col gap-2 text-sm text-status-alert">
+                  <p>The manager PIN for the discount was not accepted. The bill is not closed.</p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="outline" className="text-foreground" data-testid="discount-pin-reenter" onClick={() => setReenterPinOpen(true)}>
+                      Re-enter manager PIN
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="text-foreground"
+                      data-testid="discount-pin-remove"
+                      onClick={() => {
+                        setPendingDiscount(null);
+                        setDiscountPinRejected(false);
+                      }}
+                    >
+                      Remove discount
+                    </Button>
+                  </div>
+                </div>
+              )}
               {finalizeError && (
                 <p role="alert" data-testid="finalize-error" className="mb-2 text-sm text-status-alert">
                   {finalizeError}
@@ -338,6 +371,23 @@ function BillSettleLoaded({
         onCancel={() => setDiscountDialogOpen(false)}
         onApply={setPendingDiscount}
       />
+
+      {pendingDiscount && (
+        <ManagerPinDialog
+          open={reenterPinOpen}
+          onOpenChange={setReenterPinOpen}
+          actionTitle="Discount above threshold"
+          summary={`Discount ${formatMinor(pendingDiscount.amountMinor, menu.currency)}. The PIN is checked when the bill is closed.`}
+          reasonCodeOptions={[{ value: pendingDiscount.reason, label: pendingDiscount.reason }]}
+          onApprove={(pin) => {
+            const next = { ...pendingDiscount, managerPin: pin };
+            setPendingDiscount(next);
+            // Pass the new PIN straight in: the state update has not landed yet.
+            handleFinalize(bill, pendingTenders, next);
+            return Promise.resolve({ ok: true as const });
+          }}
+        />
+      )}
     </div>
   );
 }

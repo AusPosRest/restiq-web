@@ -78,7 +78,8 @@ function DiscountDialogBody({ subtotalMinor, currency, onCancel, onApply }: Read
           if (!next) onCancel();
         }}
         actionTitle="Discount above threshold"
-        summary={`Discount ${percent}% (${formatMinor(discountMinor, currency)})`}
+        // restiq-web#529: there is no separate PIN check, so say when it happens.
+        summary={`Discount ${percent}% (${formatMinor(discountMinor, currency)}). The PIN is checked when the bill is closed.`}
         reasonCodeOptions={DISCOUNT_REASON_OPTIONS}
         onApprove={(pin, reasonCode) => {
           const label = DISCOUNT_REASON_OPTIONS.find((option) => option.value === reasonCode)?.label ?? reasonCode;
