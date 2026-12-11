@@ -35,6 +35,10 @@ export class AdminApiError extends Error {
   }
 }
 
+// restiq-web#502: what owners read when a request fails without a backend message.
+export const ADMIN_API_UNREACHABLE_MESSAGE = "Couldn't reach the server. Check your internet connection and try again.";
+export const ADMIN_API_FAILED_MESSAGE = "Something went wrong on our side. Please try again.";
+
 export async function adminApi<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
@@ -43,13 +47,13 @@ export async function adminApi<T>(path: string, init?: RequestInit): Promise<T> 
       headers: { "content-type": "application/json", ...init?.headers },
     });
   } catch {
-    throw new AdminApiError("The API could not be reached", 0);
+    throw new AdminApiError(ADMIN_API_UNREACHABLE_MESSAGE, 0);
   }
   const body: unknown = res.status === 204 ? null : await res.json().catch(() => null);
   if (leaveIfSessionEnded(res, body, "/admin/login")) throw new AdminApiError(SESSION_ENDED_MESSAGE, 401, "unauthorized");
   if (!res.ok) {
     const error = (body as { error?: { code?: string; message?: string } & Record<string, unknown> } | null)?.error;
-    throw new AdminApiError(error?.message ?? "The request failed", res.status, error?.code, error);
+    throw new AdminApiError(error?.message ?? ADMIN_API_FAILED_MESSAGE, res.status, error?.code, error);
   }
   return body as T;
 }
@@ -96,7 +100,7 @@ export async function uploadMenuImport(file: File): Promise<MenuImportDraft> {
   try {
     res = await fetch("/admin/api/menu-import/upload", { method: "POST", body });
   } catch {
-    throw new AdminApiError("The API could not be reached", 0);
+    throw new AdminApiError(ADMIN_API_UNREACHABLE_MESSAGE, 0);
   }
   const payload: unknown = await res.json().catch(() => null);
   if (leaveIfSessionEnded(res, payload, "/admin/login")) throw new AdminApiError(SESSION_ENDED_MESSAGE, 401, "unauthorized");
@@ -654,7 +658,7 @@ async function fetchExport(path: string, fallbackFilename: string): Promise<Repo
   try {
     res = await fetchRetry(`/admin/api/${path}`);
   } catch {
-    throw new AdminApiError("The API could not be reached", 0);
+    throw new AdminApiError(ADMIN_API_UNREACHABLE_MESSAGE, 0);
   }
   if (leaveIfSessionEnded(res, null, "/admin/login")) throw new AdminApiError(SESSION_ENDED_MESSAGE, 401, "unauthorized");
   if (!res.ok) {

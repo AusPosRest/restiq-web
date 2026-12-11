@@ -46,7 +46,7 @@ async function forward(request: NextRequest, params: Promise<{ path: string[] }>
   try {
     upstream = await fetch(`${url}/admin/v1/${path.join("/")}${request.nextUrl.search}`, init);
   } catch {
-    return NextResponse.json({ error: { code: "upstream_unreachable", message: "The API could not be reached" } }, { status: 502 });
+    return NextResponse.json({ error: { code: "upstream_unreachable", message: "Something went wrong on our side. Please try again." } }, { status: 502 });
   }
 
   if (upstream.status === 204) return new NextResponse(null, { status: 204 });

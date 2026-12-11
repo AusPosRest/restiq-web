@@ -5,6 +5,12 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Owner console uses plain wording when a save cannot reach the server (#502)
+
+- Fixed: when the owner console could not reach the server, screens showed "The API could not be reached". They now say "Couldn't reach the server. Check your internet connection and try again." The same wording is used when a report export or a menu import upload cannot reach the server.
+- Fixed: when the server failed without saying why, screens showed "The request failed". They now say "Something went wrong on our side. Please try again." The same line shows when our own server cannot reach the backend (it used to pass on "The API could not be reached").
+- Unchanged: when the server explains what went wrong (for example a field that is not valid), that message is shown as before.
+
 ## Unreleased - Clock Out asks before ending the day (#501)
 
 - Fixed: "Clock Out" sits right next to "Sign out" on the till's top bar and ended the staff member's work day in one tap. It now asks "Clock out?" first, explaining that it ends the work day and signs out but does not close the cash shift. "Stay signed in" goes back; only "Clock out" ends the day.
