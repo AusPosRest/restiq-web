@@ -41,6 +41,7 @@
 // (ClosedShift) precisely because that's the one call where those fields are
 // real, non-null values.
 import { leaveIfSessionEnded, SESSION_ENDED_MESSAGE } from "@/lib/session-ended";
+import { fetchRetry } from "@/lib/fetch-retry";
 
 export class PosApiError extends Error {
   constructor(
@@ -55,7 +56,7 @@ export class PosApiError extends Error {
 export async function posApi<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`/pos/api/${path}`, {
+    res = await fetchRetry(`/pos/api/${path}`, {
       ...init,
       headers: { "content-type": "application/json", ...init?.headers },
     });

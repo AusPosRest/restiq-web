@@ -12,6 +12,7 @@ import { InviteLinkChip } from "../invite-link";
 import { BusinessStep, OutletsStep, OwnerInviteStep, SubscriptionStep, TaxStep } from "./steps";
 import { STEP_COUNT, STEPS, StepErrors, StepKey, TaxData, WizardData, dataFromDraft, normalizedTaxNumber, emptyWizardData, firstIncompleteStep, toSubmitPayload, validateStep, keepUnfixedErrors, prefillOwner } from "./wizard-state";
 import { DATE_LOCALE, formatDate, formatDateTime } from "@/lib/datetime";
+import { fetchRetry } from "@/lib/fetch-retry";
 
 const AUTOSAVE_DEBOUNCE_MS = 800;
 
@@ -28,7 +29,7 @@ interface ApiError {
 }
 
 async function api(path: string, init?: RequestInit): Promise<Response> {
-  return fetch(`/ops/api/${path}`, { ...init, headers: { "content-type": "application/json", ...init?.headers } });
+  return fetchRetry(`/ops/api/${path}`, { ...init, headers: { "content-type": "application/json", ...init?.headers } });
 }
 
 function stepPayload(data: WizardData, step: number): object {

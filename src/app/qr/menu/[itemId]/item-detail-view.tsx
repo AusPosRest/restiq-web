@@ -27,6 +27,7 @@ import {
   type ModifierSelection,
 } from "../menu-state";
 import { useCartSummary } from "../../cart-summary";
+import { fetchRetry } from "@/lib/fetch-retry";
 
 interface ApiErrorBody {
   error?: { code?: string; message?: string };
@@ -52,7 +53,7 @@ export function ItemDetailView({ itemId }: Readonly<{ itemId: string }>) {
     (async () => {
       let response: Response;
       try {
-        response = await fetch(`/qr/api/menu/items/${itemId}`, { cache: "no-store" });
+        response = await fetchRetry(`/qr/api/menu/items/${itemId}`, { cache: "no-store" });
       } catch {
         if (active) setState({ kind: "error", message: "Couldn't reach the restaurant - check your connection and try again" });
         return;

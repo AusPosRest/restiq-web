@@ -21,6 +21,7 @@ import { filenameFromContentDisposition, type ReportExport } from "./(shell)/rep
 import type { PaymentsResponse } from "./(shell)/reports/payments-state";
 import type { TopItemsResponse } from "./(shell)/reports/top-items-state";
 import { leaveIfSessionEnded, SESSION_ENDED_MESSAGE } from "@/lib/session-ended";
+import { fetchRetry } from "@/lib/fetch-retry";
 
 export class AdminApiError extends Error {
   constructor(
@@ -37,7 +38,7 @@ export class AdminApiError extends Error {
 export async function adminApi<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`/admin/api/${path}`, {
+    res = await fetchRetry(`/admin/api/${path}`, {
       ...init,
       headers: { "content-type": "application/json", ...init?.headers },
     });
@@ -651,7 +652,7 @@ export function revokeStaffPin(staffId: string, reason: string): Promise<StaffVi
 async function fetchExport(path: string, fallbackFilename: string): Promise<ReportExport> {
   let res: Response;
   try {
-    res = await fetch(`/admin/api/${path}`);
+    res = await fetchRetry(`/admin/api/${path}`);
   } catch {
     throw new AdminApiError("The API could not be reached", 0);
   }

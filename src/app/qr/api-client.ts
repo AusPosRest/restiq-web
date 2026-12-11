@@ -8,6 +8,8 @@
 // 410s with `session_closed` (SPEC.md Constraints) - callers that care check
 // `error.status === 410` rather than treating it as a generic failure (see
 // use-cart-poll.ts).
+import { fetchRetry } from "@/lib/fetch-retry";
+
 export class GuestApiError extends Error {
   constructor(
     message: string,
@@ -21,7 +23,7 @@ export class GuestApiError extends Error {
 export async function guestApi<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`/qr/api/${path}`, {
+    res = await fetchRetry(`/qr/api/${path}`, {
       ...init,
       headers: { "content-type": "application/json", ...init?.headers },
     });
