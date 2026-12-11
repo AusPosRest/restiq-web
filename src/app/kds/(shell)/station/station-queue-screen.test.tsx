@@ -213,6 +213,24 @@ describe("StationQueueScreen", () => {
     });
   });
 
+  it("marks a ticket NEW for 10 s only when it arrives after the first read (issue #533)", async () => {
+    let tickets = [ticket({ id: "a" })];
+    vi.stubGlobal("fetch", mockFetch(() => tickets));
+    renderScreen();
+
+    await vi.waitFor(() => expect(screen.getByTestId("kds-ticket-a")).toBeTruthy());
+    expect(screen.queryByTestId("kds-ticket-a-new")).toBeNull();
+
+    tickets = [ticket({ id: "a" }), ticket({ id: "b" })];
+    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.waitFor(() => expect(screen.getByTestId("kds-ticket-b-new").textContent).toBe("NEW"));
+    expect(screen.queryByTestId("kds-ticket-a-new")).toBeNull();
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    await vi.waitFor(() => expect(screen.queryByTestId("kds-ticket-b-new")).toBeNull());
+    expect(screen.getByTestId("kds-ticket-b")).toBeTruthy();
+  });
+
   it("keeps the stale board on screen and shows the reconnecting notice when a poll fails", async () => {
     let succeed = true;
     vi.stubGlobal(

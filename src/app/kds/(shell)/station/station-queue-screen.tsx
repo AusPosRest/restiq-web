@@ -11,7 +11,7 @@ import { AlertTriangle } from "lucide-react";
 import { useKdsOutlet } from "../../kds-outlet-context";
 import { KdsHeader } from "../kds-header";
 import { Skeleton } from "../../data-states";
-import { listStations, recallTicket, type StationView } from "../../api";
+import { listStations, recallTicket, type StationView, type TicketView } from "../../api";
 import { useKdsLoad } from "../../use-kds-load";
 import { useStationQueue } from "./use-station-queue";
 import { useTicketActions } from "./use-ticket-actions";
@@ -19,6 +19,8 @@ import { sortOldestFirst, ticketDisplayNumber } from "./station-queue-state";
 import { TicketCard } from "./ticket-card";
 
 const NOW_TICK_MS = 1_000;
+/** How long a ticket that just arrived keeps its NEW badge (issue #533). */
+const NEW_TICKET_MS = 10_000;
 /** How long the "Bumped ... Undo" bar stays up after a bump (issue #512). */
 const UNDO_BAR_MS = 5_000;
 
@@ -65,6 +67,22 @@ export function StationQueueScreen({ stationId }: Readonly<{ stationId: string }
   const { pendingIds, errors, bump, recall, refire } = useTicketActions(refresh);
 
   const ordered = tickets ? sortOldestFirst(tickets) : null;
+
+  // Issue #533: a ticket missing from the previous successful read is marked
+  // NEW for a few seconds. The first read marks nothing (no flash on load).
+  // Updated during render (React's "adjust state on prop change" pattern);
+  // the existing 1s now tick expires the badge, so no extra timers.
+  const [arrivals, setArrivals] = useState<{ tickets: TicketView[] | null; arrivedAt: Record<string, number> }>({ tickets: null, arrivedAt: {} });
+  if (tickets && tickets !== arrivals.tickets) {
+    const readAt = lastUpdatedAt ?? nowMs;
+    const arrivedAt: Record<string, number> = {};
+    for (const t of tickets) {
+      const known = arrivals.arrivedAt[t.id];
+      if (known !== undefined) arrivedAt[t.id] = known;
+      else if (arrivals.tickets && !arrivals.tickets.some((prev) => prev.id === t.id)) arrivedAt[t.id] = readAt;
+    }
+    setArrivals({ tickets, arrivedAt });
+  }
 
   // Issue #512: a bump drops the card on the next poll, so the latest bump
   // stays undoable for a few seconds via the same recall the Done tab uses.
@@ -126,6 +144,7 @@ export function StationQueueScreen({ stationId }: Readonly<{ stationId: string }
               ticket={ticket}
               ageingThresholdMinutes={ageingThresholdMinutes}
               nowMs={nowMs}
+              isNew={nowMs - (arrivals.arrivedAt[ticket.id] ?? -Infinity) < NEW_TICKET_MS}
               pending={pendingIds.has(ticket.id)}
               errorMessage={errors[ticket.id] ?? null}
               onBump={() => bump(ticket.id, () => showUndoBar({ ticketId: ticket.id, label: ticketDisplayNumber(ticket) }))}

@@ -5,6 +5,10 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Kitchen station screen: new tickets are marked NEW for a few seconds (#533)
+
+- Fixed: a new order just appeared at the end of the kitchen screen, easy to miss for a cook at the stove. A ticket that has just arrived now shows a NEW badge and a pulsing outline for 10 seconds. Tickets already there when the screen opens are not marked. Devices set to reduce motion get the badge without the pulse. No sound yet.
+
 ## Unreleased - Guests are told when someone else at the table sends the order (#531)
 
 - Fixed: when another guest at the table placed the order, everyone else's cart quietly went blank with "Nothing yet", so guests added the same dishes again. Their phones now say "Sent to the kitchen - someone at your table already placed it", with a link to follow the order. A guest who removes their own last item still sees the usual empty cart.
