@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CheckoutScreen } from "./checkout-screen";
@@ -334,5 +334,57 @@ describe("CheckoutScreen", () => {
     expect((await screen.findByTestId("checkout-pay-at-counter")).textContent).toContain("Please pay at the counter");
     expect(screen.queryByTestId("checkout-payment-sheet")).toBeNull();
     expect(screen.queryByTestId("checkout-pay-own")).toBeNull();
+  });
+  describe("issue #510: keeps the bill up to date while others pay", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const billReads = (fetchMock: ReturnType<typeof vi.fn>) => fetchMock.mock.calls.filter(([url]) => url === "/qr/api/orders/o1/bill").length;
+
+    it("re-reads the bill every 5 s and shows another guest's share as paid", async () => {
+      const rohanPaid: GuestBillView = { ...TWO_GUEST_BILL, shares: [TWO_GUEST_BILL.shares[0], { ...TWO_GUEST_BILL.shares[1], status: "paid", paidAt: "2026-08-29T10:05:00.000Z" }] };
+      const bills = [TWO_GUEST_BILL, rohanPaid];
+      const fetchMock = routedFetch({ "POST /qr/api/orders/o1/bill": () => jsonResponse(200, bills.shift() ?? rohanPaid) });
+      vi.stubGlobal("fetch", fetchMock);
+      render(<CheckoutScreen orderId="o1" myGuestId="g1" />);
+      expect(await screen.findByTestId("checkout-share-outstanding-g2")).toBeTruthy();
+      expect(billReads(fetchMock)).toBe(1);
+
+      await act(() => vi.advanceTimersByTimeAsync(5_000));
+      expect(billReads(fetchMock)).toBe(2);
+      expect(await screen.findByTestId("checkout-share-paid-g2")).toBeTruthy();
+    });
+
+    it("stops reading once the bill is settled", async () => {
+      const settled: GuestBillView = { ...TWO_GUEST_BILL, status: "finalized", billNumber: 7 };
+      const fetchMock = routedFetch({
+        "POST /qr/api/orders/o1/bill": () => jsonResponse(200, settled),
+        "GET /qr/api/menu": () => jsonResponse(200, menuIn("INR")),
+      });
+      vi.stubGlobal("fetch", fetchMock);
+      render(<CheckoutScreen orderId="o1" myGuestId="g1" />);
+      expect(await screen.findByTestId("checkout-settled")).toBeTruthy();
+
+      await act(() => vi.advanceTimersByTimeAsync(15_000));
+      expect(billReads(fetchMock)).toBe(1);
+    });
+
+    it("a failed poll leaves the bill on screen", async () => {
+      const responses = [jsonResponse(200, TWO_GUEST_BILL), jsonResponse(500, { error: { code: "internal", message: "boom" } })];
+      const fetchMock = routedFetch({ "POST /qr/api/orders/o1/bill": () => responses.shift() ?? jsonResponse(500, { error: { code: "internal", message: "boom" } }) });
+      vi.stubGlobal("fetch", fetchMock);
+      render(<CheckoutScreen orderId="o1" myGuestId="g1" />);
+      expect(await screen.findByTestId("checkout-bill-summary")).toBeTruthy();
+
+      await act(() => vi.advanceTimersByTimeAsync(5_000));
+      expect(billReads(fetchMock)).toBe(2);
+      expect(screen.getByTestId("checkout-total").textContent).toBe("₹525.00");
+      expect(screen.getByTestId("checkout-share-outstanding-g2")).toBeTruthy();
+      expect(screen.queryByTestId("checkout-error")).toBeNull();
+    });
   });
 });

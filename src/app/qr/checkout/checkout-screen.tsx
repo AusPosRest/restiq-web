@@ -44,6 +44,7 @@ function useMoney(): (amountMinor: number) => string {
   return (amountMinor) => formatMoney(amountMinor, currency);
 }
 type PayMode = "split" | "all";
+const BILL_POLL_MS = 5_000;
 type SheetKind = "own" | "all";
 /** After a card payment (#427): Stripe took it but the bill hasn't caught up, or a redirect came back failed. */
 type CardNotice = { kind: "pending"; intentId: string } | { kind: "failed" } | null;
@@ -181,6 +182,32 @@ function BillLoaded({
   const orderedShares = sortSharesOwnFirst(bill.shares, myGuestId);
   // #494: a card payment is still being confirmed - no second card sheet until it settles.
   const cardPending = cardNotice?.kind === "pending";
+
+  // #510: other guests pay on their own phones - re-read the bill every 5s (the cadence of
+  // status/use-status-poll.ts) while no sheet is open and the page is visible. The POST is
+  // create-or-fetch, idempotent per order (restiq-backend#98). A failed poll keeps the last bill;
+  // a 410 ends the session like the first load. A settled bill unmounts this, stopping the poll.
+  useEffect(() => {
+    if (sheet) return;
+    let cancelled = false;
+    const id = setInterval(() => {
+      if (document.visibilityState === "hidden") return;
+      createOrFetchBill(bill.orderId)
+        .then((value) => {
+          if (cancelled) return;
+          onUpdate(value);
+          if (cardPending && isPaidFor(value, myGuestId)) onCardNotice(null);
+        })
+        .catch((error: unknown) => {
+          if (cancelled) return;
+          if (error instanceof GuestApiError && error.status === 410) onSessionEnded();
+        });
+    }, BILL_POLL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, [sheet, bill.orderId, cardPending, myGuestId, onUpdate, onCardNotice, onSessionEnded]);
 
   function openSheet(kind: SheetKind) {
     if (cardPending) return;

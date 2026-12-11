@@ -5,6 +5,10 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Guest checkout keeps the bill up to date while others pay (#510)
+
+- Fixed: while other guests paid their shares on their own phones, the bill screen kept showing them as "Outstanding" and kept offering "Pay full bill" until the page was reloaded. The bill now refreshes itself every few seconds while it is open, so paid shares show as paid straight away.
+
 ## Unreleased - Guests can get back to their orders, the bill and the menu from every screen (#509)
 
 - Fixed: "Track your order" and "Request bill" were only on the screen shown right after an order was sent, so after adding more items or refreshing the page a guest could not find them again. The menu and the cart now always have a "My orders" link, and each order there has its "Request bill" button.
