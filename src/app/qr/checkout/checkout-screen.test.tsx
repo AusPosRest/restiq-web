@@ -266,6 +266,46 @@ describe("CheckoutScreen", () => {
     expect(screen.getByTestId("checkout-bill-summary").textContent).not.toContain("₹");
   });
 
+  it("issue #494: while a card payment is being confirmed, both pay buttons are locked and open no sheet", async () => {
+    // Back from a Stripe redirect that reported success, but the sync call fails - the pending notice.
+    window.history.replaceState(null, "", "/qr/checkout?card_intent=pi_1&redirect_status=succeeded");
+    vi.stubGlobal(
+      "fetch",
+      routedFetch({
+        "POST /qr/api/orders/o1/bill": () => jsonResponse(201, TWO_GUEST_BILL),
+        "POST /qr/api/card-payments/pi_1/sync": () => jsonResponse(500, { error: { code: "internal", message: "boom" } }),
+      }),
+    );
+    render(<CheckoutScreen orderId="o1" myGuestId="g1" />);
+    expect(await screen.findByTestId("checkout-card-pending")).toBeTruthy();
+
+    const own = screen.getByTestId("checkout-pay-own") as HTMLButtonElement;
+    expect(own.disabled).toBe(true);
+    expect(own.textContent).toBe("Checking your payment...");
+    await userEvent.click(own);
+    expect(screen.queryByTestId("checkout-payment-sheet")).toBeNull();
+
+    await userEvent.click(screen.getByTestId("checkout-mode-all"));
+    const all = screen.getByTestId("checkout-pay-all") as HTMLButtonElement;
+    expect(all.disabled).toBe(true);
+    expect(all.textContent).toBe("Checking your payment...");
+    await userEvent.click(all);
+    expect(screen.queryByTestId("checkout-payment-sheet")).toBeNull();
+  });
+
+  it("issue #494: with no card notice, both pay buttons are enabled as before", async () => {
+    vi.stubGlobal("fetch", routedFetch({ "POST /qr/api/orders/o1/bill": () => jsonResponse(201, TWO_GUEST_BILL) }));
+    render(<CheckoutScreen orderId="o1" myGuestId="g1" />);
+
+    const own = (await screen.findByTestId("checkout-pay-own")) as HTMLButtonElement;
+    expect(own.disabled).toBe(false);
+    expect(own.textContent).toBe("Pay your share");
+    await userEvent.click(screen.getByTestId("checkout-mode-all"));
+    const all = screen.getByTestId("checkout-pay-all") as HTMLButtonElement;
+    expect(all.disabled).toBe(false);
+    expect(all.textContent).toContain("Pay full bill");
+  });
+
   it("issue #404: no pay sheet when the bill says payments aren't available - pay at the counter instead", async () => {
     vi.stubGlobal("fetch", routedFetch({ "POST /qr/api/orders/o1/bill": () => jsonResponse(201, { ...TWO_GUEST_BILL, paymentsAvailable: false }) }));
     render(<CheckoutScreen orderId="o1" myGuestId="g1" />);

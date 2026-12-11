@@ -5,6 +5,11 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Guest checkout locks the pay buttons while a card payment is being confirmed (#494)
+
+- Fixed: after a guest paid by card and the bill had not caught up yet ("Payment received - updating your bill"), the "Pay your share" and "Pay full bill" buttons still worked, so a worried guest could start a second card payment. While the payment is being confirmed both buttons are now greyed out and read "Checking your payment...".
+- Unchanged: once the payment shows on the bill, or if it fails, the buttons work exactly as before.
+
 ## Unreleased - Ops console: device filters inside a tenant stay on the Devices tab (#492)
 
 - Fixed: on a restaurant's page in the ops console, changing a filter, clearing filters or moving to the next page of the Devices tab jumped back to the Overview tab. The page now stays on the Devices tab.
