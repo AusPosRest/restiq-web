@@ -76,6 +76,16 @@ export function CartScreen({ myGuestId, tablePin }: Readonly<{ myGuestId: string
   // and the tap) - the ongoing cart poll would eventually reach the same
   // state, but there's no reason to wait for the next tick.
   const [sessionEndedByPlacement, setSessionEndedByPlacement] = useState(false);
+  // Issue #531: a poll that empties a cart which held this guest's lines means another guest sent it -
+  // unless the empty cart is this phone's own remove/decrement response. Only this guest's own lines
+  // count: nobody else can remove them, while another guest removing their own last line also empties the cart.
+  const [prevData, setPrevData] = useState(poll.data);
+  const [ownUpdate, setOwnUpdate] = useState<TableCartView | null>(null);
+  if (poll.data !== prevData) {
+    setPrevData(poll.data);
+    const hadMine = prevData?.guests.some((guest) => guest.guestId === myGuestId && guest.lines.length > 0);
+    if (hadMine && poll.data && isCartEmpty(poll.data) && poll.data !== ownUpdate) setPlacedElsewhere(true);
+  }
 
   if (placedOrder) return <PlacedConfirmation order={placedOrder} currency={placedCurrency} />;
   if (placedElsewhere) return <OrderPlacedElsewhere />;
@@ -91,7 +101,10 @@ export function CartScreen({ myGuestId, tablePin }: Readonly<{ myGuestId: string
       myGuestId={myGuestId}
       tablePin={tablePin}
       stale={poll.stale}
-      onUpdate={poll.applyUpdate}
+      onUpdate={(next) => {
+        setOwnUpdate(next);
+        poll.applyUpdate(next);
+      }}
       onPlaced={(order) => {
         setPlacedCurrency(poll.data?.currency ?? "INR");
         setPlacedOrder(order);
