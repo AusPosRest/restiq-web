@@ -665,6 +665,40 @@ describe("BillSettleView - card terminal (issue #188)", () => {
     expect(postedTenders(fetchMock)).toEqual([]);
   });
 
+  it("restiq-web#498: a failed bill refresh after approval says the card went through, hides the pay controls, and Retry closes the bill", async () => {
+    let billReads = 0;
+    const fetchMock = stubFetch({
+      "POST bills/bill-1/intents": () => jsonResponse(pending, 201),
+      "GET payment-intents/pi-1": () => jsonResponse({ ...pending, status: "succeeded", succeededAt: "2026-09-09T10:00:30.000Z", tenderId: "tender-t1" }),
+      "GET bills/bill-1": () => {
+        billReads += 1;
+        if (billReads === 1) return jsonResponse({ error: { code: "internal", message: "boom" } }, 500);
+        return jsonResponse(makeBill({ tenders: [capturedTender] }));
+      },
+      "POST bills/bill-1/finalize": () => jsonResponse(makeBill({ status: "finalized", billNumber: 7, finalizedAt: "2026-09-09T10:01:00.000Z", tenders: [capturedTender] })),
+    });
+    render(<BillSettleView orderId={ORDER_ID} />);
+    await screen.findByTestId("bill-summary");
+
+    await userEvent.click(screen.getByTestId("tender-method-card_terminal"));
+    await userEvent.click(screen.getByTestId("tender-fill-remaining"));
+
+    const retry = await screen.findByTestId("card-approved-refresh-retry");
+    const panel = screen.getByTestId("card-approved-refresh");
+    expect(panel.getAttribute("role")).toBe("status");
+    expect(panel.textContent).toContain("Card approved");
+    expect(panel.textContent).toContain("Do not charge the card again.");
+    expect(screen.queryByTestId("intent-panel")).toBeNull();
+    expect(screen.queryByTestId("tender-method-card_terminal")).toBeNull();
+    expect(screen.queryByTestId("finalize-bill")).toBeNull();
+    expect(finalizeCalls(fetchMock)).toHaveLength(0);
+
+    await userEvent.click(retry);
+    await screen.findByTestId("bill-finalised-panel");
+    expect(screen.queryByTestId("card-approved-refresh")).toBeNull();
+    expect(finalizeCalls(fetchMock)).toHaveLength(1);
+  });
+
   it("part cash then a card for the rest: one close, posting the cash tender", async () => {
     const rest = { ...pending, amountMinor: 31900 };
     const cardRest = { ...capturedTender, amountMinor: 31900 };

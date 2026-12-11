@@ -981,6 +981,7 @@ done now, this is what actually happened:
 > - The bill closes itself (finalize) when a tender just added, or a card payment that just succeeded, covers the total. Opening an already-covered bill, or a failed close, shows **Close bill** (`finalize-bill`) instead of closing automatically.
 > - Paid panel: "Paid" + total + change due; table screen adds Back to tables, Print receipt and a Refund link (reverses #226, per #277). Counter keeps Start next order.
 > - Add discount only shows while no money has been taken. A reader marked `busy` shows "In use" and can't be picked.
+> - restiq-web#498 (2026-12-11): after the card reader approves, the pay column shows "Card approved" (`card-approved-refresh`, `role="status"`) while the bill re-reads. If that read fails it says the card went through and not to charge it again, with **Retry** (`card-approved-refresh-retry`); no pay controls or Close bill show until the bill is up to date.
 
 > **Update 2026-10-08 (#306).**
 > - Cash can go over the total. The screen shows "Change due" and posts the cash net of change.
