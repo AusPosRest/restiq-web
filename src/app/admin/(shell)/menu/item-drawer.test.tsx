@@ -220,6 +220,30 @@ describe("ItemDrawer open/close and field editing", () => {
     expect(screen.getByTestId("item-save").textContent).toBe("Add item");
   });
 
+  it("explains up front that a category is needed when the menu has none (#491)", () => {
+    stubFetch();
+    renderDrawer({ item: null, categories: [], defaultCategoryId: "" });
+    expect(screen.getByTestId("item-category-empty").textContent).toBe("Add a category first: close this form and use + Add under the category list.");
+  });
+
+  it("says a category is needed instead of silently not adding the item (#491)", async () => {
+    const fetchMock = stubFetch();
+    const { onSaved } = renderDrawer({ item: null, categories: [], defaultCategoryId: "" });
+    await userEvent.type(screen.getByTestId("item-name-input"), "Masala Dosa");
+    await userEvent.click(screen.getByTestId("item-save"));
+    expect(screen.getByTestId("item-category-error").textContent).toBe("Choose a category.");
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it("shows no category hint or error when the menu has categories (#491)", async () => {
+    stubFetch();
+    renderDrawer({ item: null });
+    await userEvent.click(screen.getByTestId("item-save"));
+    expect(screen.queryByTestId("item-category-empty")).toBeNull();
+    expect(screen.queryByTestId("item-category-error")).toBeNull();
+  });
+
   it("fills the kitchen ticket name from the item name until it is edited (CU-1)", async () => {
     stubFetch();
     renderDrawer({ item: null });

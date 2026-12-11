@@ -457,6 +457,7 @@ function DrawerBody({
                 data-testid="item-category-select"
                 value={draft.categoryId}
                 onChange={(event) => setDraft((d) => ({ ...d, categoryId: event.target.value }))}
+                aria-describedby={categories.length === 0 ? "item-category-empty" : undefined}
                 className={FIELD_CLASS}
               >
                 {categories.map((category) => (
@@ -465,6 +466,16 @@ function DrawerBody({
                   </option>
                 ))}
               </select>
+              {categories.length === 0 && (
+                <p id="item-category-empty" data-testid="item-category-empty" className="mt-1 text-xs text-muted-foreground">
+                  Add a category first: close this form and use + Add under the category list.
+                </p>
+              )}
+              {errors.category && show("category") && (
+                <p data-testid="item-category-error" className="mt-1 text-xs text-status-error">
+                  {errors.category}
+                </p>
+              )}
             </div>
 
             <div>

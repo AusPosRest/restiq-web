@@ -5,6 +5,11 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Add item explains when the menu has no categories (#491)
+
+- Fixed: in a brand-new menu with no categories, clicking "Add item" in the item panel did nothing and said nothing. The panel now says "Add a category first: close this form and use + Add under the category list." as soon as it opens, and clicking "Add item" without a category shows "Choose a category." under the Category box.
+- Unchanged: an item still needs a category before it can be added.
+
 ## Unreleased - Device enrolment recovers when the network fails (#490)
 
 - Fixed: if the connection dropped while setting up a till or kitchen screen with an enrolment code, the screen stayed on "Enrolling..." forever and could only be fixed by reloading the page. It now shows "Enrolment failed. Check your connection and try again." and the Enrol button works again, with the code and name you typed still filled in.
