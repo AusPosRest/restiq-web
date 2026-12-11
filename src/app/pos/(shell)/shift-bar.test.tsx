@@ -129,11 +129,36 @@ describe("ShiftBar", () => {
     expect((await screen.findByTestId("pos-hub-lock-banner")).getAttribute("data-reason")).toBe("offline_limit");
   });
 
-  it("clocks out, signs out, and redirects to login", async () => {
+  it("Clock Out asks first and does not call the clock-out API on the first tap (#501)", async () => {
+    const fetchMock = routeFetch({});
+    render(<ShiftBar initial={DISPLAY} />);
+
+    await userEvent.click(screen.getByTestId("pos-shift-bar-clock-out"));
+
+    expect(screen.getByRole("dialog", { name: "Clock out?" })).toBeTruthy();
+    expect(screen.getByText("This ends your work day and signs you out. It does not close the cash shift.")).toBeTruthy();
+    expect(fetchMock.mock.calls.some(([url]) => url === "/pos/api/clock/out")).toBe(false);
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("Stay signed in closes the confirm with no API call (#501)", async () => {
+    const fetchMock = routeFetch({});
+    render(<ShiftBar initial={DISPLAY} />);
+
+    await userEvent.click(screen.getByTestId("pos-shift-bar-clock-out"));
+    await userEvent.click(screen.getByTestId("clock-out-cancel"));
+
+    await waitFor(() => expect(screen.queryByTestId("clock-out-dialog")).toBeNull());
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("confirming clocks out, signs out once, and redirects to login", async () => {
     const fetchMock = routeFetch({ "/pos/api/clock/out": () => jsonResponse(200, { id: "c1", type: "clock_out", occurredAt: "2026-08-25T09:00:00.000Z" }) });
     render(<ShiftBar initial={DISPLAY} />);
 
     await userEvent.click(screen.getByTestId("pos-shift-bar-clock-out"));
+    await userEvent.click(screen.getByTestId("clock-out-confirm"));
 
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/pos/login"));
     const calls = fetchMock.mock.calls.map(([url]) => url).filter((url) => url !== "/pos/api/hub/status");
@@ -142,13 +167,20 @@ describe("ShiftBar", () => {
     expect(clockOutInit?.method).toBe("POST");
   });
 
-  it("shows an inline error with retry when clocking out fails, without signing out", async () => {
+  it("a failed clock-out shows the error in the confirm, keeps the nav row, and does not sign out (#501)", async () => {
     routeFetch({ "/pos/api/clock/out": () => jsonResponse(409, { error: { code: "not_clocked_in", message: "You are not currently clocked in" } }) });
     render(<ShiftBar initial={DISPLAY} />);
 
     await userEvent.click(screen.getByTestId("pos-shift-bar-clock-out"));
+    await userEvent.click(screen.getByTestId("clock-out-confirm"));
 
-    expect(await screen.findByTestId("pos-shift-bar-error")).toBeTruthy();
+    const error = await screen.findByTestId("clock-out-error");
+    expect(error.getAttribute("role")).toBe("alert");
+    expect(error.textContent).toBe("Couldn't clock out. Check the connection and try again.");
+    expect(screen.getByTestId("pos-shift-bar-links")).toBeTruthy();
+    expect(screen.getByTestId("pos-shift-bar-shift-link")).toBeTruthy();
+    expect(screen.getByTestId("pos-shift-bar-sign-out")).toBeTruthy();
+    expect((screen.getByTestId("clock-out-confirm") as HTMLButtonElement).disabled).toBe(false);
     expect(replace).not.toHaveBeenCalled();
   });
 

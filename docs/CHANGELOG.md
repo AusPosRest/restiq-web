@@ -5,6 +5,12 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Clock Out asks before ending the day (#501)
+
+- Fixed: "Clock Out" sits right next to "Sign out" on the till's top bar and ended the staff member's work day in one tap. It now asks "Clock out?" first, explaining that it ends the work day and signs out but does not close the cash shift. "Stay signed in" goes back; only "Clock out" ends the day.
+- Fixed: if clocking out fails, the till's top bar links no longer disappear. The error shows in the same box ("Couldn't clock out. Check the connection and try again.") and "Clock out" can be tapped again.
+- Unchanged: "Sign out".
+
 ## Unreleased - Manager PIN dialog shows what is being approved (#500)
 
 - Fixed: the manager PIN screen only said "Refund" or "Discount above threshold", and the screen behind it is dimmed, so a manager approved money without seeing how much. It now shows one clear line under the title: "Refund <amount> to <method>" for a refund (from a bill or from Refunds owed on the Payments screen), and "Discount <percent>% (<amount>)" for a large discount.
