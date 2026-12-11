@@ -1139,7 +1139,10 @@ done now, this is what actually happened:
       lists it as always one of the six gated actions), so unlike CAP-7's discount dialog
       there is no plain-reason fallback at all; the mandatory reason code always comes from
       the dialog's own `reasonCodeOptions` (Customer complaint / Order entry error / Quality
-      issue / Duplicate charge / Other).
+      issue / Duplicate charge / Other). restiq-web#500: the dialog's optional `summary` prop
+      (`manager-pin-summary`, the dialog's description) shows what is being approved under the
+      title - "Refund <amount> to <method>" here and on the Payments screen's refunds owed,
+      "Discount <percent>% (<amount>)" from the discount dialog.
   - **`RefundConfigPanel`** (new) - a checkbox + qty-stepper row per original bill line
     (stepper reuses the same Minus/Plus icon-button convention as `order-panel.tsx`'s line
     quantity controls, bounded to the line's original quantity), a live refund

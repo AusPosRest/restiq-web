@@ -254,6 +254,8 @@ describe("RefundView - manager PIN gate", () => {
 
     const dialog = await screen.findByTestId("manager-pin-dialog");
     expect(within(dialog).getByTestId("manager-pin-dialog-title").textContent).toContain("Refund");
+    // restiq-web#500: the manager sees the amount and where it goes, not just "Refund".
+    expect(within(dialog).getByTestId("manager-pin-summary").textContent).toBe(`Refund ${screen.getByTestId("refund-total-value").textContent} to Cash`);
 
     // No refund call has been made yet - the dialog only collects PIN + reason so far.
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "POST").length).toBe(0);

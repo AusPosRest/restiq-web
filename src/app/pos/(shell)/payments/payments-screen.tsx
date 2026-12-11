@@ -54,6 +54,7 @@ function formatDay(isoDay: string): string {
 export function PaymentsScreen({ outletId }: Readonly<{ outletId: string }>) {
   const { loading, failed, data, retry } = usePosLoad<PaymentHistoryView>(`outlets/${encodeURIComponent(outletId)}/payments`);
   const [refundingId, setRefundingId] = useState<string | null>(null);
+  const refunding = data?.refundsDue?.find((refund) => refund.id === refundingId);
 
   async function approveRefundDue(pin: string, reasonCode: string): Promise<ManagerApprovalResult> {
     if (!refundingId) return { ok: false, error: "Choose a payment to refund." };
@@ -201,6 +202,7 @@ export function PaymentsScreen({ outletId }: Readonly<{ outletId: string }>) {
           if (!open) setRefundingId(null);
         }}
         actionTitle="Refund"
+        summary={refunding && data ? `Refund ${formatMinor(refunding.amountMinor, data.currency)} to ${methodLabel(refunding.method)}` : undefined}
         reasonCodeOptions={REFUND_REASON_OPTIONS}
         onApprove={approveRefundDue}
       />

@@ -123,6 +123,10 @@ describe("PaymentsScreen", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
     render(<PaymentsScreen outletId={OUTLET_ID} />);
+    await userEvent.click(await screen.findByTestId("pos-payments-refund-due-action-pi1"));
+    // restiq-web#500: the manager sees the amount and where it goes back to.
+    expect((await screen.findByTestId("manager-pin-summary")).textContent).toBe("Refund ₹350.00 to Card (online)");
+    await userEvent.click(screen.getByTestId("manager-pin-dialog-cancel"));
     await approveRefundDue("pi1");
 
     await waitFor(() => expect(screen.queryByTestId("pos-payments-refund-due-pi1")).toBeNull());

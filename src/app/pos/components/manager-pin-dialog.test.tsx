@@ -47,6 +47,16 @@ describe("ManagerPinDialog", () => {
     expect(screen.getByTestId("manager-pin-dialog-title").textContent).toBe("Manager approval — Refund");
   });
 
+  it("shows what is being approved when given a summary, and nothing extra when not (restiq-web#500)", () => {
+    const { unmount } = renderDialog({ summary: "Refund ₹120.00 to Cash" });
+    expect(screen.getByTestId("manager-pin-summary").textContent).toBe("Refund ₹120.00 to Cash");
+    expect(screen.getByTestId("manager-pin-dialog").getAttribute("aria-describedby")).toBe(screen.getByTestId("manager-pin-summary").id);
+    unmount();
+
+    renderDialog();
+    expect(screen.queryByTestId("manager-pin-summary")).toBeNull();
+  });
+
   it("renders a distinct title per action type", () => {
     const { unmount } = renderDialog({ actionTitle: "No-sale drawer open" });
     expect(screen.getByTestId("manager-pin-dialog-title").textContent).toBe(
