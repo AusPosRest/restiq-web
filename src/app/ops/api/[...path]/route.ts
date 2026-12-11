@@ -4,6 +4,7 @@
 // guard remains the enforcement point - this adds a credential, not authz.
 import { NextRequest, NextResponse } from "next/server";
 import { apiUrl } from "@/lib/api-url";
+import { API_FAILED_MESSAGE } from "@/lib/api-messages";
 import { OPS_SESSION_COOKIE } from "@/lib/ops-session";
 
 const SEGMENT = /^[a-z0-9_-]+$/i;
@@ -43,7 +44,7 @@ async function forward(request: NextRequest, params: Promise<{ path: string[] }>
   try {
     upstream = await fetch(`${url}/ops/v1/${path.join("/")}${request.nextUrl.search}`, init);
   } catch {
-    return NextResponse.json({ error: { code: "upstream_unreachable", message: "The API could not be reached" } }, { status: 502 });
+    return NextResponse.json({ error: { code: "upstream_unreachable", message: API_FAILED_MESSAGE } }, { status: 502 });
   }
 
   if (upstream.status === 204) return new NextResponse(null, { status: 204 });

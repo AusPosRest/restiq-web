@@ -9,6 +9,7 @@
 // question resolved "no" - shared station screen, FR-34), not an omission.
 import { leaveIfSessionEnded, SESSION_ENDED_MESSAGE } from "@/lib/session-ended";
 import { fetchRetry } from "@/lib/fetch-retry";
+import { API_FAILED_MESSAGE, API_UNREACHABLE_MESSAGE } from "@/lib/api-messages";
 
 export class KdsApiError extends Error {
   constructor(
@@ -28,13 +29,13 @@ export async function kdsApi<T>(path: string, init?: RequestInit): Promise<T> {
       headers: { "content-type": "application/json", ...init?.headers },
     });
   } catch {
-    throw new KdsApiError("The API could not be reached", 0);
+    throw new KdsApiError(API_UNREACHABLE_MESSAGE, 0);
   }
   const body: unknown = res.status === 204 ? null : await res.json().catch(() => null);
   if (leaveIfSessionEnded(res, body, "/pos/login")) throw new KdsApiError(SESSION_ENDED_MESSAGE, 401, "unauthorized");
   if (!res.ok) {
     const error = (body as { error?: { code?: string; message?: string } } | null)?.error;
-    throw new KdsApiError(error?.message ?? "The request failed", res.status, error?.code);
+    throw new KdsApiError(error?.message ?? API_FAILED_MESSAGE, res.status, error?.code);
   }
   return body as T;
 }

@@ -26,6 +26,7 @@
 // opened with no binding (e.g. a bare /pos/login in dev).
 import { NextResponse } from "next/server";
 import { apiUrl } from "@/lib/api-url";
+import { API_FAILED_MESSAGE } from "@/lib/api-messages";
 import { clientIpHeaders } from "@/lib/client-ip-headers";
 import { fetchTenantByHost, hostOf } from "@/lib/tenant-by-host";
 import { posLoginResponse } from "../session-cookies";
@@ -72,7 +73,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       cache: "no-store",
     });
   } catch {
-    return errorResponse(502, { error: { code: "upstream_unreachable", message: "The API could not be reached" } });
+    return errorResponse(502, { error: { code: "upstream_unreachable", message: API_FAILED_MESSAGE } });
   }
 
   if (!upstream.ok) {

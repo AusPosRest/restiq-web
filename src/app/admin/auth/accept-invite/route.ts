@@ -4,6 +4,7 @@
 // source).
 import { NextResponse } from "next/server";
 import { apiUrl } from "@/lib/api-url";
+import { API_FAILED_MESSAGE } from "@/lib/api-messages";
 import { ADMIN_SESSION_COOKIE, ADMIN_SESSION_MAX_AGE_SECONDS } from "@/lib/admin-session";
 
 interface AcceptInviteResponse {
@@ -35,7 +36,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       cache: "no-store",
     });
   } catch {
-    return errorResponse(502, "upstream_unreachable", "The API could not be reached");
+    return errorResponse(502, "upstream_unreachable", API_FAILED_MESSAGE);
   }
 
   if (!upstream.ok) {

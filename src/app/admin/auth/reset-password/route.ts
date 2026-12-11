@@ -2,6 +2,7 @@
 // session is ended there); the owner then signs in with the new password, so no cookie is set here.
 import { NextResponse } from "next/server";
 import { apiUrl } from "@/lib/api-url";
+import { API_FAILED_MESSAGE } from "@/lib/api-messages";
 
 function errorResponse(status: number, code: string, message: string): NextResponse {
   return NextResponse.json({ error: { code, message } }, { status });
@@ -26,7 +27,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       cache: "no-store",
     });
   } catch {
-    return errorResponse(502, "upstream_unreachable", "The API could not be reached");
+    return errorResponse(502, "upstream_unreachable", API_FAILED_MESSAGE);
   }
   if (upstream.status === 204) return NextResponse.json({ ok: true });
   // reset_invalid / reset_expired pass through: the form shows a specific, no-dead-end message.

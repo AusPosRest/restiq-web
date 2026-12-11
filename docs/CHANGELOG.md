@@ -5,6 +5,10 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Plain connection messages on the till, kitchen, guest and operator screens (#517)
+
+- Fixed: when a request failed, the till, kitchen screen, guest ordering pages, operator console, device setup screen and the sign-in pages showed technical lines such as "The API could not be reached" or "The request failed". They now use the same plain words as the owner console: "Couldn't reach the server. Check your internet connection and try again." when the device got no answer, and "Something went wrong on our side. Please try again." when something failed on our end.
+
 ## Unreleased - Kitchen display: a bump can be undone for 5 seconds (#512)
 
 - Fixed: on the kitchen station screen, a ticket bumped by mistake disappeared with no way back except finding it on the Done tab and tapping Recall. After a bump, a bar at the bottom of the screen now shows "Bumped <ticket>" with a large Undo button for 5 seconds; Undo sends the ticket straight back to the station. If the undo fails, the bar says to use the Done tab instead.
