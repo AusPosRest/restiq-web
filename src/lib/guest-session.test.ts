@@ -7,6 +7,25 @@ describe("decideGuestRoute", () => {
     expect(decideGuestRoute("/qr/t/o1/t1", "", "some-token")).toEqual({ allow: true });
   });
 
+  it("always allows bare /qr, the redirect target, with no token or an expired token (#489)", () => {
+    const expired = `x.${Buffer.from(JSON.stringify({ exp: 1 })).toString("base64")}.x`;
+    for (const path of ["/qr", "/qr/"]) {
+      expect(decideGuestRoute(path, "", undefined)).toEqual({ allow: true });
+      expect(decideGuestRoute(path, "", expired)).toEqual({ allow: true });
+    }
+  });
+
+  it("never redirects a blocked path to a target that is itself blocked, so the redirect cannot loop (#489)", () => {
+    const expired = `x.${Buffer.from(JSON.stringify({ exp: 1 })).toString("base64")}.x`;
+    for (const path of ["/qr/menu", "/qr/cart", "/qr/checkout", "/qr/status", "/qr/t/o1/t1/cart"]) {
+      for (const token of [undefined, expired]) {
+        const decision = decideGuestRoute(path, "", token);
+        expect(decision.allow).toBe(false);
+        if (!decision.allow) expect(decideGuestRoute(decision.redirectTo, "", token)).toEqual({ allow: true });
+      }
+    }
+  });
+
   it("always allows the auth route handlers", () => {
     expect(decideGuestRoute("/qr/auth/start", "", undefined)).toEqual({ allow: true });
     expect(decideGuestRoute("/qr/auth/join", "", undefined)).toEqual({ allow: true });

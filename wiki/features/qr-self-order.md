@@ -162,7 +162,8 @@ This pass reconciled the guess against it:
   is only ever reached via an expired-session redirect or a mistyped link, never a real
   guest's first hit.
 - **Proxy/session gate:** `decideGuestRoute` in `src/lib/guest-session.ts` allows exactly
-  `/qr/t/[outletId]/[tableId]` (now end-anchored, see above) and `/qr/auth/*`
+  `/qr/t/[outletId]/[tableId]` (now end-anchored, see above), `/qr/auth/*` and bare `/qr`
+  (the redirect target itself - gating it made the redirect loop, issue #489)
   unconditionally (the entry point must always be reachable, even with an expired token,
   so a guest can rejoin); every other `/qr/*` path - flat, post-session screens included -
   requires a live (non-expired) `guest_session` token or redirects to bare `/qr`. Later
