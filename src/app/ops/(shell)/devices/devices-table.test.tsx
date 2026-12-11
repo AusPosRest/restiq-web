@@ -149,3 +149,46 @@ describe("DevicesTable", () => {
     expect(toast.textContent).toContain("previous hub moved to Terminal");
   });
 });
+
+describe("DevicesTable URL state (#492)", () => {
+  beforeEach(() => {
+    replace.mockReset();
+    search = "";
+    vi.unstubAllGlobals();
+  });
+  afterEach(cleanup);
+
+  function renderPaged(tenantId?: string) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) => {
+        if (url.includes("/ops/api/devices?")) return Promise.resolve(jsonResponse({ devices: [device({})], nextCursor: "c2", total: 30 }));
+        return Promise.resolve(jsonResponse({ tenants: [], nextCursor: null, total: 0 }));
+      }),
+    );
+    render(
+      <ToastProvider>
+        <DevicesTable tenantId={tenantId} tenantName={tenantId ? "Spice Route Hospitality" : undefined} />
+      </ToastProvider>,
+    );
+  }
+
+  it("embedded in a tenant: filtering and paging keep tab=devices", async () => {
+    search = "tab=devices";
+    renderPaged("0193tttt-0000-7000-8000-000000000001");
+    await userEvent.selectOptions(await screen.findByTestId("devices-filter-type"), "kds");
+    expect(replace).toHaveBeenLastCalledWith("/ops/devices?type=kds&tab=devices");
+
+    await userEvent.click(await screen.findByTestId("devices-next-page"));
+    expect(replace).toHaveBeenLastCalledWith("/ops/devices?cursor=c2&tab=devices");
+  });
+
+  it("standalone fleet page: the URL never gains a tab param", async () => {
+    renderPaged();
+    await userEvent.selectOptions(await screen.findByTestId("devices-filter-type"), "kds");
+    expect(replace).toHaveBeenLastCalledWith("/ops/devices?type=kds");
+
+    await userEvent.click(await screen.findByTestId("devices-next-page"));
+    expect(replace).toHaveBeenLastCalledWith("/ops/devices?cursor=c2");
+  });
+});

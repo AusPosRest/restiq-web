@@ -63,7 +63,11 @@ export function DevicesTable({ tenantId: fixedTenantId, tenantName, tenantOutlet
   }, [fixedTenantId]);
 
   function navigate(next: typeof query) {
-    const params = toUrlParams(next).toString();
+    const urlParams = toUrlParams(next);
+    // Embedded in Tenant Detail: keep the active tab so the page stays on Devices.
+    const tab = fixedTenantId ? searchParams.get("tab") : null;
+    if (tab) urlParams.set("tab", tab);
+    const params = urlParams.toString();
     router.replace(params ? `${pathname}?${params}` : pathname);
   }
 
