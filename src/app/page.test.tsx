@@ -26,6 +26,12 @@ describe("Marketing landing page (issue #262)", () => {
     expect(screen.getByTestId("landing-footer-windows").getAttribute("href")).toBe("https://github.com/AusPosRest/restiq-downloads/releases/latest/download/RESTIQ-POS-Setup.exe");
   });
 
+  it("#538: the header Sign in link is not hidden on phones", () => {
+    render(<Home />);
+    const classes = screen.getByTestId("landing-sign-in").className.split(/\s+/);
+    expect(classes).not.toContain("hidden");
+  });
+
   it("anchors the nav to real sections", () => {
     const { container } = render(<Home />);
     for (const id of ["product", "offline", "payments", "faq"]) {
