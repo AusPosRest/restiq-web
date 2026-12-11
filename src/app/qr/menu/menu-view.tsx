@@ -22,6 +22,7 @@ import { CartPill } from "../cart-pill";
 import { isKioskTab } from "../kiosk-session";
 import { SessionEndedView } from "../session-ended-view";
 import { canQuickAdd, displayPriceInfo, formatPriceMinor, initialLetterTile, nonEmptyCategories, visibleItems, type GuestMenuView, type MenuItemView } from "./menu-state";
+import { fetchRetry } from "@/lib/fetch-retry";
 
 interface ApiErrorBody {
   error?: { code?: string; message?: string };
@@ -66,7 +67,7 @@ function subscribeNoop(): () => void {
 async function loadMenu(): Promise<LoadState> {
   let response: Response;
   try {
-    response = await fetch("/qr/api/menu", { cache: "no-store" });
+    response = await fetchRetry("/qr/api/menu", { cache: "no-store" });
   } catch {
     return { kind: "error", message: "Couldn't reach the restaurant - check your connection and try again" };
   }

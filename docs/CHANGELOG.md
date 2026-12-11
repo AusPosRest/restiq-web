@@ -5,6 +5,12 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Failed reads are sent again before a screen shows "couldn't be loaded" (#486)
+
+- Fixed: on production about 1 request in 5 to the web app was failing (500, 502 or 503), so console, till, kitchen and guest screens kept showing "... couldn't be loaded" with Retry. Every read now gets up to three more tries (after 0.15 s, 0.4 s and 0.8 s) before the screen reports a failure. Measured against the live failures: one try 43 of 200 failed, four tries 0 of 200.
+- Unchanged: writes (adding an item, taking a payment, saving a setting) are sent once, so nothing is ever applied twice. A write that fails still shows its error and can be tried again by hand.
+- Not fixed here: the cause is the Cloudflare Workers Free plan's 10 ms CPU limit per request. See `docs/KNOWN_ISSUES.md` and ADR-016.
+
 ## Unreleased - Sandbox card payments for Test-mode restaurants on the ops console (#475)
 
 - Added: the Stripe account card on a tenant's Payments tab says which Stripe the restaurant is on: "Stripe sandbox (test payments, no real money)" or "Stripe live (real money)". A Test-mode restaurant on a server without sandbox keys reads "card payments are simulated", as before. Needs restiq-backend#335.

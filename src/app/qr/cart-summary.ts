@@ -10,6 +10,7 @@
 // line-level or per-guest detail) - the full per-guest breakdown with
 // `GuestChip` attribution (Q5) is issue #68's own build, out of scope here.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { fetchRetry } from "@/lib/fetch-retry";
 
 export interface TableCartLineView {
   quantity: number;
@@ -49,7 +50,7 @@ export function summarizeCart(cart: TableCartView): CartSummary {
 async function fetchCartSummary(): Promise<CartSummary | null> {
   let response: Response;
   try {
-    response = await fetch("/qr/api/cart", { cache: "no-store" });
+    response = await fetchRetry("/qr/api/cart", { cache: "no-store" });
   } catch {
     return null;
   }

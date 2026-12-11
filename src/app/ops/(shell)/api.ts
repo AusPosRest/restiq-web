@@ -1,5 +1,6 @@
 // Typed client-side access to the console API via the /ops/api pass-through.
 import { leaveIfSessionEnded, SESSION_ENDED_MESSAGE } from "@/lib/session-ended";
+import { fetchRetry } from "@/lib/fetch-retry";
 
 export class OpsApiError extends Error {
   constructor(
@@ -14,7 +15,7 @@ export class OpsApiError extends Error {
 export async function opsApi<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`/ops/api/${path}`, {
+    res = await fetchRetry(`/ops/api/${path}`, {
       ...init,
       headers: { "content-type": "application/json", ...init?.headers },
     });

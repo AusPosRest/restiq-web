@@ -8,6 +8,7 @@
 // attribution anywhere in this API - an approved decision (SPEC open
 // question resolved "no" - shared station screen, FR-34), not an omission.
 import { leaveIfSessionEnded, SESSION_ENDED_MESSAGE } from "@/lib/session-ended";
+import { fetchRetry } from "@/lib/fetch-retry";
 
 export class KdsApiError extends Error {
   constructor(
@@ -22,7 +23,7 @@ export class KdsApiError extends Error {
 export async function kdsApi<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`/kds/api/${path}`, {
+    res = await fetchRetry(`/kds/api/${path}`, {
       ...init,
       headers: { "content-type": "application/json", ...init?.headers },
     });
