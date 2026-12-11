@@ -83,7 +83,10 @@ export function decideGuestRoute(
   // own entry point - reachable with or without a session, same as the table
   // QR entry, since it is where every kiosk order starts and where an ended
   // session lands.
-  if (/^\/qr\/t\/[^/]+\/[^/]+\/?$/.test(pathname) || /^\/qr\/kiosk\/[^/]+\/?$/.test(pathname) || pathname.startsWith("/qr/auth/")) {
+  // Bare /qr ("scan your table's QR code") is where the gate below sends a
+  // guest with no live session, so it must stay open too or the redirect
+  // loops forever (issue #489).
+  if (pathname === "/qr" || pathname === "/qr/" || /^\/qr\/t\/[^/]+\/[^/]+\/?$/.test(pathname) || /^\/qr\/kiosk\/[^/]+\/?$/.test(pathname) || pathname.startsWith("/qr/auth/")) {
     return { allow: true };
   }
   // Every other /qr/* path (menu/cart/checkout/status) gates on a live

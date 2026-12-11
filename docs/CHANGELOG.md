@@ -5,6 +5,11 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Guest ordering no longer loops when the table session has ended (#489)
+
+- Fixed: when a guest's table session had ended (bill settled, closed by staff, or timed out) and they opened the menu, cart, checkout or order status, the browser bounced between pages forever and never showed anything. They now land on the "Scan your table's QR code" page and can scan again to rejoin.
+- Unchanged: the menu, cart, checkout and order status still need a live table session.
+
 ## Unreleased - Failed reads are sent again before a screen shows "couldn't be loaded" (#486)
 
 - Fixed: on production about 1 request in 5 to the web app was failing (500, 502 or 503), so console, till, kitchen and guest screens kept showing "... couldn't be loaded" with Retry. Every read now gets up to three more tries (after 0.15 s, 0.4 s and 0.8 s) before the screen reports a failure. Measured against the live failures: one try 43 of 200 failed, four tries 0 of 200.
