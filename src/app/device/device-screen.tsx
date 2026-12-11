@@ -58,6 +58,7 @@ const INITIAL_ENROL_STATE: ScreenState = { step: "enrol", code: "", label: "", e
 
 async function submitEnrol(code: string, label: string): Promise<{ device: DeviceView } | { errorBody: ErrorBody }> {
   const trimmedLabel = label.trim();
+  // A thrown fetch (offline, dropped connection) takes the normal error path (#490).
   const res = await fetch("/device/api/enroll", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -66,7 +67,8 @@ async function submitEnrol(code: string, label: string): Promise<{ device: Devic
       hardwareKeyFingerprint: getOrCreateFingerprint(),
       ...(trimmedLabel ? { label: trimmedLabel } : {}),
     }),
-  });
+  }).catch(() => null);
+  if (!res) return { errorBody: {} };
   const body = (await res.json().catch(() => ({}))) as ErrorBody & { device?: DeviceView; tenantName?: string | null; outletName?: string | null; deviceSecret?: string };
   // restiq-backend#209: kept for the PIN pad, which proves this till with it at sign-in.
   if (res.ok && body.device && body.deviceSecret) saveDeviceSecret(body.device.id, body.deviceSecret);
