@@ -252,6 +252,14 @@ This pass reconciled the guess against it:
   the same pure helper story 3 already had, no new gating logic. A tap posts
   `placeOrder()`; while in flight the button reads "Placing order…" and is disabled to
   prevent a double-tap from this same guest queuing a second request.
+- **Confirm before sending the table's order (issue #530):** "Place order" sends the
+  whole table's cart. When the cart holds any other guest's lines, the tap first opens a
+  radix `Dialog` (`cart-place-confirm`): "Send N items for <other names> and you to the
+  kitchen?" (N = total quantity; "and you" only when this guest has lines) plus "This
+  sends everyone's items, not just yours.", with `cart-place-confirm-send` "Send order"
+  (runs the same placement) and `cart-place-confirm-cancel` "Not yet" (closes, nothing
+  sent; Escape does the same). A cart holding only this guest's lines (always the case
+  on a kiosk) places straight away as before.
 - **Success:** there is no Q6 Checkout or Q7 Order Status route on this branch yet
   (separate stories, story 6/issue #78's own sibling scope is Q7), so a placed order
   swaps Q5 for a small, un-numbered confirmation state rather than navigating into
