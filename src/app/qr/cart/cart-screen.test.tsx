@@ -305,6 +305,7 @@ describe("CartScreen - Place order (CAP-4)", () => {
     await screen.findByTestId("cart-line-l1");
 
     await userEvent.click(screen.getByTestId("cart-place-order"));
+    await userEvent.click(await screen.findByTestId("cart-place-confirm-send"));
 
     expect(await screen.findByTestId("cart-placed")).toBeTruthy();
     expect(screen.getByTestId("cart-placed-order-id").textContent).toBe("Order #44D4E5");
@@ -332,6 +333,7 @@ describe("CartScreen - Place order (CAP-4)", () => {
     await screen.findByTestId("cart-line-l1");
 
     await userEvent.click(screen.getByTestId("cart-place-order"));
+    await userEvent.click(await screen.findByTestId("cart-place-confirm-send"));
 
     expect(await screen.findByTestId("cart-session-ended")).toBeTruthy();
   });
@@ -347,6 +349,7 @@ describe("CartScreen - Place order (CAP-4)", () => {
     await screen.findByTestId("cart-line-l1");
 
     await userEvent.click(screen.getByTestId("cart-place-order"));
+    await userEvent.click(await screen.findByTestId("cart-place-confirm-send"));
 
     const error = await screen.findByTestId("cart-place-order-error");
     expect(error.textContent).toBe("No current price is configured for one of the items in this cart");
@@ -377,10 +380,66 @@ describe("CartScreen - Place order (CAP-4)", () => {
     await screen.findByTestId("cart-line-l1");
 
     await userEvent.click(screen.getByTestId("cart-place-order"));
+    await userEvent.click(await screen.findByTestId("cart-place-confirm-send"));
 
     expect(await screen.findByTestId("cart-order-placed-elsewhere")).toBeTruthy();
     expect(screen.queryByTestId("cart-place-order-error")).toBeNull();
     const track = screen.getByTestId("cart-track-order") as HTMLAnchorElement;
     expect(track.getAttribute("href")).toBe("/qr/status");
+  });
+
+  it("#530: with other guests' items in the cart, Place order asks first and sends nothing yet", async () => {
+    const fetchMock = routedFetch({
+      "GET /qr/api/cart": () => jsonResponse(200, TWO_GUEST_CART),
+      "POST /qr/api/orders": () => jsonResponse(201, PLACED_ORDER),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<CartScreen myGuestId="g1" />);
+    await screen.findByTestId("cart-line-l1");
+
+    await userEvent.click(screen.getByTestId("cart-place-order"));
+
+    const dialog = await screen.findByTestId("cart-place-confirm");
+    expect(dialog.textContent).toContain("Send 3 items for Rohan and you to the kitchen?");
+    expect(dialog.textContent).toContain("This sends everyone's items, not just yours.");
+    expect(fetchMock.mock.calls.some(([url]) => url === "/qr/api/orders")).toBe(false);
+
+    await userEvent.click(screen.getByTestId("cart-place-confirm-send"));
+    expect(await screen.findByTestId("cart-placed")).toBeTruthy();
+    expect(fetchMock.mock.calls.filter(([url]) => url === "/qr/api/orders")).toHaveLength(1);
+  });
+
+  it("#530: Not yet closes the confirm without placing", async () => {
+    const fetchMock = routedFetch({
+      "GET /qr/api/cart": () => jsonResponse(200, TWO_GUEST_CART),
+      "POST /qr/api/orders": () => jsonResponse(201, PLACED_ORDER),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<CartScreen myGuestId="g1" />);
+    await screen.findByTestId("cart-line-l1");
+
+    await userEvent.click(screen.getByTestId("cart-place-order"));
+    await userEvent.click(await screen.findByTestId("cart-place-confirm-cancel"));
+
+    await waitFor(() => expect(screen.queryByTestId("cart-place-confirm")).toBeNull());
+    expect(fetchMock.mock.calls.some(([url]) => url === "/qr/api/orders")).toBe(false);
+    expect(screen.getByTestId("cart-screen")).toBeTruthy();
+  });
+
+  it("#530: with only this guest's items, Place order sends straight away", async () => {
+    const oneGuestCart: TableCartView = { ...TWO_GUEST_CART, guests: [TWO_GUEST_CART.guests[0]], totalMinor: 68000 };
+    const fetchMock = routedFetch({
+      "GET /qr/api/cart": () => jsonResponse(200, oneGuestCart),
+      "POST /qr/api/orders": () => jsonResponse(201, PLACED_ORDER),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<CartScreen myGuestId="g1" />);
+    await screen.findByTestId("cart-line-l1");
+
+    await userEvent.click(screen.getByTestId("cart-place-order"));
+
+    expect(await screen.findByTestId("cart-placed")).toBeTruthy();
+    expect(screen.queryByTestId("cart-place-confirm")).toBeNull();
+    expect(fetchMock.mock.calls.filter(([url]) => url === "/qr/api/orders")).toHaveLength(1);
   });
 });

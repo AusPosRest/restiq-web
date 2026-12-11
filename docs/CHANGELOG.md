@@ -5,6 +5,10 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Guests confirm before sending the whole table's order (#530)
+
+- Fixed: on the guest ordering page, any guest could tap "Place order" and send everyone's items to the kitchen while friends were still choosing. When the order holds other guests' items, the page now asks first, for example "Send 5 items for Priya, Rahul and you to the kitchen? This sends everyone's items, not just yours.", with "Send order" and "Not yet". A guest whose order holds only their own items sends straight away, as before.
+
 ## Unreleased - Till: a rejected manager PIN on a discount no longer leaves the bill stuck (#529)
 
 - Fixed: a large discount needs a manager PIN, but the PIN is only checked when the bill closes. If it was wrong, the cashier saw an error after the money was already taken and "Close bill" kept failing. Now the till says the manager PIN for the discount was not accepted and offers "Re-enter manager PIN" (closes the bill straight away with the new PIN) or "Remove discount" (the full total comes back and the till shows what is still to collect). The PIN screen for a discount also says the PIN is checked when the bill is closed.

@@ -19,6 +19,7 @@
 // STATUS_ROUTE below).
 import { Minus, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
+import { Dialog } from "radix-ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { GuestApiError } from "../api-client";
@@ -140,6 +141,8 @@ function CartLoaded({
   const [actionError, setActionError] = useState<string | null>(null);
   const [placing, setPlacing] = useState(false);
   const [placeError, setPlaceError] = useState<string | null>(null);
+  // Issue #530: "Place order" sends the whole table's cart, so ask first when it holds someone else's items.
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   function runMutation(lineId: string, request: Promise<TableCartView>) {
     setActionError(null);
@@ -163,6 +166,7 @@ function CartLoaded({
   }
 
   async function handlePlaceOrder() {
+    setConfirmOpen(false);
     setPlaceError(null);
     setPlacing(true);
     try {
@@ -210,6 +214,12 @@ function CartLoaded({
   // Issue #403: an empty cart's currency is the backend's INR fallback - the menu knows the tenant's.
   const menuCurrency = useMenuCurrency(empty);
   const currency = empty ? (menuCurrency ?? cart.currency) : cart.currency;
+  const guestsWithLines = cart.guests.filter((guest) => guest.lines.length > 0);
+  const otherNames = guestsWithLines.filter((guest) => guest.guestId !== myGuestId).map((guest) => guest.guestName);
+  const mineHasLines = guestsWithLines.some((guest) => guest.guestId === myGuestId);
+  const forWhom = [...otherNames, ...(mineHasLines ? ["you"] : [])];
+  const forWhomText = forWhom.length > 1 ? `${forWhom.slice(0, -1).join(", ")} and ${forWhom[forWhom.length - 1]}` : forWhom.join("");
+  const itemCount = guestsWithLines.reduce((sum, guest) => sum + guest.lines.reduce((n, line) => n + line.quantity, 0), 0);
 
   return (
     <main data-testid="cart-screen" className="flex min-h-screen flex-1 flex-col px-6 pb-40 pt-8">
@@ -285,12 +295,47 @@ function CartLoaded({
           data-testid="cart-place-order"
           disabled={empty || placing}
           aria-disabled={empty || placing}
-          onClick={handlePlaceOrder}
+          onClick={() => (otherNames.length > 0 ? setConfirmOpen(true) : void handlePlaceOrder())}
           className="mt-3 w-full rounded-xl bg-primary px-4 py-4 text-base font-semibold text-primary-foreground transition-opacity disabled:opacity-50"
         >
           {placing ? "Placing order…" : "Place order"}
         </button>
       </div>
+
+      <Dialog.Root open={confirmOpen} onOpenChange={setConfirmOpen}>
+        {/* No Portal: a portal would render outside the .qr-theme wrapper and lose the guest theme. */}
+        <>
+          <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60" />
+          <Dialog.Content
+            data-testid="cart-place-confirm"
+            className="fixed inset-x-4 top-1/2 z-50 mx-auto max-w-sm -translate-y-1/2 rounded-xl border border-border bg-background p-6 text-foreground shadow-xl"
+          >
+            <Dialog.Title className="font-headline text-lg font-semibold">
+              Send {itemCount} {itemCount === 1 ? "item" : "items"} for {forWhomText} to the kitchen?
+            </Dialog.Title>
+            <Dialog.Description className="mt-2 text-sm text-muted-foreground">This sends everyone&apos;s items, not just yours.</Dialog.Description>
+            <div className="mt-5 flex gap-3">
+              <Dialog.Close asChild>
+                <button
+                  type="button"
+                  data-testid="cart-place-confirm-cancel"
+                  className="min-h-11 flex-1 rounded-lg border border-border px-4 py-2.5 text-sm font-medium text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  Not yet
+                </button>
+              </Dialog.Close>
+              <button
+                type="button"
+                data-testid="cart-place-confirm-send"
+                onClick={() => void handlePlaceOrder()}
+                className="min-h-11 flex-1 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                Send order
+              </button>
+            </div>
+          </Dialog.Content>
+        </>
+      </Dialog.Root>
     </main>
   );
 }
