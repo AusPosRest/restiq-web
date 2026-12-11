@@ -38,6 +38,11 @@ export function StatusScreen() {
 
   return (
     <main data-testid="qr-status" className="flex min-h-screen flex-1 flex-col px-6 pb-12 pt-8">
+      {orders.length > 0 && (
+        <Link href={MENU_ROUTE} data-testid="status-back-to-menu" className="mb-3 self-start inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+          Back to menu
+        </Link>
+      )}
       <h1 className="font-headline text-2xl font-semibold text-foreground">Your orders</h1>
 
       {poll.stale ? (

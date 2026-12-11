@@ -707,3 +707,16 @@ limit/counter, and cart notes alongside lines without notes.
   path box with a hint ("Paste the table's QR link (Owner console → Tables)."). The custom box
   also accepts a full http(s) link, keeping only its path + query; a `/qr/t/...` path opens
   as a 390x844 "Guest QR".
+
+## Guest navigation between screens (#509)
+
+- **My orders:** the menu (sticky header) and the cart (next to "Add more items") always show
+  a "My orders" text link (`guest-my-orders-link`) to `/qr/status`, so order status and, from
+  there, each order's "Request bill" stay reachable after the one-time placed confirmation,
+  a refresh or reopening the tab. It is shown even with no orders yet - the status screen has
+  its own empty state.
+- **Back to menu:** the status screen shows `status-back-to-menu` above the heading when there
+  are orders (the empty state keeps `qr-status-browse-menu`); checkout shows
+  `checkout-back-to-menu` on the bill, the settled panel and the error panel.
+- The per-order "Request bill" link on the status screen (`status-request-bill-<id>`) already
+  existed and is unchanged. All new links are `inline-flex min-h-11` (44px tap height).

@@ -214,9 +214,15 @@ function CartLoaded({
   return (
     <main data-testid="cart-screen" className="flex min-h-screen flex-1 flex-col px-6 pb-40 pt-8">
       {/* CU-22: a way back to the menu without the phone's back button. */}
-      <Link href={MENU_ROUTE} data-testid="cart-add-more" className="mb-3 self-start text-sm font-medium text-primary underline-offset-2 hover:underline">
-        ← Add more items
-      </Link>
+      <div className="mb-3 flex items-center justify-between gap-4">
+        <Link href={MENU_ROUTE} data-testid="cart-add-more" className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+          ← Add more items
+        </Link>
+        {/* Issue #509: status and the bill stay reachable after the one-time confirmation. */}
+        <Link href={STATUS_ROUTE} data-testid="guest-my-orders-link" className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+          My orders
+        </Link>
+      </div>
       <h1 className="font-headline text-2xl font-semibold text-foreground">{isKioskTab() ? "Your order" : "Your table's order"}</h1>
       {tablePin && !isKioskTab() ? (
         <p data-testid="cart-table-pin" className="mt-1 text-sm text-muted-foreground">

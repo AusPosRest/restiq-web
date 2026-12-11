@@ -156,6 +156,7 @@ describe("CartScreen", () => {
     render(<CartScreen myGuestId="g1" />);
     await screen.findByTestId("cart-guest-g1");
     expect(screen.getByTestId("cart-add-more").getAttribute("href")).toBe("/qr/menu");
+    expect(screen.getByTestId("guest-my-orders-link").getAttribute("href")).toBe("/qr/status"); // #509
     expect(screen.getByTestId("cart-tax-note").textContent).toBe("Plus applicable taxes, shown on your bill");
   });
 

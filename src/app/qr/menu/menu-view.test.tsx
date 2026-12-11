@@ -70,6 +70,7 @@ describe("MenuView", () => {
     const fetchMock = routeFetch({ "POST /qr/api/cart/lines": () => jsonResponse(201, {}) });
     render(<MenuView />);
     await screen.findByTestId("qr-menu");
+    expect(screen.getByTestId("guest-my-orders-link").getAttribute("href")).toBe("/qr/status"); // #509
 
     fireEvent.click(screen.getByTestId("qr-menu-add-i1"));
     expect((await screen.findByTestId("qr-menu-notice")).textContent).toBe("Added Paneer Tikka");

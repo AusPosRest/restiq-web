@@ -22,6 +22,7 @@
 // the backend itself places no ownership check on `payShare`'s `:guestId`
 // param (any guest may technically pay any share, or pay-all) - this UI
 // simply never exposes that button for someone else's row.
+import Link from "next/link";
 import { createContext, useContext, useEffect, useState } from "react";
 import { fetchMenuCurrency } from "../guest-currency";
 import { KioskReceipt } from "../kiosk/kiosk-pay";
@@ -232,6 +233,7 @@ function BillLoaded({
 
   return (
     <main data-testid="checkout-screen" className="flex min-h-screen flex-1 flex-col px-6 pb-12 pt-8">
+      <BackToMenuLink className="mb-3 self-start" />
       <h1 className="font-headline text-2xl font-semibold text-foreground">Your bill</h1>
       {bill.billNumber ? <p className="mt-1 text-sm text-muted-foreground">Bill #{bill.billNumber}</p> : null}
 
@@ -594,6 +596,7 @@ function SettledPanel({ bill }: Readonly<{ bill: GuestBillView }>) {
           Couldn&apos;t load the receipt - please try again.
         </p>
       )}
+      <BackToMenuLink className="mt-6" />
     </main>
   );
 }
@@ -618,7 +621,17 @@ function ErrorPanel({ onRetry }: Readonly<{ onRetry: () => void }>) {
       >
         Retry
       </button>
+      <BackToMenuLink />
     </main>
+  );
+}
+
+// Issue #509: every checkout state offers a way back to ordering.
+function BackToMenuLink({ className = "" }: Readonly<{ className?: string }>) {
+  return (
+    <Link href="/qr/menu" data-testid="checkout-back-to-menu" className={`inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${className}`}>
+      Back to menu
+    </Link>
   );
 }
 
