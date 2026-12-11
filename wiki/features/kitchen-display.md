@@ -87,6 +87,11 @@ slot established by issue #66.
     for 5s. Undo calls the same `recallTicket` the Done tab uses and
     re-polls; only the latest bump is undoable here. If the recall fails the
     bar says to use the Done tab instead.
+  - New ticket marker (issue #533): a ticket that was not in the previous
+    successful poll gets a NEW badge (`kds-ticket-<id>-new`) and a pulsing
+    ring (`motion-safe:` only, the badge stays for reduced motion) for 10s
+    (`NEW_TICKET_MS`). The first poll after the screen opens marks nothing.
+    A recalled ticket coming back counts as new. No sound.
     A ticket over `TICKET_ROW_BUDGET` (12) rows splits into cards side by
     side (#388, `splitTicketLines()` in `station-queue-state.ts`): a dish, a
     modifier and a note are one row each, a line is never split, parts are

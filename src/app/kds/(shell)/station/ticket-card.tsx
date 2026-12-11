@@ -67,6 +67,7 @@ export function TicketCard({
   ticket,
   ageingThresholdMinutes,
   nowMs,
+  isNew = false,
   pending,
   errorMessage,
   onBump,
@@ -78,6 +79,8 @@ export function TicketCard({
   ticket: TicketView;
   ageingThresholdMinutes: number;
   nowMs: number;
+  /** Issue #533: the ticket just arrived on this screen - show a NEW badge and pulse ring. */
+  isNew?: boolean;
   pending: boolean;
   errorMessage: string | null;
   onBump: () => void;
@@ -114,7 +117,7 @@ export function TicketCard({
         key={part}
         data-testid={partId}
         data-ageing={isBumped ? undefined : level}
-        className={`flex w-72 shrink-0 flex-col overflow-hidden rounded-lg border-2 bg-card ${isBumped ? BUMPED_FRAME_CLASSES : FRAME_CLASSES[level]}`}
+        className={`flex w-72 shrink-0 flex-col overflow-hidden rounded-lg border-2 bg-card ${isBumped ? BUMPED_FRAME_CLASSES : FRAME_CLASSES[level]} ${isNew ? "ring-4 ring-ticket-new motion-safe:animate-pulse" : ""}`}
       >
         {isFirst && ticket.recalled && !isBumped && (
           <div data-testid={`kds-ticket-${ticket.id}-recalled-banner`} className="bg-ticket-recalled px-3 py-1 text-center text-xs font-bold tracking-wide text-white">
@@ -127,6 +130,11 @@ export function TicketCard({
             <p data-testid={`${partId}-number`} className="font-headline text-xl font-bold text-foreground">
               {ticketDisplayNumber(ticket)}
             </p>
+            {isFirst && isNew && (
+              <span data-testid={`kds-ticket-${ticket.id}-new`} className="inline-block rounded bg-ticket-new px-1.5 py-0.5 text-xs font-bold tracking-wide text-white">
+                NEW
+              </span>
+            )}
             {total > 1 && (
               <p data-testid={`kds-ticket-${ticket.id}-part-${part}-label`} className="text-sm font-bold uppercase text-foreground">
                 {isFirst ? `${part}/${total}` : `cont. ${part}/${total}`}
