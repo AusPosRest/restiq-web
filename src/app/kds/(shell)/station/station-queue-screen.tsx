@@ -6,19 +6,24 @@
 // recomputes every card's ageing color/elapsed time between polls
 // (EXPERIENCE.md: "ageing color changes are computed client-side from
 // firedAt + thresholds between polls so urgency never waits for a fetch").
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { useKdsOutlet } from "../../kds-outlet-context";
 import { KdsHeader } from "../kds-header";
 import { Skeleton } from "../../data-states";
-import { listStations, type StationView } from "../../api";
+import { listStations, recallTicket, type StationView } from "../../api";
 import { useKdsLoad } from "../../use-kds-load";
 import { useStationQueue } from "./use-station-queue";
 import { useTicketActions } from "./use-ticket-actions";
-import { sortOldestFirst } from "./station-queue-state";
+import { sortOldestFirst, ticketDisplayNumber } from "./station-queue-state";
 import { TicketCard } from "./ticket-card";
 
 const NOW_TICK_MS = 1_000;
+/** How long the "Bumped ... Undo" bar stays up after a bump (issue #512). */
+const UNDO_BAR_MS = 5_000;
+
+/** The latest bump (undoable from here), or the fallback after a failed undo. */
+type UndoBar = { ticketId: string; label: string } | { failed: true };
 
 function useNow(): number {
   const [now, setNow] = useState(() => Date.now());
@@ -60,6 +65,23 @@ export function StationQueueScreen({ stationId }: Readonly<{ stationId: string }
   const { pendingIds, errors, bump, recall, refire } = useTicketActions(refresh);
 
   const ordered = tickets ? sortOldestFirst(tickets) : null;
+
+  // Issue #512: a bump drops the card on the next poll, so the latest bump
+  // stays undoable for a few seconds via the same recall the Done tab uses.
+  const [undoBar, setUndoBar] = useState<UndoBar | null>(null);
+  const undoTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(undoTimer.current), []);
+
+  function showUndoBar(bar: UndoBar | null) {
+    clearTimeout(undoTimer.current);
+    setUndoBar(bar);
+    if (bar) undoTimer.current = setTimeout(() => setUndoBar(null), UNDO_BAR_MS);
+  }
+
+  function undoBump(ticketId: string) {
+    showUndoBar(null);
+    recallTicket(ticketId).then(refresh, () => showUndoBar({ failed: true }));
+  }
 
   return (
     <div className="flex flex-1 flex-col">
@@ -106,11 +128,31 @@ export function StationQueueScreen({ stationId }: Readonly<{ stationId: string }
               nowMs={nowMs}
               pending={pendingIds.has(ticket.id)}
               errorMessage={errors[ticket.id] ?? null}
-              onBump={() => bump(ticket.id)}
+              onBump={() => bump(ticket.id, () => showUndoBar({ ticketId: ticket.id, label: ticketDisplayNumber(ticket) }))}
               onRecall={() => recall(ticket.id)}
               onRefire={() => refire(ticket.id)}
             />
           ))}
+        </div>
+      )}
+
+      {undoBar && (
+        <div role="status" data-testid="kds-bump-undo-bar" className="fixed inset-x-0 bottom-0 z-50 flex items-center justify-between gap-4 bg-foreground px-6 py-3 text-lg font-medium text-background">
+          {"failed" in undoBar ? (
+            <span>Couldn&apos;t undo. Use the Done tab to recall it.</span>
+          ) : (
+            <>
+              <span>Bumped {undoBar.label}</span>
+              <button
+                type="button"
+                data-testid="kds-bump-undo"
+                onClick={() => undoBump(undoBar.ticketId)}
+                className="min-h-14 rounded-md border-2 border-background px-6 font-headline text-lg font-bold uppercase"
+              >
+                Undo
+              </button>
+            </>
+          )}
         </div>
       )}
     </div>
