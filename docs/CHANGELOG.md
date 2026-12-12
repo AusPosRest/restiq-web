@@ -5,6 +5,10 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Kiosk: order status no longer says "Pay at the counter" after paying by card (#547)
+
+- Fixed: after a kiosk customer paid by card and tapped "Track your order", the order said "Pay at the counter", which sent people to queue again. It now reads "Collect when your number is called. If you have not paid yet, pay at the counter."
+
 ## Unreleased - Till: a failed add shows its message in the item sheet (#546)
 
 - Fixed: when adding an item or combo from its options sheet failed (for example the item had just sold out), the sheet stayed open and the message appeared behind the dark overlay where nobody could see it. The message now shows inside the sheet, just above the Add button, on both the order screen and the counter.
