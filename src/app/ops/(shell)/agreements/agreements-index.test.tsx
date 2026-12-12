@@ -152,6 +152,7 @@ describe("AgreementsIndex", () => {
     const publish = screen.getByTestId("agreement-publish") as HTMLButtonElement;
     await userEvent.upload(screen.getByTestId("agreement-file"), new File(["hello"], "notes.txt", { type: "text/plain" }), { applyAccept: false });
     expect(screen.getByTestId("agreement-file-error").textContent).toContain("PDF");
+    expect(screen.getByTestId("agreement-file-error").className).toContain("text-status-critical");
     expect(publish.disabled).toBe(true);
     expect(screen.queryByTestId("agreement-preview")).toBeNull();
 

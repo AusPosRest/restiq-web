@@ -61,6 +61,11 @@ export function CardReadersCard({ tenantId, outlets, stripeActive, sandbox }: Re
           Readers can be registered once the Stripe account above is active.
         </p>
       )}
+      {outlets.length === 0 && (
+        <p className="mt-2 text-xs text-muted-foreground" data-testid="card-readers-no-outlets">
+          Add an outlet first.
+        </p>
+      )}
 
       <div className="mt-4">
         {failed ? (
@@ -251,16 +256,19 @@ function RegisterReaderDialog({
               <p id="register-reader-code-hint" className="mt-1 text-xs text-muted-foreground">
                 Shown on the reader: Settings → Generate pairing code
               </p>
-              <label className="mt-2 flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  data-testid="register-reader-simulated"
-                  checked={form.simulated}
-                  onChange={(event) => set({ simulated: event.target.checked })}
-                  className="size-4 rounded border-border focus-visible:ring-2 focus-visible:ring-ring"
-                />
-                Use a simulated reader (sandbox)
-              </label>
+              {/* Simulated readers exist only on the Stripe sandbox, so a live account never offers one. */}
+              {sandbox && (
+                <label className="mt-2 flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    data-testid="register-reader-simulated"
+                    checked={form.simulated}
+                    onChange={(event) => set({ simulated: event.target.checked })}
+                    className="size-4 rounded border-border focus-visible:ring-2 focus-visible:ring-ring"
+                  />
+                  Use a simulated reader (sandbox)
+                </label>
+              )}
             </div>
 
             {form.needsAddress && (

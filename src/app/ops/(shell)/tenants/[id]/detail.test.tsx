@@ -239,6 +239,15 @@ describe("TenantDetailPage lifecycle actions", () => {
     expect(screen.getByTestId("tenant-mode-text").textContent).toBe("Taking real payments since 5 Jan 2026.");
   });
 
+  it("shows Required under a business detail that was cleared (#553)", async () => {
+    renderPage(tenantDetail());
+    await screen.findByTestId("tenant-detail");
+    expect(screen.queryByTestId("basics-contact-phone-error")).toBeNull();
+    await userEvent.clear(screen.getByTestId("basics-contact-phone"));
+    expect(screen.getByTestId("basics-contact-phone-error").textContent).toBe("Required");
+    expect(screen.getByTestId("basics-contact-phone").getAttribute("aria-invalid")).toBe("true");
+  });
+
   // restiq-backend#213: Test / Live mode - badge, confirmation with reason + checkbox, and the API's refusal surfaced.
   describe("Test / Live mode", () => {
     it("badges a Test tenant and switches it to Live after the confirmation", async () => {
@@ -278,6 +287,8 @@ describe("TenantDetailPage lifecycle actions", () => {
       await userEvent.click(screen.getByTestId("confirm-checkbox"));
       await userEvent.click(screen.getByTestId("confirm-submit"));
       expect((await screen.findByTestId("toast-error")).textContent).toContain("real sales");
+      // The dialog stays open with the reason kept so the operator can retry.
+      expect((screen.getByTestId("confirm-reason") as HTMLTextAreaElement).value).toBe("Demo");
     });
   });
 });

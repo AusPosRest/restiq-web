@@ -25,13 +25,28 @@ function Field({
   label,
   value,
   onChange,
-}: Readonly<{ id: string; label: string; value: string; onChange: (value: string) => void }>) {
+  required = false,
+}: Readonly<{ id: string; label: string; value: string; onChange: (value: string) => void; required?: boolean }>) {
+  const missing = required && value.trim() === "";
   return (
     <div>
       <label htmlFor={id} className="font-label mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
         {label}
       </label>
-      <input id={id} data-testid={id} value={value} onChange={(event) => onChange(event.target.value)} className={FIELD_CLASSES} />
+      <input
+        id={id}
+        data-testid={id}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        aria-invalid={missing || undefined}
+        aria-describedby={missing ? `${id}-error` : undefined}
+        className={FIELD_CLASSES}
+      />
+      {missing && (
+        <p id={`${id}-error`} data-testid={`${id}-error`} className="mt-1 text-xs text-status-critical">
+          Required
+        </p>
+      )}
     </div>
   );
 }
@@ -126,21 +141,30 @@ export function OverviewTab({ detail, onMutated }: Readonly<TabProps>) {
       >
         <h2 className="font-headline text-lg font-semibold">Business details</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <Field id="basics-name" label="Company name" value={form.name} onChange={(name) => setForm({ ...form, name })} />
+          <Field
+            id="basics-name"
+            required={tenant.name !== ""}
+            label="Company name"
+            value={form.name}
+            onChange={(name) => setForm({ ...form, name })}
+          />
           <Field
             id="basics-contact-name"
+            required={tenant.contactName !== ""}
             label="Contact name"
             value={form.contactName}
             onChange={(contactName) => setForm({ ...form, contactName })}
           />
           <Field
             id="basics-contact-email"
+            required={tenant.contactEmail !== ""}
             label="Contact email"
             value={form.contactEmail}
             onChange={(contactEmail) => setForm({ ...form, contactEmail })}
           />
           <Field
             id="basics-contact-phone"
+            required={tenant.contactPhone !== ""}
             label="Contact phone"
             value={form.contactPhone}
             onChange={(contactPhone) => setForm({ ...form, contactPhone })}
@@ -148,6 +172,7 @@ export function OverviewTab({ detail, onMutated }: Readonly<TabProps>) {
           <div className="sm:col-span-2">
             <Field
               id="basics-address"
+            required={tenant.registeredAddress !== ""}
               label="Registered address"
               value={form.registeredAddress}
               onChange={(registeredAddress) => setForm({ ...form, registeredAddress })}

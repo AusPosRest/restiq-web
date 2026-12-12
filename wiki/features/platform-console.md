@@ -176,3 +176,7 @@ An operator can open one restaurant's owner console for support, without the own
 - **Ends:** after 1 hour, when the operator exits service mode in the owner tab, or when they sign out of the Platform Console (enforced by the API).
 
 - **Address that does not answer (issue #451):** before posting the code, the console probes the restaurant's address (`fetch` in `no-cors` mode, 4 s). If it cannot be reached (no DNS or certificate, as on dev unless the address is set up by hand), the code is posted to the console's own `/admin/auth/service` instead.
+
+## Small fixes (issue #553, 2026-12-12)
+
+- A failed Switch to Live/Test keeps the dialog open with the reason kept; a cleared Business details field shows "Required"; Card readers says "Add an outlet first" when there are no outlets and offers a simulated reader only on the Stripe sandbox (`view.mode === "test"`); the Devices table names types in words (`DEVICE_TYPE_LABELS`); the Generate code drawer's labels are linked to their selects; Agreements and Mail inbox errors use `status-critical` (the only status red in `.ops-theme`).
