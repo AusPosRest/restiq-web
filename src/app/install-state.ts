@@ -19,7 +19,9 @@ export function installMode(env: InstallEnv): InstallMode {
   // pages (/qr/...) are diners' phones, and / is the public marketing page
   // (issue #262) - never ask those visitors to install the POS. The till and
   // kitchen screens keep their bottom edge for TOTAL and Charge (issue #373).
-  if (env.standalone || env.dismissed || env.path === "/" || /^\/(qr|pos|kds)(\/|$)/.test(env.path)) return null;
+  // The operator console runs on staff laptops and /demo is a showcase page;
+  // the bar would only cover their bottom edge (issue #554).
+  if (env.standalone || env.dismissed || env.path === "/" || /^\/(qr|pos|kds|ops|demo)(\/|$)/.test(env.path)) return null;
   if (env.ios) return "ios";
   return env.promptReady ? "prompt" : null;
 }

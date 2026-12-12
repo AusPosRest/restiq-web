@@ -5,6 +5,11 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Install bar stays off the operator console and demo page (#554)
+
+- Fixed: the "install this app" bar no longer pops up on the operator console or the demo page, where it covered the bottom of the screen.
+- Fixed: the bar's close (X) button is now a full-size 44px tap target, so it is easy to hit on a phone.
+
 ## Unreleased - Till refund: "By item" shows what was already refunded (#560)
 
 - Fixed: when part of a bill was already refunded, the "By item" refund screen now says how much was refunded and how much is left, and will not let staff continue when the items they pick come to more than what is left. Before, staff only found out after the manager had typed their PIN.
