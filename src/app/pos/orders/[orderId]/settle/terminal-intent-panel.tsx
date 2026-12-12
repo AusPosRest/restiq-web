@@ -4,7 +4,8 @@
 // #188): waiting (amount, countdown, Cancel), checking (the clock ran out
 // but the server hasn't said expired yet - ADR-011 means it may still
 // succeed), approved (Done returns to the keypad), or declined / timed out /
-// cancelled (Try again). Phase logic is electronic-tender-state.ts's
+// cancelled (Try again; the last two say the card was not charged,
+// restiq-web#569). Phase logic is electronic-tender-state.ts's
 // intentPanelPhase; only the rendering lives here.
 //
 // Stripe reader intents (restiq-web#429) add: "Tap, insert or swipe on
@@ -54,6 +55,8 @@ export function TerminalIntentPanel({ intent, currency, busy, onCancel, onDismis
       <p data-testid="intent-status" role="status" className={`text-sm ${phase === "retry" ? "text-status-alert" : "text-muted-foreground"}`}>
         {phase === "checking" ? "Checking with the terminal…" : INTENT_STATUS_LABEL[intent.status]}
         {phase === "retry" && intent.failureReason === "declined" ? " - the card was declined" : ""}
+        {/* restiq-web#569: a timeout or a cancel stops the payment (on a Stripe reader, at Stripe first), so no money was taken. */}
+        {phase === "retry" && (intent.status === "expired" || intent.status === "cancelled") ? ". The card was not charged - you can try again." : ""}
       </p>
 
       {failure && (
