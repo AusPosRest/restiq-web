@@ -1460,3 +1460,11 @@ mocked-fetch component tests (`reports.test.tsx`,
 - **Leaving:** the bar's button and the sidebar's (relabelled) Sign out post to `/admin/auth/logout`. For an `svc: true` token it skips the API logout (that would end the owner's sessions), clears the cookie and shows "Service mode ended. You can close this tab."
 
 - **Finishing setup later (issue #557):** until the restaurant is live, the Dashboard shows "Finish setting up (N of 5 done)" with **Continue setup** (`dashboard-setup-banner`, `dashboard/setup-banner.tsx`, one extra `GET checklist`), and every checklist step link carries `?from=setup` so Outlet details, Floor plan, Devices and Staff show **Back to setup** (`back-to-setup-link`, `(shell)/back-to-setup-link.tsx`).
+
+## Phone tables, quick date ranges, switches, plain words (issue #572)
+
+- **Staff on a phone:** below 640px Email and the POS PIN column step aside; the PIN status shows under the name (`staff-pin-status-phone-<id>`) and Reset PIN / Revoke access stack, so the actions fit at 390px. The "Swipe the table sideways" hint (`staff-scroll-hint`) shows only when the Outlets column appears (more than one outlet).
+- **Devices on a phone:** below 640px App Version and Last Seen step aside, with the same scroll hint (`devices-scroll-hint`).
+- **Reports date range:** Payments and Top items have **Today**, **Yesterday**, **Last 7 days** (counts today) and **This month** buttons (`report-range-today`, `-yesterday`, `-7d`, `-month`) above the From/To inputs. They set both dates in the outlet's time zone (`quickRange` in `reports/date-range-filter.tsx`).
+- **Switches:** the menu "Available" switch and the Capabilities switch keep their small track but the button is at least 44px tall, and the state is in words: "Available" / "Sold out" under the menu switch (`item-86-state-<id>`), "On" / "Off" beside the capability switch (`capability-state-<key>`).
+- **Plain words:** a tax number already on file elsewhere says "Already registered to another business"; the checklist step reads "Add your staff"; the menu import button reads "Add to menu".

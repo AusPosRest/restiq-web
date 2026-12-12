@@ -68,17 +68,25 @@ export function StaffTable({
     );
   }
 
+  // PE-27: on a phone Email and the POS PIN column step aside (and the PIN buttons stack) so the actions fit.
   return (
+    <>
+    {/* The Outlets column can still push a phone past its width. */}
+    {showOutlets && (
+      <p className="mb-2 text-xs text-muted-foreground sm:hidden" data-testid="staff-scroll-hint">
+        Swipe the table sideways to see every column.
+      </p>
+    )}
     <div className="overflow-x-auto rounded-lg border border-border/40 bg-card">
       <table className="w-full text-sm" data-testid="staff-table">
         <thead>
           <tr className="h-12 border-b border-border/40">
-            <th className="font-label px-4 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Name</th>
-            <th className="font-label px-4 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Email</th>
-            <th className="font-label px-4 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">System Role</th>
-            {showOutlets && <th className="font-label px-4 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Outlets</th>}
-            <th className="font-label px-4 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">POS PIN</th>
-            <th className="font-label px-4 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Actions</th>
+            <th className="font-label px-2 text-left sm:px-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Name</th>
+            <th className="font-label hidden px-4 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground sm:table-cell">Email</th>
+            <th className="font-label px-2 text-left sm:px-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">System Role</th>
+            {showOutlets && <th className="font-label px-2 text-left sm:px-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Outlets</th>}
+            <th className="font-label hidden px-4 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground sm:table-cell">POS PIN</th>
+            <th className="font-label px-2 text-left sm:px-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -87,9 +95,18 @@ export function StaffTable({
             return (
               <Fragment key={member.id}>
                 <tr data-testid={`staff-row-${member.id}`} className="h-14 border-b border-border/20 last:border-b-0">
-                  <td className="px-4 font-medium">{staffFullName(member)}</td>
-                  <td className="px-4 text-muted-foreground">{member.email}</td>
-                  <td className="px-4">
+                  <td className="px-2 font-medium sm:px-4">
+                    {staffFullName(member)}
+                    {/* On a phone the POS PIN column steps aside; its status sits under the name instead. */}
+                    <span
+                      data-testid={`staff-pin-status-phone-${member.id}`}
+                      className={`font-label mt-1 flex w-fit items-center rounded-[6px] border px-2 py-0.5 text-xs font-semibold uppercase tracking-wider sm:hidden ${PIN_STATUS_STYLES[member.pinStatus]}`}
+                    >
+                      {PIN_STATUS_LABELS[member.pinStatus]}
+                    </span>
+                  </td>
+                  <td className="hidden px-4 text-muted-foreground sm:table-cell">{member.email}</td>
+                  <td className="px-2 sm:px-4">
                     <label className="sr-only" htmlFor={`staff-role-${member.id}`}>
                       {staffFullName(member)}&apos;s role
                     </label>
@@ -109,7 +126,7 @@ export function StaffTable({
                     </select>
                   </td>
                   {showOutlets && (
-                    <td className="px-4">
+                    <td className="px-2 sm:px-4">
                       <button
                         type="button"
                         data-testid={`staff-outlets-${member.id}`}
@@ -121,7 +138,7 @@ export function StaffTable({
                       </button>
                     </td>
                   )}
-                  <td className="px-4">
+                  <td className="hidden px-4 sm:table-cell">
                     <span
                       data-testid={`staff-pin-status-${member.id}`}
                       className={`font-label inline-flex items-center rounded-[6px] border px-2 py-0.5 text-xs font-semibold uppercase tracking-wider ${PIN_STATUS_STYLES[member.pinStatus]}`}
@@ -129,9 +146,9 @@ export function StaffTable({
                       {PIN_STATUS_LABELS[member.pinStatus]}
                     </span>
                   </td>
-                  <td className="px-4">
+                  <td className="px-2 py-2 sm:px-4">
                     {member.pinStatus === "active" ? (
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-2">
                         {/* PINs are stored hashed, so an existing one can't be shown - Reset issues a new one, shown once (#204). */}
                         <Button
                           variant="secondary"
@@ -175,5 +192,6 @@ export function StaffTable({
       </table>
       <PaginationControls pager={pager} testId="staff-pagination" />
     </div>
+    </>
   );
 }

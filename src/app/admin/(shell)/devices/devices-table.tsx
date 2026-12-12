@@ -72,7 +72,12 @@ export function DevicesTable({ devices, onRemove }: Readonly<DevicesTableProps>)
     );
   }
 
+  // PE-27: on a phone App Version and Last Seen step aside so Remove stays closer to view.
   return (
+    <>
+    <p className="mb-2 text-xs text-muted-foreground sm:hidden" data-testid="devices-scroll-hint">
+      Swipe the table sideways to see every column.
+    </p>
     <div className="overflow-x-auto rounded-lg border border-border/40 bg-card">
       <table className="w-full text-sm" data-testid="devices-table">
         <thead>
@@ -80,8 +85,8 @@ export function DevicesTable({ devices, onRemove }: Readonly<DevicesTableProps>)
             <th className="font-label px-4 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Device Name</th>
             <th className="font-label px-4 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Type</th>
             <th className="font-label px-4 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Role</th>
-            <th className="font-label px-4 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">App Version</th>
-            <th className="font-label px-4 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Last Seen</th>
+            <th className="font-label hidden px-4 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground sm:table-cell">App Version</th>
+            <th className="font-label hidden px-4 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground sm:table-cell">Last Seen</th>
             <th className="font-label px-4 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Status</th>
             <th className="font-label px-4 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               <span className="sr-only">Open</span>
@@ -107,8 +112,8 @@ export function DevicesTable({ devices, onRemove }: Readonly<DevicesTableProps>)
                   </span>
                 )}
               </td>
-              <td className="px-4 text-muted-foreground">{device.appVersion ?? "-"}</td>
-              <td className="px-4 text-muted-foreground">{formatLastSeen(device.lastContactAt, now)}</td>
+              <td className="hidden px-4 text-muted-foreground sm:table-cell">{device.appVersion ?? "-"}</td>
+              <td className="hidden px-4 text-muted-foreground sm:table-cell">{formatLastSeen(device.lastContactAt, now)}</td>
               <td className="px-4">
                 <span
                   data-testid={`device-status-${device.id}`}
@@ -167,6 +172,7 @@ export function DevicesTable({ devices, onRemove }: Readonly<DevicesTableProps>)
       <PaginationControls pager={pager} testId="devices-pagination" />
       {qrFor && <DeviceQrDialog key={qrFor.id} device={qrFor} onClose={() => setQrFor(null)} />}
     </div>
+    </>
   );
 }
 

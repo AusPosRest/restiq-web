@@ -1,7 +1,7 @@
 "use client";
 
 // T3 Menu Import review (CAP-3) - dropzone, extraction review, single commit.
-// Nothing reaches the live menu before "Commit menu": upload only creates a
+// Nothing reaches the live menu before "Add to menu": upload only creates a
 // draft, per-field edits PATCH that same draft, and commit is the one write
 // that turns it into real menu items (and, server-side, completes the
 // go-live checklist's menu_import step).
@@ -478,7 +478,7 @@ export function MenuImport({
           title={commitEnabled ? undefined : "Review every item before adding it to your menu."}
           onClick={() => void handleCommit()}
         >
-          {phase === "committing" ? "Adding to your menu..." : "Commit menu"}
+          {phase === "committing" ? "Adding to your menu..." : "Add to menu"}
         </Button>
       </div>
 

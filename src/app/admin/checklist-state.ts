@@ -50,7 +50,7 @@ export const STEP_META: Record<ChecklistStepKey, StepMeta> = {
     href: "/admin/devices?from=setup",
   },
   staff: {
-    label: "Invite your staff",
+    label: "Add your staff",
     description: "Add your team and assign roles.",
     action: "link",
     href: "/admin/staff?from=setup",

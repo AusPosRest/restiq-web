@@ -84,7 +84,7 @@ function TaxRegistrationForm({ initial }: Readonly<{ initial: TaxRegistrationDra
       pushToast({ kind: "success", message: "Tax registration saved." });
     } catch (error) {
       if (error instanceof AdminApiError && error.status === 409) {
-        setRegistrationNumberConflict("Already used by another tenant");
+        setRegistrationNumberConflict("Already registered to another business");
       } else if (error instanceof AdminApiError && error.status >= 400 && error.status < 500 && error.message !== ADMIN_API_FAILED_MESSAGE) {
         // #545: the server said what's wrong - show that, not a generic "try again".
         setSaveError(error.message);
