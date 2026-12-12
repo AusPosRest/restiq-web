@@ -5,6 +5,13 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Till: one name per thing (#568)
+
+- Fixed: after payment the counter said "Print invoice" while the table bill said "Print receipt". Both now say "Print receipt". "Print bill" before paying is unchanged.
+- Fixed: money taken outside RESTIQ showed as "Other" on the pay button but "External" in the Payments list and the refund screen. All three now say "Other".
+- Fixed: the bill showed "Draft" or "Finalized" while the screen said "Paid". It now shows "Open" until the bill is paid, then "Paid".
+- Fixed: reopening the discount window on a bill that already had a discount said "Add discount" and showed 0%. It now says "Change discount" and shows the discount and reason already given.
+
 ## Unreleased - Till on phones: open orders, last item added, sync issues (#567)
 
 - Fixed: on a phone the Resume and Take over buttons on Open orders were off the side of the screen and small. They are now the first thing in each row and full size.

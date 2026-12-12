@@ -25,7 +25,7 @@ import { formatMinor } from "../shift/shift-state";
 import { LoadErrorPanel, Skeleton } from "../status/data-states";
 import { DATE_LOCALE } from "@/lib/datetime";
 
-const METHOD_LABEL: Record<string, string> = { ...TENDER_METHOD_LABEL, external: "External" };
+const METHOD_LABEL: Record<string, string> = { ...TENDER_METHOD_LABEL, external: "Other" };
 const TH = "font-label px-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground";
 
 export function methodLabel(method: string): string {

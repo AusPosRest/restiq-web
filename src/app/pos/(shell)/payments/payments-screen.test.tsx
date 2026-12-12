@@ -50,7 +50,7 @@ describe("PaymentsScreen", () => {
     expect(await screen.findByTestId("pos-payments-content")).toBeTruthy();
     expect(screen.getByTestId("pos-payments-summary").textContent).toBe("3 payments · ₹420.00 · 16 Sept 2026");
     expect(screen.getByTestId("pos-payments-total-cash").textContent).toContain("₹210.00");
-    expect(screen.getByTestId("pos-payments-total-external").textContent).toContain("External");
+    expect(screen.getByTestId("pos-payments-total-external").textContent).toContain("Other");
 
     const rows = screen.getAllByTestId(/^pos-payment-row-/).map((row) => row.getAttribute("data-testid"));
     expect(rows).toEqual(["pos-payment-row-t3", "pos-payment-row-t2", "pos-payment-row-t1"]);
