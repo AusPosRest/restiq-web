@@ -105,6 +105,19 @@ describe("OpenOrdersScreen", () => {
     expect(screen.queryByTestId("open-order-take-over-order-1")).toBeNull();
   });
 
+  it("puts the action column first with full-size buttons so it is on screen on a phone (restiq-web#567)", async () => {
+    stubFetch(() => jsonResponse([order({ id: "order-1", ownerId: CURRENT_STAFF_ID }), order({ id: "order-2", ownerId: "staff-priya" })]));
+    render(<OpenOrdersScreen outletId="outlet-1" currentStaffId={CURRENT_STAFF_ID} />);
+    await waitFor(() => expect(screen.getByTestId("open-orders")).toBeTruthy());
+
+    const resume = screen.getByTestId("open-order-resume-order-1");
+    const takeOver = screen.getByTestId("open-order-take-over-order-2");
+    expect(screen.getByTestId("open-order-order-1").firstElementChild?.contains(resume)).toBe(true);
+    expect(screen.getByTestId("open-order-order-2").firstElementChild?.contains(takeOver)).toBe(true);
+    expect(resume.className).toContain("min-h-11");
+    expect(takeOver.className).toContain("min-h-11");
+  });
+
   it("shows Take over, not Resume, for someone else's order", async () => {
     stubFetch(() => jsonResponse([order({ id: "order-1", ownerId: "staff-priya" })]));
     render(<OpenOrdersScreen outletId="outlet-1" currentStaffId={CURRENT_STAFF_ID} />);

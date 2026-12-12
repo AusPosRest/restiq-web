@@ -78,8 +78,6 @@ export function SyncIssuesScreen() {
               <tr className="h-10 border-b border-border/40">
                 <th className={TH}>Time</th>
                 <th className={TH}>Source</th>
-                <th className={TH}>Type</th>
-                <th className={TH}>Code</th>
                 <th className={TH}>Message</th>
                 <th className={TH}>
                   <span className="sr-only">Actions</span>
@@ -91,16 +89,25 @@ export function SyncIssuesScreen() {
                 <tr key={item.opId} className="h-11 border-b border-border/20" data-testid={`pos-sync-issue-row-${item.opId}`}>
                   <td className="px-3 tabular-nums text-muted-foreground">{formatDateTime(item.at)}</td>
                   <td className="px-3">{SOURCE_LABEL[item.source]}</td>
-                  <td className="px-3 font-mono text-xs">{item.type}</td>
-                  <td className="px-3 font-mono text-xs">{item.code}</td>
-                  <td className="px-3">{item.message}</td>
+                  <td className="px-3 py-2">
+                    {item.message}
+                    <details data-testid={`pos-sync-issue-details-${item.opId}`} className="mt-1 text-xs text-muted-foreground">
+                      <summary className="cursor-pointer">Details</summary>
+                      <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-2">
+                        <dt>Type</dt>
+                        <dd className="font-mono">{item.type}</dd>
+                        <dt>Code</dt>
+                        <dd className="font-mono">{item.code}</dd>
+                      </dl>
+                    </details>
+                  </td>
                   <td className="px-3 text-right">
                     <button
                       type="button"
                       data-testid={`pos-sync-issue-acknowledge-${item.opId}`}
                       disabled={pending !== null}
                       onClick={() => void acknowledge(item.opId)}
-                      className="rounded-lg border border-primary/50 px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                      className="min-h-11 rounded-lg border border-primary/50 px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                     >
                       {pending === item.opId ? "Acknowledging…" : "Acknowledge"}
                     </button>

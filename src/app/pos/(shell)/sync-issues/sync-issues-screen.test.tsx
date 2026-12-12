@@ -36,6 +36,17 @@ describe("SyncIssuesScreen (W3)", () => {
     expect(screen.getByTestId("pos-sync-issue-row-op-2").textContent).toContain("Never synced");
   });
 
+  it("keeps the message visible and folds type and code into Details, with a full-size Acknowledge (restiq-web#567)", async () => {
+    stubFetch(() => json(200, { items: ITEMS }));
+    render(<SyncIssuesScreen />);
+    const details = await screen.findByTestId("pos-sync-issue-details-op-1");
+    expect(details.tagName).toBe("DETAILS");
+    expect(details.textContent).toContain("order.line_added");
+    expect(details.textContent).toContain("not_found");
+    expect(details.textContent).not.toContain("Item no longer exists");
+    expect(screen.getByTestId("pos-sync-issue-acknowledge-op-1").className).toContain("min-h-11");
+  });
+
   it("acknowledges an issue and removes it from the list", async () => {
     const fetchMock = stubFetch((url) => (url.endsWith("/acknowledge") ? json(204, null) : json(200, { items: ITEMS })));
     render(<SyncIssuesScreen />);

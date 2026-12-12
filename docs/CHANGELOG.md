@@ -5,6 +5,12 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Till on phones: open orders, last item added, sync issues (#567)
+
+- Fixed: on a phone the Resume and Take over buttons on Open orders were off the side of the screen and small. They are now the first thing in each row and full size.
+- Fixed: on a phone the order screen only said how many items were on the order, so a wrong tap was easy to miss. The bar at the bottom now also shows the item just added, for example "Added: Butter chicken".
+- Fixed: Sync issues showed technical type and code text next to each message. These now sit under "Details", the message stays in view, and the Acknowledge button is full size.
+
 ## Unreleased - Owner setup: a reminder on the Dashboard and a way back to setup (#557)
 
 - Fixed: an owner who left setup half-done and signed in later landed on the Dashboard with nothing telling them to finish. Until the restaurant is live, the Dashboard now shows "Finish setting up (3 of 5 done)" with a "Continue setup" link.
