@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatClockSkew, formatLag } from "./format";
+import { formatAge, formatClockSkew, formatLag } from "./format";
 
 describe("formatLag", () => {
   it("shows 'just now' under a minute", () => {
@@ -27,5 +27,14 @@ describe("formatClockSkew", () => {
     expect(formatClockSkew(38)).toBe("+38s");
     expect(formatClockSkew(-1)).toBe("-1s");
     expect(formatClockSkew(0)).toBe("0s");
+  });
+});
+
+describe("formatAge (#570)", () => {
+  it("counts seconds, then minutes, then hours", () => {
+    expect(formatAge(42)).toBe("42s ago");
+    expect(formatAge(60)).toBe("1 min ago");
+    expect(formatAge(1843)).toBe("30 min ago");
+    expect(formatAge(7200)).toBe("2 h ago");
   });
 });

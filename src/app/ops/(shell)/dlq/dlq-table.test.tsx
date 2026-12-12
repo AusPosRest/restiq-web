@@ -86,6 +86,17 @@ describe("DlqTable", () => {
     expect(screen.getByTestId("dlq-count").textContent).toContain("1");
   });
 
+  it("shows the rejection text on a second line, not only on hover, and says Failed syncs (#570)", async () => {
+    const row = deadLetter({});
+    renderTable([row]);
+    expect((await screen.findByTestId(`dlq-row-${row.id}-reason-text`)).textContent).toBe("Clock skew exceeds 120s - device clock is 4m ahead");
+    expect(screen.getByTestId(`dlq-row-${row.id}-reason`).getAttribute("title")).toBeNull();
+    await userEvent.click(screen.getByTestId(`dlq-replay-${row.id}`));
+    const dialog = screen.getByTestId("confirm-dialog");
+    expect(dialog.textContent).toContain("Changes that were already applied are skipped, never applied twice.");
+    expect(dialog.textContent).not.toMatch(/ledger|dead-letter/i);
+  });
+
   it("shows the true-empty state with no filters active", async () => {
     renderTable([]);
     expect(await screen.findByTestId("dlq-empty")).toBeTruthy();

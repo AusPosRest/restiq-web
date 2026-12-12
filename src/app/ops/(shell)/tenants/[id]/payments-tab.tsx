@@ -3,7 +3,7 @@
 // Stripe payments for one restaurant (#425, restiq-backend#282): connect progress and the
 // onboarding link (stripe-account-card.tsx), which methods the POS accepts, and the platform
 // fee. The save is audited, so it goes through the reason dialog.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { opsApi, OpsApiError, PaymentMethod, PaymentsView, StripeLink } from "../../api";
 import { ConfirmReasonDialog } from "../../confirm-reason-dialog";
@@ -62,6 +62,15 @@ function PaymentsBody({
   const [confirming, setConfirming] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+
+  // Back from "Continue on Stripe" in another tab: show the status Stripe has now (#570).
+  useEffect(() => {
+    function onVisible() {
+      if (document.visibilityState === "visible" && !saving) reload();
+    }
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [reload, saving]);
 
   const patch = validatePaymentsForm(form);
   const formError = "error" in patch ? patch.error : null;

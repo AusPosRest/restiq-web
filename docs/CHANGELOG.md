@@ -5,6 +5,12 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Operator console: Sync Health age, Stripe status refresh, Failed syncs wording (#570)
+
+- Fixed: Sync Health no longer counts "Updated 1843s ago" forever. A check that finds nothing new resets the time, the age reads in seconds, minutes or hours, and when checking stops working it says "Updating paused" with a Retry button.
+- Fixed: after "Continue on Stripe", coming back to the console tab shows the restaurant's current Stripe status without reloading the page.
+- Fixed: the Failed syncs screen and the device revoke warning use the words "Failed syncs" instead of "Dead-Letter Queue", explain replay in plain words, and show why each sync was rejected right in the table.
+
 ## Unreleased - Guest ordering: re-scanning the table QR continues your order; greyed buttons say why (#571)
 
 - Fixed: a guest who scanned the table QR again was asked for their name and the table PIN all over again. If the phone already joined that same table, the page now shows a "Continue your order" button that goes straight back to the menu.
