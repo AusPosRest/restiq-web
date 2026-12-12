@@ -489,6 +489,11 @@ device" stays in the header for both. Default tab: Devices. Test:
   - **Delete a table:** a trash button per list row
     (`floor-plan-list-delete-*`), confirmed via the same `ConfirmReasonDialog`
     pattern as floor delete, `DELETE`s `.../tables/:tableId`.
+  - **No reason on floor/table delete (issue #561):** both confirms pass
+    `reasonRequired={false}`, so no reason field shows and Delete is enabled
+    at once (the endpoints never stored it). Where a reason is kept (staff
+    role change/revoke, device remove) the field shows "Type a reason to
+    continue" while empty and a caller-specific `placeholder`.
   - **api.ts:** added `updateFloor`, `deleteFloor`, `deleteTable`; widened
     `UpdateTableInput` with `label`/`shape` - all additive, next to the
     existing floor-plan helpers.

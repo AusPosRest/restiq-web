@@ -376,6 +376,7 @@ function FloorPlanEditor({ outletId, initial, onReload }: Readonly<{ outletId: s
             return floor ? `"${floor.name}" will be removed from this outlet's floor plan.` : "";
           })()}
           verb="Delete floor"
+          reasonRequired={false}
           busy={floorDeleteBusy}
           onCancel={() => setFloorPendingDeleteId(null)}
           onConfirm={() => void handleConfirmFloorDelete()}
@@ -389,6 +390,7 @@ function FloorPlanEditor({ outletId, initial, onReload }: Readonly<{ outletId: s
             return table ? `"${table.label}" will be removed from the floor plan.` : "";
           })()}
           verb="Delete table"
+          reasonRequired={false}
           busy={tableDeleteBusy}
           onCancel={() => setTablePendingDeleteId(null)}
           onConfirm={() => void handleConfirmTableDelete()}
