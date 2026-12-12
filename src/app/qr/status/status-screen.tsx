@@ -69,7 +69,10 @@ function OrderCard({ order, number }: Readonly<{ order: GuestOrderStatusView; nu
               {order.tokenNumber}
             </span>
           </p>
-          <p className="mt-1 text-sm text-muted-foreground">Pay at the counter</p>
+          {/* The status feed has no paid flag (issue #547), so this must be true for a card-paid and an unpaid order alike. */}
+          <p data-testid={`status-order-collect-${order.orderId}`} className="mt-1 text-sm text-muted-foreground">
+            Collect when your number is called. If you have not paid yet, pay at the counter.
+          </p>
         </>
       ) : (
         <p data-testid={`status-order-id-${order.orderId}`} className="text-sm font-semibold text-foreground">

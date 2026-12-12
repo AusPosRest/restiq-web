@@ -622,6 +622,10 @@ This pass reconciled the guess against it:
   readable after that. "Print receipt" portals a thermal `KioskReceipt` into
   `#kiosk-receipt-tray` under the kiosk hardware (KioskFrame), revealed by the
   `kiosk-receipt-feed` keyframes (globals.css); reprints re-key it.
+- **Kiosk order status (#547):** a token order's card on `/qr/status` reads
+  "Collect when your number is called. If you have not paid yet, pay at the
+  counter." (`status-order-collect-<orderId>`). The status feed carries no paid
+  flag, so it no longer says a bare "Pay at the counter" after a card payment.
 - **Kiosk menu + photos (issue #218):** `qr/menu/menu-view.tsx` renders a
   vertical category rail and a 2-column photo grid on a kiosk tab
   (`data-layout="kiosk"`), the list elsewhere. Each item shows `photoUrl`

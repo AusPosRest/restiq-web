@@ -71,7 +71,19 @@ describe("StatusScreen", () => {
 
     expect(screen.getByTestId(`status-order-id-${kiosk.orderId}`).textContent).toBe("Order 42");
     expect(screen.getByTestId(`status-order-token-${kiosk.orderId}`).textContent).toBe("42");
-    expect(screen.getByText("Pay at the counter")).toBeTruthy();
+    // #547: true whether the guest paid by card at the kiosk or not - never a bare "Pay at the counter".
+    expect(screen.getByTestId(`status-order-collect-${kiosk.orderId}`).textContent).toBe(
+      "Collect when your number is called. If you have not paid yet, pay at the counter.",
+    );
+    expect(screen.queryByText("Pay at the counter")).toBeNull();
+  });
+
+  it("does not show the kiosk collect line on a table order", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(200, { sessionId: "s1", orders: [PREPARING_ORDER] })));
+    render(<StatusScreen />);
+    await screen.findByTestId(`status-order-${PREPARING_ORDER.orderId}`);
+
+    expect(screen.queryByTestId(`status-order-collect-${PREPARING_ORDER.orderId}`)).toBeNull();
   });
 
   it("links each order's Request bill to its own checkout bill (CAP-5)", async () => {
