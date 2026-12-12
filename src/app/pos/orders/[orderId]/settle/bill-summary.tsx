@@ -45,6 +45,8 @@ export interface BillSummaryProps {
   onRemove?: (line: OrderLineView) => void;
   /** Width/border per breakpoint (issue #229): full-width and stacked on small screens, a w-80 side column from the caller's breakpoint up. Defaults to md (settle, refund); the counter passes lg. */
   layoutClassName?: string;
+  /** The bill is being re-read after a change to the order (restiq-web#548) - the total shown would be the old one. */
+  updating?: boolean;
 }
 
 export function BillSummary({
@@ -59,6 +61,7 @@ export function BillSummary({
   onDecrement,
   onRemove,
   layoutClassName = "w-full border-b md:w-80 md:border-b-0 md:border-r",
+  updating = false,
 }: Readonly<BillSummaryProps>) {
   const editable = Boolean(onIncrement && onDecrement && onRemove);
   const discountMinor = bill.discountMinor ?? pendingDiscount?.amountMinor ?? 0;
@@ -188,7 +191,7 @@ export function BillSummary({
           <div className="mt-1 flex items-center justify-between border-t border-border/60 pt-2">
             <span className="font-label text-sm font-semibold uppercase tracking-wider text-foreground">Total</span>
             <span data-testid="bill-grand-total" className="tabular-nums text-lg font-bold text-primary">
-              {formatMinor(totalMinor, currency)}
+              {updating ? "Updating total..." : formatMinor(totalMinor, currency)}
             </span>
           </div>
         </dl>

@@ -386,6 +386,40 @@ describe("CounterView - ring up and settle in one continuous flow", () => {
     expect(screen.getByTestId("bill-line-line-1")).toBeTruthy();
   });
 
+  it("can't take cash against the old total while the bill re-reads after an add (restiq-web#548)", async () => {
+    const user = userEvent.setup();
+    resumeOrder47();
+    let billRequests = 0;
+    let releaseBill: () => void = () => undefined;
+    stubFetch({
+      "GET menu": () => jsonResponse(MENU),
+      "GET orders/order-47": () => jsonResponse(counterOrder({ lines: [NAAN_LINE] })),
+      "POST orders/order-47/bill": () => {
+        billRequests += 1;
+        if (billRequests === 1) return jsonResponse(bill("order-47", { subtotalMinor: 6000, totalMinor: 6300 }), 201);
+        return new Promise<Response>((resolve) => {
+          releaseBill = () => resolve(jsonResponse(bill("order-47", { subtotalMinor: 12000, totalMinor: 12600 }), 201));
+        });
+      },
+      "PATCH orders/order-47/lines/line-1": () => jsonResponse(counterOrder({ lines: [{ ...NAAN_LINE, quantity: 2 }] })),
+    });
+
+    render(<CounterView outletId={OUTLET_ID} currentStaffId={CURRENT_STAFF_ID} currentStaffName="Priya" />);
+    await user.click(await screen.findByTestId("tender-method-cash"));
+    expect(screen.getByTestId("tender-fill-remaining").textContent).toBe("Take ₹63.00 cash");
+
+    await user.click(screen.getByTestId("item-tile-item-naan"));
+    await waitFor(() => expect(billRequests).toBe(2));
+    expect(screen.getByTestId("tender-fill-remaining")).toHaveProperty("disabled", true);
+    expect(screen.getByTestId("tender-fill-remaining").textContent).toBe("Updating total...");
+    expect(screen.getByTestId("tender-remaining").textContent).toBe("Updating total...");
+    expect(screen.getByTestId("bill-grand-total").textContent).toBe("Updating total...");
+
+    act(() => releaseBill());
+    await waitFor(() => expect(screen.getByTestId("tender-fill-remaining").textContent).toBe("Take ₹126.00 cash"));
+    expect(screen.getByTestId("tender-fill-remaining")).toHaveProperty("disabled", false);
+  });
+
   it("bumps the existing line's quantity on a repeat tap instead of adding a duplicate line (#129)", async () => {
     const user = userEvent.setup();
     let posts = 0;
