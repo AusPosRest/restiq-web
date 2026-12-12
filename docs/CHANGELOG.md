@@ -5,6 +5,14 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Owner console: five small fixes (#552)
+
+- Fixed: on the setup checklist, if "Mark as done" fails to save, a message now says so instead of the button quietly going back.
+- Fixed: on a phone the Settings tabs row now scrolls sideways, so the last tabs (like Agreement) can be reached.
+- Fixed: the menu list no longer shows drag handles on each row, since items cannot be dragged to reorder yet.
+- Fixed: on Enrol device, the "Device Type" label is now linked to its list, so screen readers read it out.
+- Fixed: in menu import review, clearing a price or typing something that is not a price puts the saved price back and shows "Enter a price", instead of leaving the cell blank while the old price is kept.
+
 ## Unreleased - Counter: no taking money against the old total while the bill updates (#548)
 
 - Fixed: right after adding an item or changing a quantity on the counter, a quick tap on "Take A$X cash" could take the total from before the change. While the new total is loading, the total and the pay button now say "Updating total..." and the pay buttons stay greyed out until the new total shows.

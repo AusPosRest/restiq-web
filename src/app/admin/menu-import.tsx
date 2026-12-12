@@ -57,6 +57,8 @@ export function MenuImport({
   const [duplicates, setDuplicates] = useState<Map<string, DuplicateReason>>(new Map());
   const [commitResult, setCommitResult] = useState<MenuImportCommitResult | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  // #552: rows whose price cell was left blank or invalid - the stored price is put back and a hint shows.
+  const [badPrices, setBadPrices] = useState<ReadonlySet<string>>(new Set());
   const [dragOver, setDragOver] = useState(false);
   const [openDraft, setOpenDraft] = useState<MenuImportDraft | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -397,13 +399,30 @@ export function MenuImport({
                           min="0"
                           key={item.priceMinor}
                           defaultValue={priceMinorToMajorString(item.priceMinor)}
+                          aria-invalid={badPrices.has(item.id) || undefined}
+                          aria-describedby={badPrices.has(item.id) ? `menu-import-row-${item.id}-price-error` : undefined}
                           onBlur={(event) => {
                             const priceMinor = majorStringToPriceMinor(event.target.value);
+                            const bad = priceMinor === null;
+                            // Blank or invalid: show the price that will actually be saved, not an empty cell.
+                            if (bad) event.target.value = priceMinorToMajorString(item.priceMinor);
+                            setBadPrices((current) => {
+                              if (current.has(item.id) === bad) return current;
+                              const next = new Set(current);
+                              if (bad) next.add(item.id);
+                              else next.delete(item.id);
+                              return next;
+                            });
                             if (priceMinor !== null && priceMinor !== item.priceMinor) void handleFieldEdit(item.id, "priceMinor", priceMinor);
                           }}
                           className="w-24 rounded-md border border-border bg-input px-2 py-1 text-right tabular-nums focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         />
                       </div>
+                      {badPrices.has(item.id) && (
+                        <span id={`menu-import-row-${item.id}-price-error`} data-testid={`menu-import-row-${item.id}-price-error`} role="alert" className="text-xs text-status-error">
+                          Enter a price
+                        </span>
+                      )}
                       <ConfidenceHint testId={`menu-import-row-${item.id}-price-confidence`} score={item.confidence.price} />
                     </div>
                   </td>

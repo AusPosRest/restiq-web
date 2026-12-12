@@ -24,6 +24,7 @@ export function GoLiveChecklist() {
   const [attempt, setAttempt] = useState(0);
   const [landed, setLanded] = useState<Landed | null>(null);
   const [stepPending, setStepPending] = useState<string | null>(null);
+  const [stepFailed, setStepFailed] = useState(false);
   const [goLivePending, setGoLivePending] = useState(false);
   const [goLiveOutcome, setGoLiveOutcome] = useState<GoLiveOutcome | null>(null);
 
@@ -53,11 +54,15 @@ export function GoLiveChecklist() {
 
   async function handleCompleteStep(key: string) {
     setStepPending(key);
+    setStepFailed(false);
     try {
       const updated = await completeStep(key);
       setLanded({ attempt, checklist: updated, failed: false });
     } catch {
-      // the step's action button stays in place so the owner can try again
+      // the step's action button stays in place so the owner can try again.
+      // This page sits outside the console shell (no toast provider), so the
+      // message shows inline like the go-live failure below.
+      setStepFailed(true);
     }
     setStepPending(null);
   }
@@ -189,6 +194,12 @@ export function GoLiveChecklist() {
           );
         })}
       </ul>
+
+      {stepFailed && (
+        <p data-testid="admin-checklist-step-error" role="alert" className="mt-4 text-sm text-error-soft">
+          That step didn&apos;t save. Check your connection and try again.
+        </p>
+      )}
 
       {goLiveOutcome && !goLiveOutcome.ok && (
         <p data-testid="admin-checklist-go-live-blocked" role="alert" className="mt-4 text-sm text-error-soft">

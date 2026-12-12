@@ -115,6 +115,20 @@ describe("GoLiveChecklist", () => {
     expect((fetchMock.mock.calls[1] as [string])[0]).toBe("/admin/api/checklist/floor_plan");
   });
 
+  it("says so when marking a step done fails, instead of silently resetting the button (#552)", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ steps: checklistSteps(), canGoLive: false, tenantStatus: "provisioning" }))
+      .mockResolvedValueOnce(jsonResponse({ error: { code: "error", message: "nope" } }, 500));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<GoLiveChecklist />);
+
+    await userEvent.click(await screen.findByTestId("admin-checklist-step-floor_plan-done"));
+
+    expect((await screen.findByTestId("admin-checklist-step-error")).textContent).toContain("didn't save");
+    expect(screen.getByTestId("admin-checklist-step-floor_plan-done").textContent).toBe("Mark as done");
+  });
+
   it("shows the live state for a tenant that already went live (e.g. on its first sale)", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({ steps: checklistSteps(), canGoLive: false, tenantStatus: "active" })));
     render(<GoLiveChecklist />);

@@ -24,7 +24,7 @@ export function SettingsTabs() {
   const { guard, dialog } = useConfirmLeave();
   return (
     <>
-      <nav aria-label="Settings sections" className="flex gap-6 border-b border-border/40">
+      <nav aria-label="Settings sections" className="flex gap-6 overflow-x-auto border-b border-border/40">
         {TABS.map(({ href, label, testId }) => {
           const active = pathname.startsWith(href);
           return (
@@ -38,7 +38,7 @@ export function SettingsTabs() {
                 event.preventDefault();
                 guard(() => router.push(href));
               }}
-              className={`-mb-px border-b-2 px-1 pb-3 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              className={`-mb-px shrink-0 whitespace-nowrap border-b-2 px-1 pb-3 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 active ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
               }`}
             >

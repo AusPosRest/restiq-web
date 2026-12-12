@@ -131,6 +131,7 @@ story. Backend counterpart: `restiq-backend/wiki/features/tenant-admin.md`.
   Tax Registration edits, and the browser's own "leave site?" warning shows on
   reload or tab close. All in `src/app/admin/(shell)/unsaved-changes.tsx`
   (`useUnsavedChanges`, `useConfirmLeave`, `DiscardChangesDialog`).
+- **Small fixes (issue #552):** a cleared or invalid import price puts the stored price back with "Enter a price" (`menu-import-row-<id>-price-error`); a failed "Mark as done" on the setup checklist says so (`admin-checklist-step-error`, inline - that page has no toast); the Settings tab row scrolls sideways on a phone; the menu list lost its drag handle (rows cannot be reordered yet); the Enrol device "Device Type" label is linked to its select.
 - **Multipart uploads through the proxy:** `src/app/admin/api/[...path]/route.ts`
   previously forced every non-GET request to `application/json` and read the
   body as text, which would have silently corrupted a binary file upload. It
