@@ -5,6 +5,10 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Till refund: "By item" shows what was already refunded (#560)
+
+- Fixed: when part of a bill was already refunded, the "By item" refund screen now says how much was refunded and how much is left, and will not let staff continue when the items they pick come to more than what is left. Before, staff only found out after the manager had typed their PIN.
+
 ## Unreleased - Guest ordering: a retry when the restaurant can't be reached, and the kiosk warns before clearing an order (#555)
 
 - Fixed: a guest scanning the table QR on a weak signal was told ordering wasn't available. They now see "Couldn't reach the restaurant - check your signal and try again" with a "Try again" button.

@@ -470,6 +470,37 @@ describe("RefundView - custom amount (restiq-web#474)", () => {
     expect(screen.getByTestId("process-refund")).toHaveProperty("disabled", false);
   });
 
+  it("By item says what was already refunded and blocks a selection over what is left (restiq-web#560)", async () => {
+    bill = makeFinalizedBill();
+    stubFetch({ creditNotes: [{ amountMinor: 60000 }] });
+    render(<RefundView orderId={ORDER_ID} billId={BILL_ID} />);
+
+    await screen.findByTestId("refund-config-panel");
+    expect((await screen.findByTestId("refund-items-already-refunded")).textContent).toBe(
+      "Part of this bill was already refunded (₹600.00). Left to refund: ₹156.00.",
+    );
+
+    await userEvent.click(screen.getByTestId("refund-line-select-line-paneer"));
+    expect(screen.getByTestId("refund-items-over").textContent).toBe("This is more than is left to refund.");
+    expect(screen.getByTestId("process-refund")).toHaveProperty("disabled", true);
+
+    await userEvent.click(screen.getByTestId("refund-line-select-line-paneer"));
+    await userEvent.click(screen.getByTestId("refund-line-select-line-naan"));
+    expect(screen.queryByTestId("refund-items-over")).toBeNull();
+    expect(screen.getByTestId("process-refund")).toHaveProperty("disabled", false);
+  });
+
+  it("By item shows no refunded notice on a bill with no earlier refund", async () => {
+    bill = makeFinalizedBill();
+    stubFetch();
+    render(<RefundView orderId={ORDER_ID} billId={BILL_ID} />);
+
+    await screen.findByTestId("refund-config-panel");
+    await userEvent.click(screen.getByTestId("refund-line-select-line-paneer"));
+    await waitFor(() => expect(screen.getByTestId("process-refund")).toHaveProperty("disabled", false));
+    expect(screen.queryByTestId("refund-items-already-refunded")).toBeNull();
+  });
+
   it("shows the server's over_refund message", async () => {
     bill = makeFinalizedBill();
     stubFetch({ overRefund: true });
