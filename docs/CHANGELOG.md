@@ -5,6 +5,11 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Counter: pay without scrolling past the menu on phones and tablets, and bigger quantity buttons on the bill (#559, #521)
+
+- Fixed: on a phone or a tablet held upright, the counter made the cashier scroll past the whole menu to see the total and take payment. A bar now stays at the bottom of the screen with the item count, the total and a "Pay" button that jumps straight to the bill and payment buttons (#559).
+- Fixed: the plus and minus buttons on the counter bill were small on tablets, and making them bigger squeezed the item name to one word per line. The buttons are now full size everywhere and the item name sits on its own line above them (#521).
+
 ## Unreleased - Operator console: seven small fixes (#553)
 
 - Fixed: when switching a restaurant to Live or Test fails, the dialog stays open with the reason still filled in, so the operator can just try again.

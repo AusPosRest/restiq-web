@@ -201,6 +201,7 @@ function CounterLoaded({
   const [discarding, setDiscarding] = useState(false);
   // Guards the automatic close against a second fire while one is in flight (restiq-web#469).
   const finalizing = useRef(false);
+  const tenderSection = useRef<HTMLDivElement>(null);
 
   // Refreshes after add / quantity / remove / tender keep the counter on
   // screen (#269) - no loading shell for a refresh.
@@ -459,6 +460,7 @@ function CounterLoaded({
   const remainingMinor = bill ? remainingToTenderMinor(totalMinor, bill, pendingTenders) : 0;
   const empty = !order || order.lines.length === 0;
   const intents = terminal.intent ? [terminal.intent] : [];
+  const itemCount = order ? order.lines.reduce((sum, line) => sum + line.quantity, 0) : 0;
 
   return (
     <div data-testid="counter-view" className="flex h-dvh flex-col overflow-hidden">
@@ -603,7 +605,7 @@ function CounterLoaded({
             </div>
           </section>
         ) : (
-          <div className="flex w-full shrink-0 flex-col lg:w-80">
+          <div ref={tenderSection} data-testid="counter-tender-section" className="flex w-full shrink-0 flex-col lg:w-80">
             <div className="flex flex-col lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
               {terminal.intent ? (
                 <TerminalIntentPanel
@@ -670,6 +672,26 @@ function CounterLoaded({
           </div>
         )}
       </div>
+
+      {/* restiq-web#559: below lg the bill and keypad sit under the whole menu, so a bar
+          pinned under the scrolling column (outside it, so it never covers a control)
+          shows the total and takes the cashier straight to paying. */}
+      {bill && order && !readOnly && order.lines.length > 0 && (
+        <div data-testid="counter-pay-bar" className="flex shrink-0 items-center justify-between gap-3 border-t border-border/60 bg-card px-4 py-3 lg:hidden">
+          <p className="text-sm text-muted-foreground">
+            {itemCount} item{itemCount === 1 ? "" : "s"}
+            <span className="ml-2 font-semibold tabular-nums text-foreground">{billUpdating ? "Updating total..." : formatMinor(totalMinor, menu.currency)}</span>
+          </p>
+          <Button
+            size="lg"
+            data-testid="counter-pay-bar-pay"
+            className="min-h-11"
+            onClick={() => tenderSection.current?.scrollIntoView({ behavior: "smooth", block: "end" })}
+          >
+            {billUpdating ? "Pay" : `Pay ${formatMinor(totalMinor, menu.currency)}`}
+          </Button>
+        </div>
+      )}
 
       {activeCombo && (
         <ComboPicker

@@ -82,96 +82,89 @@ export function BillSummary({
       </header>
 
       <div data-testid="bill-lines" className="flex-1 overflow-y-auto p-4">
-        <table className="w-full text-left text-sm">
-          <thead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            <tr>
-              <th className="pb-2 pr-3">Qty</th>
-              <th className="pb-2 pr-3">Item</th>
-              <th className="whitespace-nowrap pb-2 text-right">Amount</th>
-              {editable && <th className="pb-2" aria-hidden="true" />}
-            </tr>
-          </thead>
-          <tbody>
+        {editable ? (
+          // restiq-web#521: with 44px buttons a counter row has no room for the name beside
+          // them, so the name gets its own line (same as the guest cart, #507).
+          <ul className="flex flex-col gap-3 text-sm">
             {lines.map((line) => {
               const isBusy = busyLineId === line.id;
               // CU-15: a line the kitchen already has can't be stepped or removed here.
-              const lineEditable = editable && !line.sentToKitchen;
+              const lineEditable = !line.sentToKitchen;
               return (
-                <tr key={line.id} data-testid={`bill-line-${line.id}`} className="align-top">
-                  <td className="py-1.5 pr-3 tabular-nums">
-                    {/* A combo can only be removed, not stepped (restiq-backend#160). */}
-                    {lineEditable && !line.comboId ? (
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          data-testid={`bill-line-decrement-${line.id}`}
-                          aria-label="Decrease quantity"
-                          disabled={isBusy}
-                          onClick={() => onDecrement!(line)}
-                          className="flex size-10 items-center lg:size-6 justify-center rounded-md border border-border text-foreground hover:bg-accent disabled:opacity-40"
-                        >
-                          <Minus className="size-3" aria-hidden="true" />
-                        </button>
-                        <span data-testid={`bill-line-qty-${line.id}`} className="w-4 text-center tabular-nums">
-                          {line.quantity}
-                        </span>
-                        <button
-                          type="button"
-                          data-testid={`bill-line-increment-${line.id}`}
-                          aria-label="Increase quantity"
-                          disabled={isBusy}
-                          onClick={() => onIncrement!(line)}
-                          className="flex size-10 items-center lg:size-6 justify-center rounded-md border border-border text-foreground hover:bg-accent disabled:opacity-40"
-                        >
-                          <Plus className="size-3" aria-hidden="true" />
-                        </button>
-                      </div>
-                    ) : (
-                      line.quantity
-                    )}
-                  </td>
-                  {/* Padding + wrap (issue #240): a long name used to run straight into its amount. */}
-                  <td className="py-1.5 pr-3">
-                    <p className="font-medium break-words text-foreground">
-                      {line.itemName}
-                      {line.variantName && <span className="text-muted-foreground"> · {line.variantName}</span>}
-                    </p>
-                    {line.modifiers.length > 0 && (
-                      <p className="text-xs text-muted-foreground">{line.modifiers.map((modifier) => modifier.name).join(", ")}</p>
-                    )}
-                    {line.components.length > 0 && (
-                      <p data-testid={`bill-line-components-${line.id}`} className="text-xs text-muted-foreground">
-                        {line.components.join(" · ")}
-                      </p>
-                    )}
-                    {line.note && (
-                      <p data-testid={`bill-line-note-${line.id}`} className="text-xs italic text-foreground/80">
-                        Note: {line.note}
-                      </p>
-                    )}
-                  </td>
-                  <td className="whitespace-nowrap py-1.5 text-right tabular-nums">{formatMinor(line.lineTotalMinor, currency)}</td>
-                  {editable && (
-                    <td className="py-1.5 pl-2 text-right">
-                      {lineEditable && (
+                <li key={line.id} data-testid={`bill-line-${line.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                  <div data-testid={`bill-line-name-${line.id}`} className="basis-full">
+                    <LineName line={line} />
+                  </div>
+                  {/* A combo can only be removed, not stepped (restiq-backend#160). */}
+                  {lineEditable && !line.comboId ? (
+                    <div className="flex items-center gap-1.5">
                       <button
                         type="button"
-                        data-testid={`bill-line-remove-${line.id}`}
-                        aria-label="Remove line"
+                        data-testid={`bill-line-decrement-${line.id}`}
+                        aria-label="Decrease quantity"
                         disabled={isBusy}
-                        onClick={() => onRemove!(line)}
-                        className="flex size-10 items-center lg:size-6 justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-status-alert disabled:opacity-40"
+                        onClick={() => onDecrement!(line)}
+                        className="flex size-11 items-center justify-center rounded-md border border-border text-foreground hover:bg-accent disabled:opacity-40"
                       >
-                        <Trash2 className="size-3.5" aria-hidden="true" />
+                        <Minus className="size-3.5" aria-hidden="true" />
                       </button>
-                      )}
-                    </td>
+                      <span data-testid={`bill-line-qty-${line.id}`} className="w-5 text-center font-semibold tabular-nums">
+                        {line.quantity}
+                      </span>
+                      <button
+                        type="button"
+                        data-testid={`bill-line-increment-${line.id}`}
+                        aria-label="Increase quantity"
+                        disabled={isBusy}
+                        onClick={() => onIncrement!(line)}
+                        className="flex size-11 items-center justify-center rounded-md border border-border text-foreground hover:bg-accent disabled:opacity-40"
+                      >
+                        <Plus className="size-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="tabular-nums text-muted-foreground">Qty {line.quantity}</span>
                   )}
-                </tr>
+                  <span className="ml-auto whitespace-nowrap tabular-nums">{formatMinor(line.lineTotalMinor, currency)}</span>
+                  {lineEditable && (
+                    <button
+                      type="button"
+                      data-testid={`bill-line-remove-${line.id}`}
+                      aria-label="Remove line"
+                      disabled={isBusy}
+                      onClick={() => onRemove!(line)}
+                      className="flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-status-alert disabled:opacity-40"
+                    >
+                      <Trash2 className="size-4" aria-hidden="true" />
+                    </button>
+                  )}
+                </li>
               );
             })}
-          </tbody>
-        </table>
+          </ul>
+        ) : (
+          <table className="w-full text-left text-sm">
+            <thead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <tr>
+                <th className="pb-2 pr-3">Qty</th>
+                <th className="pb-2 pr-3">Item</th>
+                <th className="whitespace-nowrap pb-2 text-right">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              {lines.map((line) => (
+                <tr key={line.id} data-testid={`bill-line-${line.id}`} className="align-top">
+                  <td className="py-1.5 pr-3 tabular-nums">{line.quantity}</td>
+                  {/* Padding + wrap (issue #240): a long name used to run straight into its amount. */}
+                  <td className="py-1.5 pr-3">
+                    <LineName line={line} />
+                  </td>
+                  <td className="whitespace-nowrap py-1.5 text-right tabular-nums">{formatMinor(line.lineTotalMinor, currency)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
 
       <footer className="border-t border-border/60 p-4">
@@ -208,6 +201,28 @@ export function BillSummary({
         )}
       </footer>
     </section>
+  );
+}
+
+function LineName({ line }: Readonly<{ line: OrderLineView }>) {
+  return (
+    <>
+      <p className="font-medium break-words text-foreground">
+        {line.itemName}
+        {line.variantName && <span className="text-muted-foreground"> · {line.variantName}</span>}
+      </p>
+      {line.modifiers.length > 0 && <p className="text-xs text-muted-foreground">{line.modifiers.map((modifier) => modifier.name).join(", ")}</p>}
+      {line.components.length > 0 && (
+        <p data-testid={`bill-line-components-${line.id}`} className="text-xs text-muted-foreground">
+          {line.components.join(" · ")}
+        </p>
+      )}
+      {line.note && (
+        <p data-testid={`bill-line-note-${line.id}`} className="text-xs italic text-foreground/80">
+          Note: {line.note}
+        </p>
+      )}
+    </>
   );
 }
 

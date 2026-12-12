@@ -676,3 +676,40 @@ describe("CounterView - an item sold out since the menu loaded (restiq-web#374)"
     expect(sessionStorage.getItem(`pos:counter-order:${CURRENT_STAFF_ID}`)).toBe("order-47");
   });
 });
+
+describe("CounterView - pinned pay bar below lg (restiq-web#559)", () => {
+  it("shows the item count and total once the order has items, and Pay scrolls to the bill and tender section", async () => {
+    const user = userEvent.setup();
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    resumeOrder47();
+    stubFetch({
+      "GET menu": () => jsonResponse(MENU),
+      "GET orders/order-47": () => jsonResponse(counterOrder({ lines: [{ ...NAAN_LINE, quantity: 2 }] })),
+      "POST orders/order-47/bill": () => jsonResponse(bill("order-47", { subtotalMinor: 12000, taxMinor: 600, totalMinor: 12600 })),
+    });
+    render(<CounterView outletId={OUTLET_ID} currentStaffId={CURRENT_STAFF_ID} currentStaffName="Priya" />);
+
+    const bar = await screen.findByTestId("counter-pay-bar");
+    expect(bar.textContent).toContain("2 items");
+    const pay = screen.getByTestId("counter-pay-bar-pay");
+    expect(pay.textContent).toBe("Pay ₹126.00");
+    expect(pay.className).toContain("min-h-11");
+    await user.click(pay);
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView.mock.contexts[0]).toBe(screen.getByTestId("counter-tender-section"));
+  });
+
+  it("is not shown on an empty order", async () => {
+    resumeOrder47();
+    stubFetch({
+      "GET menu": () => jsonResponse(MENU),
+      "GET orders/order-47": () => jsonResponse(counterOrder()),
+      "POST orders/order-47/bill": () => jsonResponse(bill("order-47")),
+    });
+    render(<CounterView outletId={OUTLET_ID} currentStaffId={CURRENT_STAFF_ID} currentStaffName="Priya" />);
+
+    await screen.findByTestId("counter-discard-order");
+    expect(screen.queryByTestId("counter-pay-bar")).toBeNull();
+  });
+});
