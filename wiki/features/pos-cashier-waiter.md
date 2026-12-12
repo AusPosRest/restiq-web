@@ -1164,6 +1164,7 @@ done now, this is what actually happened:
     pattern as `TenderKeypad`'s method selector). "Process refund" only opens
     `ManagerPinDialog` - `createRefund()` is called exclusively from its `onApprove`, so
     there is no code path that issues a refund without a valid PIN + reason.
+  - **Earlier refunds under "By item" (restiq-web#560):** the invoice's credit notes carry only amounts, not per-line quantities, so when the bill was already partly refunded "By item" shows "Part of this bill was already refunded (A$X). Left to refund: A$Y." (`refund-items-already-refunded`) and blocks "Process refund" with "This is more than is left to refund." (`refund-items-over`) when the picked items total more than what is left.
   - **`CreditNoteResult`** (new) - the success state: credit note number, refunded lines,
     subtotal/tax-reversal/total, reason, notes, and refund method. `refund-view.tsx` swaps
     this in wholesale in place of the two-pane refund UI once `createRefund()` resolves -

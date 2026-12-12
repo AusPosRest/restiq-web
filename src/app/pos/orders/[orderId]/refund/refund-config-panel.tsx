@@ -81,9 +81,12 @@ export function RefundConfigPanel({ billId, lines, bill, currency, onRefunded }:
   const totals = computeRefundTotals(lines, selection, bill);
   const amountMinor = entryToMinor(amountEntry);
   // The server caps it anyway (400 over_refund), so an invoice that won't load falls back to the bill total.
-  const leftMinor = invoiceLoad.loading ? null : bill.totalMinor - (invoiceLoad.data?.creditNotes ?? []).reduce((sum, note) => sum + note.amountMinor, 0);
+  const refundedMinor = (invoiceLoad.data?.creditNotes ?? []).reduce((sum, note) => sum + note.amountMinor, 0);
+  const leftMinor = invoiceLoad.loading ? null : bill.totalMinor - refundedMinor;
   const overLeft = leftMinor !== null && amountMinor > leftMinor;
-  const canSubmit = mode === "items" ? hasRefundSelection(selection) : leftMinor !== null && amountMinor > 0 && !overLeft;
+  // restiq-web#560: credit notes on the invoice carry only amounts, not per-line quantities, so "By item" checks the total against what is left.
+  const itemsOverLeft = leftMinor !== null && totals.totalMinor > leftMinor;
+  const canSubmit = mode === "items" ? hasRefundSelection(selection) && !itemsOverLeft : leftMinor !== null && amountMinor > 0 && !overLeft;
 
   async function handleApprove(pin: string, reasonCode: string): Promise<ManagerApprovalResult> {
     const label = REFUND_REASON_OPTIONS.find((option) => option.value === reasonCode)?.label ?? reasonCode;
@@ -148,6 +151,11 @@ export function RefundConfigPanel({ billId, lines, bill, currency, onRefunded }:
         </div>
       ) : (
         <>
+          {refundedMinor > 0 && leftMinor !== null && (
+            <p data-testid="refund-items-already-refunded" className="rounded-lg border border-border/60 bg-muted p-3 text-sm text-foreground">
+              Part of this bill was already refunded ({formatMinor(refundedMinor, currency)}). Left to refund: {formatMinor(leftMinor, currency)}.
+            </p>
+          )}
           <ul data-testid="refund-line-list" className="flex flex-col gap-2">
             {lines.map((line) => {
               const selectedQty = selection[line.id] ?? 0;
@@ -209,6 +217,11 @@ export function RefundConfigPanel({ billId, lines, bill, currency, onRefunded }:
               </dd>
             </div>
           </dl>
+          {itemsOverLeft && (
+            <p role="alert" data-testid="refund-items-over" className="text-sm font-semibold text-status-alert">
+              This is more than is left to refund.
+            </p>
+          )}
         </>
       )}
 
