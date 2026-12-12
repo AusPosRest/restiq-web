@@ -183,6 +183,12 @@ function BillSettleLoaded({
     if (canFinalizeWithElectronic(current, total, tenders, activeIntents, menu.currency)) handleFinalize(current, tenders);
   }
 
+  // restiq-web#544: one way to drop the discount (and the manager PIN held with it), from the dialog or the refused-PIN panel.
+  function removeDiscount() {
+    setPendingDiscount(null);
+    setDiscountPinRejected(false);
+  }
+
   function handleFinalize(current: BillView = bill, tenders: PendingTender[] = pendingTenders, discount: PendingDiscount | null = pendingDiscount) {
     if (finalizing.current) return;
     finalizing.current = true;
@@ -330,10 +336,7 @@ function BillSettleLoaded({
                       variant="outline"
                       className="text-foreground"
                       data-testid="discount-pin-remove"
-                      onClick={() => {
-                        setPendingDiscount(null);
-                        setDiscountPinRejected(false);
-                      }}
+                      onClick={removeDiscount}
                     >
                       Remove discount
                     </Button>
@@ -370,6 +373,7 @@ function BillSettleLoaded({
         currency={menu.currency}
         onCancel={() => setDiscountDialogOpen(false)}
         onApply={setPendingDiscount}
+        onRemove={pendingDiscount ? removeDiscount : undefined}
       />
 
       {pendingDiscount && (
