@@ -913,6 +913,8 @@ describe("BillSettleView - card terminal (issue #188)", () => {
     expect(screen.getByTestId("intent-amount").textContent).toBe("₹500.00");
     await waitFor(() => expect(panel.getAttribute("data-phase")).toBe("retry"));
     expect(screen.getByTestId("intent-status").textContent).toContain("declined");
+    // restiq-web#569: a decline is not one of the outcomes the till can promise "not charged" for.
+    expect(screen.getByTestId("intent-status").textContent).not.toContain("not charged");
     expect(screen.queryByTestId("finalize-bill")).toBeNull();
     expect(finalizeCalls(fetchMock)).toHaveLength(0);
 
@@ -1148,5 +1150,23 @@ describe("BillSettleView - Stripe card readers (restiq-web#429)", () => {
 
     await waitFor(() => expect(screen.getByTestId("intent-panel").getAttribute("data-phase")).toBe("retry"));
     expect(fetchMock.mock.calls.some(([input, init]) => String(input).includes("payment-intents/pi-s1/cancel") && init?.method === "POST")).toBe(true);
+    // restiq-web#569: the cashier is told plainly that no money was taken.
+    expect(screen.getByTestId("intent-status").textContent).toBe("Cancelled. The card was not charged - you can try again.");
+  });
+
+  it("a reader timeout says the card was not charged (restiq-web#569)", async () => {
+    stubFetch({
+      "GET outlets/outlet-1/card-readers": () => jsonResponse({ readers: [front] }),
+      "POST bills/bill-1/intents": () => jsonResponse(readerIntent, 201),
+      "GET payment-intents/pi-s1": () => jsonResponse({ ...readerIntent, status: "expired" }),
+    });
+    render(<BillSettleView orderId={ORDER_ID} />);
+    await screen.findByTestId("bill-summary");
+    await userEvent.click(screen.getByTestId("tender-method-card_terminal"));
+    await screen.findByTestId("tender-reader-single");
+    await userEvent.click(screen.getByTestId("tender-fill-remaining"));
+
+    await waitFor(() => expect(screen.getByTestId("intent-panel").getAttribute("data-phase")).toBe("retry"));
+    expect(screen.getByTestId("intent-status").textContent).toBe("Timed out. The card was not charged - you can try again.");
   });
 });

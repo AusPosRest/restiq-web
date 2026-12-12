@@ -5,6 +5,10 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Till: a timed-out or cancelled card payment says the card was not charged (#569)
+
+- Fixed: when the card reader timed out or the cashier cancelled it, the till only said "Timed out" or "Cancelled". It now adds "The card was not charged - you can try again." so nobody wonders whether the guest paid.
+
 ## Unreleased - Operator console: "Start over" asks before discarding a draft, and the code drawer says when lists fail (#558)
 
 - Fixed: "Start over" on the new-tenant wizard deleted the saved draft straight away. It now asks "Discard the saved draft?" first, and if the draft cannot be deleted it says so and keeps the draft.
