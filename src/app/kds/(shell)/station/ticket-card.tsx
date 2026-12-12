@@ -53,7 +53,7 @@ function TicketLineRow({ line }: Readonly<{ line: TicketLineView }>) {
         </p>
       )}
       {line.modifiers.length > 0 && (
-        <ul className="mt-0.5 ml-6 space-y-0.5 text-sm text-muted-foreground">
+        <ul data-testid={`kds-line-${line.id}-modifiers`} className="mt-0.5 ml-6 space-y-0.5 text-base text-foreground">
           {line.modifiers.map((modifier) => (
             <li key={modifier.id}>- {modifier.name}</li>
           ))}
@@ -75,6 +75,7 @@ export function TicketCard({
   onRefire,
   bumpedSummary,
   recallSummary,
+  showStation = false,
 }: Readonly<{
   ticket: TicketView;
   ageingThresholdMinutes: number;
@@ -98,6 +99,8 @@ export function TicketCard({
    * endpoint's `recallHistory`, or null for a ticket never recalled.
    */
   recallSummary?: string | null;
+  /** Issue #549: the Done tab mixes every station, so name the station on the card. */
+  showStation?: boolean;
 }>) {
   const isBumped = ticket.status === "bumped";
   const level = ageingLevel(ticket.firedAt, ageingThresholdMinutes, nowMs);
@@ -138,6 +141,11 @@ export function TicketCard({
             {total > 1 && (
               <p data-testid={`kds-ticket-${ticket.id}-part-${part}-label`} className="text-sm font-bold uppercase text-foreground">
                 {isFirst ? `${part}/${total}` : `cont. ${part}/${total}`}
+              </p>
+            )}
+            {showStation && ticket.stationName && (
+              <p data-testid={`${partId}-station`} className="text-sm font-bold uppercase text-foreground">
+                {ticket.stationName}
               </p>
             )}
             <p className="text-xs text-muted-foreground">

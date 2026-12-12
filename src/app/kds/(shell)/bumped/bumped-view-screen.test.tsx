@@ -89,6 +89,14 @@ describe("BumpedViewScreen", () => {
     expect(ids).toEqual(["kds-ticket-newest", "kds-ticket-middle", "kds-ticket-oldest"]);
   });
 
+  it("#549: names each ticket's station, so two stations' Table 5 tell apart", async () => {
+    vi.stubGlobal("fetch", mockFetch(() => [ticket({ id: "grill", stationName: "Grill" }), ticket({ id: "fryer", stationName: "Fryer", bumpedAt: "2026-08-29T10:05:00.000Z" })]));
+    renderScreen();
+
+    await vi.waitFor(() => expect(screen.getByTestId("kds-ticket-grill-station").textContent).toBe("Grill"));
+    expect(screen.getByTestId("kds-ticket-fryer-station").textContent).toBe("Fryer");
+  });
+
   it("shows recall history as one quiet line, not a red banner", async () => {
     vi.stubGlobal("fetch", mockFetch(() => [ticket({ recallCount: 2, recalled: true, recallHistory: ["2026-08-29T09:00:00.000Z", "2026-08-29T09:30:00.000Z"] })]));
     renderScreen();
@@ -141,7 +149,7 @@ describe("BumpedViewScreen", () => {
     renderScreen();
 
     await vi.waitFor(() => expect(screen.getByTestId("kds-bumped-empty")).toBeTruthy());
-    expect(screen.getByTestId("kds-tab-subtitle").textContent).toBe("Bumped tickets — recall one if a plate comes back");
+    expect(screen.getByTestId("kds-tab-subtitle").textContent).toBe("Done - recall one if a plate comes back");
   });
 
   it("recalls a bumped ticket with a single tap, no confirmation, and it drops off the list on the next poll", async () => {
@@ -182,6 +190,7 @@ describe("BumpedViewScreen", () => {
     renderScreen();
 
     await vi.waitFor(() => expect(screen.getByTestId("kds-bumped-empty")).toBeTruthy());
-    expect(screen.getByText("No bumped tickets in the last 12 hours")).toBeTruthy();
+    expect(screen.getByTestId("kds-bumped-empty").textContent).toBe("Done");
+    expect(screen.getByText("No done tickets in the last 12 hours")).toBeTruthy();
   });
 });

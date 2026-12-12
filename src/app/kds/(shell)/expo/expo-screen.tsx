@@ -87,7 +87,7 @@ export function ExpoScreen() {
       {!loading && ordered && ordered.length === 0 && (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
           <p data-testid="kds-expo-empty" className="font-headline text-2xl font-bold text-foreground uppercase">
-            Expo
+            Serve
           </p>
           <p className="text-sm text-muted-foreground">No open orders</p>
         </div>

@@ -91,6 +91,15 @@ describe("TicketCard split (#388)", () => {
     expect(within(screen.getByTestId("kds-ticket-t1-part-2")).getByTestId("kds-ticket-t1-recall")).toBeTruthy();
     expect(screen.getByTestId("kds-ticket-t1-part-2").hasAttribute("data-ageing")).toBe(false);
   });
+  it("#549: modifiers read at the dish size's normal colour, not small grey", () => {
+    renderCard({ lines: [{ ...lines(1)[0], modifiers: [{ id: "m1", name: "no onion" }] }] });
+    const modifiers = screen.getByTestId("kds-line-l0-modifiers");
+    expect(modifiers.textContent).toBe("- no onion");
+    expect(modifiers.className).toContain("text-base");
+    expect(modifiers.className).toContain("text-foreground");
+    expect(modifiers.className).not.toContain("text-muted-foreground");
+  });
+
   it("#537: a failed action says it didn't go through, not that it is retrying", () => {
     renderCard({}, "Couldn't reach the server.");
     const error = screen.getByTestId("kds-ticket-t1-error");

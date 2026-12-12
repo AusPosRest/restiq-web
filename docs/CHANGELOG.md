@@ -5,6 +5,13 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Kitchen display: station names on Done, larger modifiers, sign-out asks first, plain tab words (#549)
+
+- Fixed: the Done tab lists tickets from every station but never said which one, so the grill's and the fryer's "Table 5" looked the same. Each Done ticket now shows its station name.
+- Fixed: modifiers like "- no onion" were small and grey, and the Serve screen's item lines were small. Both are now larger and easier to read from a step or two away.
+- Fixed: one tap on the sign-out icon next to the tabs signed the display out. It now asks "Sign this display out?" first.
+- Fixed: the tabs say Cook / Serve / Done / Counts but the text under them said "Station queue", "Expo", "Bumped" and "All-day". That text now uses the tab's own word, and a signed-out display says "This display is signed out".
+
 ## Unreleased - Kiosk: order status no longer says "Pay at the counter" after paying by card (#547)
 
 - Fixed: after a kiosk customer paid by card and tapped "Track your order", the order said "Pay at the counter", which sent people to queue again. It now reads "Collect when your number is called. If you have not paid yet, pay at the counter."
