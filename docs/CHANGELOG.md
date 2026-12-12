@@ -5,6 +5,10 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Till: a failed add shows its message in the item sheet (#546)
+
+- Fixed: when adding an item or combo from its options sheet failed (for example the item had just sold out), the sheet stayed open and the message appeared behind the dark overlay where nobody could see it. The message now shows inside the sheet, just above the Add button, on both the order screen and the counter.
+
 ## Unreleased - Till: a discount can be removed after it is applied (#544)
 
 - Fixed: on the till's pay step, once a discount was applied there was no way to go back to no discount. Opening "Change discount" now shows a "Remove discount" button that takes the discount off and puts the total back to the full amount. No manager PIN is needed to remove it.

@@ -34,6 +34,7 @@ export function ComboPicker({
   formatPrice,
   themeClass,
   busy,
+  error,
   confirmLabel = "Add to order",
   onCancel,
   onConfirm,
@@ -44,6 +45,8 @@ export function ComboPicker({
   /** The realm's theme class (pos-theme, qr-theme): the sheet portals outside the page wrapper. */
   themeClass: string;
   busy: boolean;
+  /** restiq-web#546: a failed add, shown in the sheet since the page banner sits behind the overlay. */
+  error?: string | null;
   confirmLabel?: string;
   onCancel: () => void;
   onConfirm: (value: ComboPickerConfirmValue) => void;
@@ -192,6 +195,11 @@ export function ComboPicker({
             })}
           </div>
 
+          {error && (
+            <p role="alert" data-testid="item-sheet-error" className="mx-5 mb-3 rounded-lg border border-status-alert/40 bg-card px-4 py-3 text-sm text-status-alert sm:mx-6">
+              {error}
+            </p>
+          )}
           <div className="flex items-center justify-between gap-3 border-t border-border/60 px-5 py-4 sm:px-6">
             <div className="flex items-center gap-2 rounded-lg border border-border px-2 py-1">
               <button

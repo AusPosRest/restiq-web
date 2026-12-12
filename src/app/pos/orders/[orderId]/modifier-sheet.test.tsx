@@ -140,4 +140,16 @@ describe("ModifierSheet", () => {
     expect(screen.getByTestId("modifier-sheet-confirm").className).toContain("whitespace-normal");
     expect(screen.getByTestId("modifier-sheet-confirm").parentElement?.className).toContain("flex-wrap");
   });
+
+  it("shows a failed add inside the sheet, above the Add button (restiq-web#546)", () => {
+    const { rerender } = render(<ModifierSheet item={BUTTER_NAAN} currency="INR" onCancel={vi.fn()} onConfirm={vi.fn()} />);
+    expect(screen.queryByTestId("item-sheet-error")).toBeNull();
+
+    rerender(<ModifierSheet item={BUTTER_NAAN} currency="INR" error="Butter Naan is sold out." onCancel={vi.fn()} onConfirm={vi.fn()} />);
+    const alert = screen.getByRole("alert");
+    expect(alert.getAttribute("data-testid")).toBe("item-sheet-error");
+    expect(alert.textContent).toBe("Butter Naan is sold out.");
+    expect(screen.getByTestId("modifier-sheet").contains(alert)).toBe(true);
+    expect(alert.compareDocumentPosition(screen.getByTestId("modifier-sheet-confirm")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });
