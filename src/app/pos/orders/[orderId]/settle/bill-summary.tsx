@@ -77,7 +77,8 @@ export function BillSummary({
           Bill {bill.billNumber !== null ? `· #${bill.billNumber} ` : ""}· {originLabel}
         </p>
         <p data-testid="bill-status" className="text-xs text-muted-foreground">
-          {bill.status === "finalized" ? "Finalized" : "Draft"}
+          {/* restiq-web#568: a bill is only finalized once fully paid. */}
+          {bill.status === "finalized" ? "Paid" : "Open"}
         </p>
       </header>
 

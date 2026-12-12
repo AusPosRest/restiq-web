@@ -600,7 +600,7 @@ function CounterLoaded({
                 Start next order
               </Button>
               <Button asChild size="lg" variant="outline" data-testid="print-invoice-link">
-                <Link href={`/pos/bills/${bill.id}/invoice`}>Print invoice</Link>
+                <Link href={`/pos/bills/${bill.id}/invoice`}>Print receipt</Link>
               </Button>
             </div>
           </section>

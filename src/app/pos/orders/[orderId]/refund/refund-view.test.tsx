@@ -247,7 +247,7 @@ describe("RefundView - selecting items to refund", () => {
     render(<RefundView orderId={ORDER_ID} billId={BILL_ID} />);
 
     await screen.findByTestId("bill-summary");
-    expect(screen.getByTestId("bill-status").textContent).toBe("Finalized");
+    expect(screen.getByTestId("bill-status").textContent).toBe("Paid");
     expect(screen.getByTestId("bill-grand-total").textContent).toBe("₹756.00");
     // BillSummary hides its own discount/edit affordance once finalized.
     expect(screen.queryByTestId("bill-add-discount")).toBeNull();

@@ -50,7 +50,7 @@ export const REFUND_CHOICES: { value: RefundChoice; label: string }[] = [
   { value: "cash", label: "Cash" },
   { value: "card", label: "Card" },
   { value: "upi", label: "UPI" },
-  { value: "external", label: "External" },
+  { value: "external", label: "Other" },
 ];
 
 /** UPI is offered as a refund choice only where UPI exists. */

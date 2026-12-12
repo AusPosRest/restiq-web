@@ -374,6 +374,7 @@ function BillSettleLoaded({
         onCancel={() => setDiscountDialogOpen(false)}
         onApply={setPendingDiscount}
         onRemove={pendingDiscount ? removeDiscount : undefined}
+        existingDiscount={pendingDiscount}
       />
 
       {pendingDiscount && (

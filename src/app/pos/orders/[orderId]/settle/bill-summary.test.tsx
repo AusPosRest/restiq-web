@@ -76,3 +76,13 @@ describe("BillSummary - counter rows with quantity controls (restiq-web#521)", (
     expect(screen.getByTestId("bill-line-line-1").tagName).toBe("TR");
   });
 });
+
+describe("BillSummary - status words (restiq-web#568)", () => {
+  it("says Open for an open bill and Paid for a finalized one", () => {
+    const { unmount } = render(<BillSummary bill={BILL} lines={[]} currency="INR" originLabel="T4" />);
+    expect(screen.getByTestId("bill-status").textContent).toBe("Open");
+    unmount();
+    render(<BillSummary bill={{ ...BILL, status: "finalized" }} lines={[]} currency="INR" originLabel="T4" />);
+    expect(screen.getByTestId("bill-status").textContent).toBe("Paid");
+  });
+});

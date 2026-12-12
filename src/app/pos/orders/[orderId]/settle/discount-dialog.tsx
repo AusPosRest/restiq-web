@@ -47,15 +47,20 @@ export interface DiscountDialogProps {
   onApply: (discount: PendingDiscount) => void;
   // restiq-web#544: given only when a discount is already on the bill; drops it (no PIN needed, the total only goes up).
   onRemove?: () => void;
+  // restiq-web#568: the discount already on the bill, so a reopened dialog shows it instead of 0%.
+  existingDiscount?: PendingDiscount | null;
 }
 
 export function DiscountDialog(props: Readonly<DiscountDialogProps>) {
   return props.open ? <DiscountDialogBody key="open" {...props} /> : null;
 }
 
-function DiscountDialogBody({ subtotalMinor, currency, onCancel, onApply, onRemove }: Readonly<Omit<DiscountDialogProps, "open">>) {
-  const [digits, setDigits] = useState("");
-  const [reason, setReason] = useState("");
+function DiscountDialogBody({ subtotalMinor, currency, onCancel, onApply, onRemove, existingDiscount }: Readonly<Omit<DiscountDialogProps, "open">>) {
+  // Only a flat amount is kept, so turn it back into the whole percent it came from.
+  const [digits, setDigits] = useState(() =>
+    existingDiscount && subtotalMinor > 0 ? String(Math.round((existingDiscount.amountMinor * 100) / subtotalMinor)) : "",
+  );
+  const [reason, setReason] = useState(existingDiscount?.reason ?? "");
   const [stage, setStage] = useState<"form" | "manager-approval">("form");
 
   const percent = digitsToMinor(digits);
@@ -100,7 +105,7 @@ function DiscountDialogBody({ subtotalMinor, currency, onCancel, onApply, onRemo
           data-testid="discount-dialog"
           className="pos-theme fixed left-1/2 top-1/2 z-50 w-full max-w-sm -translate-x-1/2 -translate-y-1/2 max-h-[calc(100dvh-1rem)] overflow-y-auto rounded-lg border border-border/60 bg-popover p-6 text-foreground shadow-xl"
         >
-          <Dialog.Title className="font-headline text-lg font-semibold">Add discount</Dialog.Title>
+          <Dialog.Title className="font-headline text-lg font-semibold">{existingDiscount ? "Change discount" : "Add discount"}</Dialog.Title>
 
           <div className="mt-4 flex justify-center">
             <AmountKeypad
