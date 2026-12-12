@@ -5,6 +5,13 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Till: four small fixes (#551)
+
+- Fixed: the PIN sign-in screen showed a bold "Clock In / Out" that looked like a button but did nothing. It now reads "Signing in clocks you in."
+- Fixed: logging a cash movement no longer shows red errors the moment the window opens. Each message shows only after that field is used or you try to save.
+- Fixed: closing a shift with an exact cash count now says "Exact" instead of "Over +A$0.00".
+- Fixed: "Reset table" on the table map asks for confirmation on the page instead of with a browser pop-up, and its buttons are easier to tap.
+
 ## Unreleased - Owner console: five small fixes (#552)
 
 - Fixed: on the setup checklist, if "Mark as done" fails to save, a message now says so instead of the button quietly going back.

@@ -30,7 +30,14 @@ function DialogBody({ busy, error, onCancel, onSubmit, currency }: Readonly<LogM
   const [type, setType] = useState<CashMovementType>("paid_out");
   const [digits, setDigits] = useState("");
   const [reason, setReason] = useState("");
+  // restiq-web#551: no red errors on open - only after a field is touched or a submit is tried.
+  const [touched, setTouched] = useState({ amount: false, reason: false });
+  const [submitted, setSubmitted] = useState(false);
   const errors = validateMovementForm(digits, reason);
+  // The amount comes first: once the reason box has been left, a missing amount is said too, so the greyed-out button is explained.
+  const showAmountError = (touched.amount || touched.reason || submitted) && errors.amount;
+  const showReasonError = (touched.reason || submitted) && errors.reason;
+  const touchAmount = () => setTouched((current) => ({ ...current, amount: true }));
   const canSubmit = Object.keys(errors).length === 0 && !busy;
 
   return (
@@ -50,6 +57,7 @@ function DialogBody({ busy, error, onCancel, onSubmit, currency }: Readonly<LogM
             className="mt-4 space-y-4"
             onSubmit={(event) => {
               event.preventDefault();
+              setSubmitted(true);
               if (canSubmit) onSubmit(type, entryToMinor(digits), reason.trim());
             }}
           >
@@ -75,13 +83,25 @@ function DialogBody({ busy, error, onCancel, onSubmit, currency }: Readonly<LogM
                 digits={digits}
                 currency={currency}
                 disabled={busy}
-                onDigit={(digit) => setDigits((current) => appendEntryKey(current, digit))}
-                onDecimal={() => setDigits((current) => appendEntryKey(current, "."))}
-                onBackspace={() => setDigits((current) => current.slice(0, -1))}
-                onClear={() => setDigits("")}
+                onDigit={(digit) => {
+                  touchAmount();
+                  setDigits((current) => appendEntryKey(current, digit));
+                }}
+                onDecimal={() => {
+                  touchAmount();
+                  setDigits((current) => appendEntryKey(current, "."));
+                }}
+                onBackspace={() => {
+                  touchAmount();
+                  setDigits((current) => current.slice(0, -1));
+                }}
+                onClear={() => {
+                  touchAmount();
+                  setDigits("");
+                }}
               />
             </div>
-            {errors.amount && (
+            {showAmountError && (
               <p data-testid="movement-amount-error" className="text-center text-xs text-status-alert">
                 {errors.amount}
               </p>
@@ -99,9 +119,10 @@ function DialogBody({ busy, error, onCancel, onSubmit, currency }: Readonly<LogM
                 maxLength={500}
                 placeholder="e.g. Change for the bank"
                 onChange={(event) => setReason(event.target.value)}
+                onBlur={() => setTouched((current) => ({ ...current, reason: true }))}
                 className="w-full resize-none rounded-lg border border-border bg-input px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
-              {errors.reason && (
+              {showReasonError && (
                 <p data-testid="movement-reason-error" className="mt-1 text-xs text-status-alert">
                   {errors.reason}
                 </p>

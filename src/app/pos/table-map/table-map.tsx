@@ -37,6 +37,7 @@ import {
 import { PosHeader } from "../components/pos-header";
 import { TableTile } from "./table-shape";
 import { TransferOwnershipDialog } from "./transfer-ownership-dialog";
+import { Button } from "@/components/ui/button";
 
 // restiq-web#472: tables opened or closed on another tablet show up without pressing Refresh.
 export const TABLE_MAP_REFRESH_MS = 10_000;
@@ -92,6 +93,7 @@ function TableMapLoaded({
   const [pendingTransfer, setPendingTransfer] = useState<{ tableId: string; orderId: string; tableLabel: string; ownerName: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [confirmingReset, setConfirmingReset] = useState<TableMapEntry | null>(null);
 
   // restiq-web#472: hold off while a dialog is open or an action is running, and never stack requests.
   const refreshing = useRef(false);
@@ -136,7 +138,7 @@ function TableMapLoaded({
 
   // CU-26: a QR guest session left open on a table with no order blocks the next guests - staff can end it.
   function handleResetTable(table: TableMapEntry) {
-    if (!window.confirm(`Reset table ${table.label}? The guests' QR session there ends and the next guests start a new one.`)) return;
+    setConfirmingReset(null);
     setBusy(true);
     setActionError(null);
     closeTableSession(table.id)
@@ -211,18 +213,40 @@ function TableMapLoaded({
         {abandonedSessions.length > 0 && (
           <section data-testid="table-map-guest-sessions" className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 text-sm">
             <span className="text-muted-foreground">QR guests joined but haven&apos;t ordered:</span>
-            {abandonedSessions.map((table) => (
-              <button
-                key={table.id}
-                type="button"
-                data-testid={`table-reset-${table.id}`}
-                disabled={busy}
-                onClick={() => handleResetTable(table)}
-                className="rounded-md border border-border px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-accent disabled:opacity-50"
-              >
-                Reset table {table.label}
-              </button>
-            ))}
+            {/* restiq-web#551: ask in the page, like unlinking on the PIN pad, not with a browser pop-up. */}
+            {confirmingReset ? (
+              <div role="alert" data-testid="table-reset-confirm-panel" className="flex flex-wrap items-center gap-2">
+                <p className="text-foreground">
+                  Reset table {confirmingReset.label}? The guests&apos; QR session there ends and the next guests start a new one.
+                </p>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  className="min-h-11"
+                  disabled={busy}
+                  data-testid="table-reset-confirm"
+                  onClick={() => handleResetTable(confirmingReset)}
+                >
+                  Reset table {confirmingReset.label}
+                </Button>
+                <Button type="button" variant="secondary" className="min-h-11" autoFocus data-testid="table-reset-cancel" onClick={() => setConfirmingReset(null)}>
+                  Cancel
+                </Button>
+              </div>
+            ) : (
+              abandonedSessions.map((table) => (
+                <button
+                  key={table.id}
+                  type="button"
+                  data-testid={`table-reset-${table.id}`}
+                  disabled={busy}
+                  onClick={() => setConfirmingReset(table)}
+                  className="min-h-11 rounded-md border border-border px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-accent disabled:opacity-50"
+                >
+                  Reset table {table.label}
+                </button>
+              ))
+            )}
           </section>
         )}
 

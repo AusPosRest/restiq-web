@@ -907,6 +907,10 @@ done now, this is what actually happened:
   **Discard empty order** instead of "Loading the bill…".
 - **A failed add shows in the item sheet (restiq-web#546).** When an add from the modifier sheet or the combo picker fails (for example the item just sold out), the message shows inside the sheet above the Add button (`item-sheet-error`, `role="alert"`) on both the order and counter screens, since the page banner sits behind the dark overlay. Closing the sheet or the next add clears it; adds made without a sheet still use the page banner.
 - **No tender against an old total (restiq-web#548).** After an add, quantity change or removal on the counter, the bill total, Amount due and the tender button read "Updating total..." and the tender buttons and Close bill stay greyed out until the re-read bill lands; if that read fails, the existing "Couldn't load the bill." retry panel shows. Only the latest bill read is applied, so an older reply landing late can't bring back an old total.
+- **Small till fixes (restiq-web#551).** The PIN pad shows plain muted help text "Signing in clocks you in." instead of a bold "Clock In / Out" that looked like a button.
+- The cash movement dialog opens with no red errors; each field's error shows once it is touched (keypad tap, reason blur) or a submit is tried, and Log movement stays greyed out while invalid.
+- The close-shift result shows "Exact" (label "Over / short") when the count matches, not "Over +A$0.00".
+- Reset table on the table map asks in the page (`table-reset-confirm-panel`, `table-reset-confirm`, `table-reset-cancel`) instead of a browser pop-up; the reset buttons are at least 44px tall.
 - **Backend not available at build time.** `restiq-backend#62` ("QSR counter and token mode")
   had no branch and no commits when this was built (`gh issue view 62`/`gh api
   repos/AusPosRest/restiq-backend/branches` both confirming only `dev`/`main`/
