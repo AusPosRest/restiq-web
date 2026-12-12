@@ -4,6 +4,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { BillSummary } from "./bill-summary";
 import type { BillView } from "./bill-state";
+import type { OrderLineView } from "../order-taking-state";
 
 afterEach(cleanup);
 
@@ -35,5 +36,43 @@ describe("BillSummary - pending discount (restiq-web#369)", () => {
     expect(summary).toContain("SGST (2.5%)₹13.83");
     expect(summary).not.toContain("₹18.44");
     expect(screen.getByTestId("bill-grand-total").textContent).toBe("₹580.78");
+  });
+});
+
+describe("BillSummary - counter rows with quantity controls (restiq-web#521)", () => {
+  const LINE: OrderLineView = {
+    id: "line-1",
+    addedByStaffId: null,
+    addedByStaffName: null,
+    itemId: "item-1",
+    itemName: "Paneer Butter Masala",
+    variantId: null,
+    variantName: null,
+    quantity: 2,
+    unitPriceMinor: 30000,
+    lineTotalMinor: 60000,
+    modifiers: [],
+    components: [],
+    note: null,
+    sentToKitchen: false,
+    comboId: null,
+    seatNumber: null,
+  };
+
+  it("puts the name on its own line before 44px controls", () => {
+    render(<BillSummary bill={BILL} lines={[LINE]} currency="INR" originLabel="Counter" onIncrement={() => {}} onDecrement={() => {}} onRemove={() => {}} />);
+    const name = screen.getByTestId("bill-line-name-line-1");
+    const minus = screen.getByTestId("bill-line-decrement-line-1");
+    expect(name.className).toContain("basis-full");
+    expect(name.compareDocumentPosition(minus) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    for (const id of ["bill-line-decrement-line-1", "bill-line-increment-line-1", "bill-line-remove-line-1"]) {
+      expect(screen.getByTestId(id).className).toContain("size-11");
+      expect(screen.getByTestId(id).className).not.toContain("size-6");
+    }
+  });
+
+  it("keeps the table layout when the bill has no controls", () => {
+    render(<BillSummary bill={BILL} lines={[LINE]} currency="INR" originLabel="T4" />);
+    expect(screen.getByTestId("bill-line-line-1").tagName).toBe("TR");
   });
 });
