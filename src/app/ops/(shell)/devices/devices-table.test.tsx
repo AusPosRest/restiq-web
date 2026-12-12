@@ -148,7 +148,7 @@ describe("DevicesTable", () => {
 
     await userEvent.click(screen.getByTestId(`device-revoke-${target.id}`));
     expect(screen.getByTestId("confirm-dialog").textContent).toContain(`Revoke device ${target.label}`);
-    expect(screen.getByTestId("revoke-dlq-warning").textContent).toContain("routed to the Dead-Letter Queue");
+    expect(screen.getByTestId("revoke-dlq-warning").textContent).toContain("moved to Failed syncs for review");
     // Destructive action stays disabled until a reason is entered.
     expect((screen.getByTestId("confirm-submit") as HTMLButtonElement).disabled).toBe(true);
 

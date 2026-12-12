@@ -140,6 +140,35 @@ describe("SyncHealthTable", () => {
     expect(screen.queryByTestId("sync-health-refresh-chip")).toBeNull();
   });
 
+  it("an unchanged poll moves the age silently; a failed poll shows Updating paused with Retry (#570)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(Date.parse("2026-08-24T10:05:00.000Z"));
+    const first = resultOf([row({ deviceId: "d1" })]);
+    const second = { ...resultOf([row({ deviceId: "d1" })]), generatedAt: "2026-08-24T10:05:30.000Z" };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(first))
+      .mockResolvedValueOnce(jsonResponse(second))
+      .mockRejectedValueOnce(new Error("network down"))
+      .mockResolvedValueOnce(jsonResponse(second));
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<SyncHealthTable />);
+    await vi.waitFor(() => expect(screen.getByTestId("sync-health-updated-ago").textContent).toBe("Updated 5 min ago"));
+
+    await vi.advanceTimersByTimeAsync(30_000);
+    await vi.waitFor(() => expect(screen.getByTestId("sync-health-updated-ago").textContent).toMatch(/^Updated \ds ago$/));
+    expect(screen.queryByTestId("sync-health-refresh-chip")).toBeNull();
+    expect(screen.queryByTestId("sync-health-paused")).toBeNull();
+
+    await vi.advanceTimersByTimeAsync(30_000);
+    await vi.waitFor(() => expect(screen.getByTestId("sync-health-paused").textContent).toContain("Updating paused"));
+
+    await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(screen.getByTestId("sync-health-retry"));
+    await vi.waitFor(() => expect(screen.queryByTestId("sync-health-paused")).toBeNull());
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
   it("shows a load error with retry", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network down")));
     render(<SyncHealthTable />);

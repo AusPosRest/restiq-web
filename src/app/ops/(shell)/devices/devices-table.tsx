@@ -388,7 +388,7 @@ export function DevicesTable({ tenantId: fixedTenantId, tenantName, tenantOutlet
               className="mb-3 flex items-start gap-2 rounded-lg border border-primary/40 bg-primary/10 p-3 text-foreground"
             >
               <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-              <span>Any operations queued for this device will be routed to the Dead-Letter Queue for review - nothing will be lost.</span>
+              <span>Any operations queued for this device will be moved to Failed syncs for review - nothing will be lost.</span>
             </div>
             Revoking takes effect immediately - the device can no longer sync.
           </>
