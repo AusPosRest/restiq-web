@@ -16,18 +16,24 @@
 // KioskChrome: renders nothing unless this tab is an enrolled
 // kiosk. On every guest screen except the attract screen it shows a slim
 // "Start over" bar and resets the kiosk after IDLE_MS with no touch, key or
-// scroll - the next guest never inherits a stranger's cart. A kiosk tab that
+// scroll - the next guest never inherits a stranger's cart. The last WARN_MS
+// show a "Still ordering?" countdown, and Start over asks first when the cart
+// has items (issue #555). A kiosk tab that
 // lands on bare /qr (an expired session's redirect) is sent straight back to
 // its attract screen instead of the "scan your table" copy.
 import { Nfc, Printer, ScanBarcode } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useSyncExternalStore } from "react";
+import { Dialog } from "radix-ui";
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import { readStoredDevice } from "../device/device-state";
+import { fetchCartSummary } from "./cart-summary";
 import { useKioskHeartbeat } from "./kiosk-heartbeat";
 import { endKioskSession, isKioskTab, kioskHomePath } from "./kiosk-session";
 
 // ponytail: fixed 90 s; make it an outlet setting if a tenant asks.
 export const IDLE_MS = 90_000;
+/** How long the "Still ordering?" countdown shows before the reset (inside IDLE_MS). */
+export const WARN_MS = 15_000;
 const ACTIVITY_EVENTS = ["pointerdown", "keydown", "touchstart", "scroll"] as const;
 
 function subscribeNoop(): () => void {
@@ -55,22 +61,50 @@ export function KioskChrome() {
     if (home) router.replace(home);
   }, [kiosk, pathname, router]);
 
+  // Issue #555: WARN_MS before the reset a "Still ordering?" overlay counts
+  // down; any touch, key or the button puts the full idle time back.
+  const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
+  const keepOrdering = useRef<() => void>(() => undefined);
+  const resetKiosk = useEffectEvent(() => void endKioskSession().then((home) => router.replace(home)));
   useEffect(() => {
     if (!active) return;
-    let timer = setTimeout(reset, IDLE_MS);
+    let warnTimer: ReturnType<typeof setTimeout> | undefined;
+    let tick: ReturnType<typeof setInterval> | undefined;
     function bump() {
-      clearTimeout(timer);
-      timer = setTimeout(reset, IDLE_MS);
+      clearTimeout(warnTimer);
+      clearInterval(tick);
+      setSecondsLeft(null);
+      warnTimer = setTimeout(warn, IDLE_MS - WARN_MS);
     }
-    function reset() {
-      void endKioskSession().then((home) => router.replace(home));
+    function warn() {
+      let left = WARN_MS / 1000;
+      setSecondsLeft(left);
+      tick = setInterval(() => {
+        left -= 1;
+        if (left > 0) return setSecondsLeft(left);
+        clearInterval(tick);
+        resetKiosk();
+      }, 1000);
     }
+    keepOrdering.current = bump;
+    bump();
     for (const event of ACTIVITY_EVENTS) window.addEventListener(event, bump, { passive: true });
     return () => {
-      clearTimeout(timer);
+      clearTimeout(warnTimer);
+      clearInterval(tick);
       for (const event of ACTIVITY_EVENTS) window.removeEventListener(event, bump);
     };
-  }, [active, router]);
+  }, [active]);
+
+  // Start over with items in the cart asks first; an empty cart (or one we
+  // could read as empty) starts over at once. An unreadable cart asks too.
+  const [confirmStartOver, setConfirmStartOver] = useState(false);
+  const startOver = () => void endKioskSession().then((home) => router.replace(home));
+  async function askStartOver() {
+    const summary = await fetchCartSummary();
+    if (summary && summary.count === 0) startOver();
+    else setConfirmStartOver(true);
+  }
 
   if (!active) return null;
   return (
@@ -79,11 +113,63 @@ export function KioskChrome() {
       <button
         type="button"
         data-testid="kiosk-start-over"
-        onClick={() => void endKioskSession().then((home) => router.replace(home))}
-        className="rounded-lg border border-border px-3 py-1.5 font-medium text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+        onClick={() => void askStartOver()}
+        className="min-h-11 rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
       >
         Start over
       </button>
+
+      {/* No Portal on either dialog: a portal would render outside the .qr-theme wrapper and lose the guest theme. */}
+      <Dialog.Root open={confirmStartOver} onOpenChange={setConfirmStartOver}>
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60" />
+        <Dialog.Content
+          data-testid="kiosk-start-over-confirm"
+          className="fixed inset-x-4 top-1/2 z-50 mx-auto max-w-sm -translate-y-1/2 rounded-xl border border-border bg-background p-6 text-foreground shadow-xl"
+        >
+          <Dialog.Title className="font-headline text-lg font-semibold">Start over?</Dialog.Title>
+          <Dialog.Description className="mt-2 text-sm text-muted-foreground">This clears the order.</Dialog.Description>
+          <div className="mt-5 flex gap-3">
+            <Dialog.Close asChild>
+              <button
+                type="button"
+                data-testid="kiosk-start-over-cancel"
+                className="min-h-11 flex-1 rounded-lg border border-border px-4 py-2.5 text-sm font-medium text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                Keep my order
+              </button>
+            </Dialog.Close>
+            <button
+              type="button"
+              data-testid="kiosk-start-over-confirm-yes"
+              onClick={startOver}
+              className="min-h-11 flex-1 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              Start over
+            </button>
+          </div>
+        </Dialog.Content>
+      </Dialog.Root>
+
+      <Dialog.Root open={secondsLeft !== null} onOpenChange={(open) => !open && keepOrdering.current()}>
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60" />
+        <Dialog.Content
+          data-testid="kiosk-idle-warning"
+          className="fixed inset-x-4 top-1/2 z-50 mx-auto max-w-sm -translate-y-1/2 rounded-xl border border-border bg-background p-6 text-center text-foreground shadow-xl"
+        >
+          <Dialog.Title className="font-headline text-2xl font-semibold">Still ordering?</Dialog.Title>
+          <Dialog.Description data-testid="kiosk-idle-seconds" className="mt-2 text-base text-muted-foreground" aria-live="polite">
+            Starting over in {secondsLeft} {secondsLeft === 1 ? "second" : "seconds"}.
+          </Dialog.Description>
+          <button
+            type="button"
+            data-testid="kiosk-idle-continue"
+            onClick={() => keepOrdering.current()}
+            className="mt-6 min-h-16 w-full rounded-xl bg-primary px-6 py-4 text-lg font-semibold text-primary-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            Keep ordering
+          </button>
+        </Dialog.Content>
+      </Dialog.Root>
     </div>
   );
 }

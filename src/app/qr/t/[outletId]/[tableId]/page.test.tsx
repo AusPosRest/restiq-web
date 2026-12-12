@@ -48,13 +48,16 @@ describe("GuestTableEntryPage", () => {
     expect(screen.getByTestId("qr-unavailable")).toBeTruthy();
   });
 
-  it("renders the unavailable page when the availability endpoint is unreachable", async () => {
+  it("offers a retry, not 'ordering is off', when the availability endpoint is unreachable (#555)", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("network down")));
 
     const ui = await GuestTableEntryPage({ params: Promise.resolve({ outletId: "o1", tableId: "t1" }) });
     render(ui);
 
-    expect(screen.getByTestId("qr-unavailable")).toBeTruthy();
+    expect(screen.getByTestId("qr-unreachable").textContent).toContain("Couldn't reach the restaurant");
+    expect(screen.getByTestId("qr-entry-retry").textContent).toBe("Try again");
+    expect(screen.queryByTestId("qr-unavailable")).toBeNull();
+    expect(screen.queryByTestId("qr-start-form")).toBeNull();
   });
 
   it("renders the welcome flow (both start and join affordances) when qr_ordering is available", async () => {

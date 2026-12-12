@@ -5,6 +5,12 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Guest ordering: a retry when the restaurant can't be reached, and the kiosk warns before clearing an order (#555)
+
+- Fixed: a guest scanning the table QR on a weak signal was told ordering wasn't available. They now see "Couldn't reach the restaurant - check your signal and try again" with a "Try again" button.
+- Fixed: the self-service kiosk cleared a guest's order after 90 seconds with no warning. It now shows "Still ordering?" with a "Keep ordering" button and a 15-second countdown first.
+- Fixed: "Start over" on the kiosk cleared the order at once. With items in the cart it now asks first; it is also bigger and easier to tap.
+
 ## Unreleased - Counter: pay without scrolling past the menu on phones and tablets, and bigger quantity buttons on the bill (#559, #521)
 
 - Fixed: on a phone or a tablet held upright, the counter made the cashier scroll past the whole menu to see the total and take payment. A bar now stays at the bottom of the screen with the item count, the total and a "Pay" button that jumps straight to the bill and payment buttons (#559).
