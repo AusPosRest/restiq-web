@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { saveBranding } from "../../api";
 import { LoadErrorPanel, Skeleton } from "../data-states";
 import { useToast } from "../toast";
+import { useUnsavedChanges } from "../unsaved-changes";
 import { useAdminLoad } from "../use-admin-load";
 import {
   BRANDING_FONTS,
@@ -70,6 +71,7 @@ function BrandingForm({ initial }: Readonly<{ initial: BrandingTokens }>) {
   const taxRegistration = useAdminLoad<TaxRegistrationView>("tax-registration").data;
 
   const dirty = !brandingEqual(draft, saved);
+  useUnsavedChanges(dirty);
   const logoUrlTooLong = draft.logoUrl !== null && draft.logoUrl.length > MAX_LOGO_URL_LENGTH;
 
   async function handleSave() {

@@ -183,6 +183,47 @@ describe("ItemDrawer open/close and field editing", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("asks before throwing away an edited name on Esc; Keep editing keeps the text (#543)", async () => {
+    stubFetch();
+    const { onClose } = renderDrawer();
+    const input = screen.getByTestId("item-name-input");
+    await userEvent.clear(input);
+    await userEvent.type(input, "Paneer Tikka Masala");
+
+    await userEvent.keyboard("{Escape}");
+    expect(await screen.findByText("Discard your changes?")).toBeTruthy();
+    expect(screen.getByTestId("item-drawer")).toBeTruthy();
+    expect(onClose).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByTestId("discard-changes-keep"));
+    expect(screen.queryByTestId("discard-changes-dialog")).toBeNull();
+    expect((screen.getByTestId("item-name-input") as HTMLInputElement).value).toBe("Paneer Tikka Masala");
+    expect(onClose).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByTestId("item-drawer-close"));
+    await userEvent.click(await screen.findByTestId("discard-changes-confirm"));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes at once on Esc when nothing was edited (#543)", async () => {
+    stubFetch();
+    const { onClose } = renderDrawer();
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("discard-changes-dialog")).toBeNull();
+  });
+
+  it("marks allergens and modifier groups as saved automatically on an existing item only (#543)", () => {
+    stubFetch();
+    renderDrawer();
+    expect(screen.getByTestId("item-allergens-autosaved").textContent).toBe("Saved automatically");
+    expect(screen.getByTestId("item-modifier-groups-autosaved").textContent).toBe("Saved automatically");
+    cleanup();
+    renderDrawer({ item: null });
+    expect(screen.queryByTestId("item-allergens-autosaved")).toBeNull();
+    expect(screen.queryByTestId("item-modifier-groups-autosaved")).toBeNull();
+  });
+
   it("scrolls only the form body, keeping Save pinned outside the scroll area (issue #266)", () => {
     stubFetch();
     renderDrawer();
