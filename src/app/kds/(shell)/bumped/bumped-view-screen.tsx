@@ -83,9 +83,9 @@ export function BumpedViewScreen() {
       {!loading && ordered && ordered.length === 0 && (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
           <p data-testid="kds-bumped-empty" className="font-headline text-2xl font-bold text-foreground uppercase">
-            Bumped
+            Done
           </p>
-          <p className="text-sm text-muted-foreground">No bumped tickets in the last 12 hours</p>
+          <p className="text-sm text-muted-foreground">No done tickets in the last 12 hours</p>
         </div>
       )}
 
@@ -104,6 +104,7 @@ export function BumpedViewScreen() {
               onRefire={noop}
               bumpedSummary={formatBumpedSummary(ticket)}
               recallSummary={formatRecallSummary(ticket.recallHistory)}
+              showStation
             />
           ))}
         </div>

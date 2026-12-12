@@ -61,8 +61,14 @@ slot established by issue #66.
 - `src/app/kds/(shell)/kds-header.tsx` - the shared quiet header every mode
   renders: current station/mode title, the Cook/Serve/Done/Counts nav
   (plain-language labels as of issue #184 - the kitchen terms Station /
-  Expo / Bumped / All-Day now lead each tab's subtitle instead),
-  Change station, Sign out. Bumped
+  Expo / Bumped / All-Day now lead each tab's subtitle instead; since issue
+  #549 the subtitles and empty states use the tab's own word too),
+  Change station, Sign out. Sign out asks "Sign this display out?" first
+  (issue #549, `kds-sign-out-cancel` / `kds-sign-out-confirm`); the Radix
+  dialog portals into the layout's `.kds-theme` wrapper (and carries
+  `kds-theme` itself) so it stays dark with the screen's fonts. The
+  signed-out screen (`src/app/kds/signed-out-notice.tsx`) says "This display
+  is signed out". Bumped
   (`src/app/kds/(shell)/bumped/page.tsx`) is still a real route rendering a
   `ComingSoon` placeholder - inert until story 4 (issue #71) replaces it.
   Expo (`src/app/kds/(shell)/expo/page.tsx`) is real as of this story (K2,
@@ -82,6 +88,11 @@ slot established by issue #66.
     number, table/type, large tabular elapsed time), ADD-ON-separated line
     groups, seat tags, struck-through-red VOID lines, RECALLED banner
     (`ticket.recalled`, real data), Bump/Refire (queued) or Recall (bumped).
+    Modifiers ("- no onion") are `text-base` in the normal text colour so
+    they read from 1 to 2 metres (issue #549). `showStation` (Done tab only,
+    issue #549) adds the station name (`kds-ticket-<id>-station`) to the card
+    header, since the Done tab mixes every station; the cook's own station
+    screen leaves it off.
   - Bump Undo (issue #512): after a successful bump the station screen shows
     a bar at the bottom, "Bumped <ticket number>" + Undo (`kds-bump-undo`),
     for 5s. Undo calls the same `recallTicket` the Done tab uses and
@@ -231,12 +242,13 @@ read as a loud badge, and none of the four tabs said what it was for.
 - **Per-tab subtitles live in one map in the shell, not per page.**
   `kds-header.tsx`'s `TAB_SUBTITLES` (keyed by `KdsMode`) renders a
   `data-testid="kds-tab-subtitle"` line under the nav row on every screen.
-  As of issue #184 the tab labels are the plain question each view answers
-  and the subtitle leads with the kitchen term: Cook - "Station queue —
-  tickets for this station, oldest first; bump when plated"; Serve -
-  "Expo — orders by table; send out when every station is ready"; Done -
-  "Bumped tickets — recall one if a plate comes back"; Counts - "All-day
-  summary — how many of each item is cooking right now". One map keeps the
+  As of issue #549 each subtitle and empty state uses the tab's own word
+  (the issue #184 kitchen terms confused more than they helped): "Cook -
+  tickets for this station, oldest first; bump when plated"; "Serve -
+  orders by table; send out when every station is ready"; "Done - recall
+  one if a plate comes back"; "Counts - how many of each item is cooking
+  right now". Empty states read "Serve" / "Done" ("No done tickets in the
+  last 12 hours") / "Counts". The BUMP button keeps its word. One map keeps the
   four modes' copy from drifting the way the original, unexplained nav did.
 
 ## Integration points for later stories

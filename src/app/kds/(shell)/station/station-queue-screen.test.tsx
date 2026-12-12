@@ -100,12 +100,20 @@ describe("StationQueueScreen", () => {
     expect(rail.className).not.toContain("overflow-x-auto");
   });
 
+  it("#549: does not repeat the station name on the cook's own station cards", async () => {
+    vi.stubGlobal("fetch", mockFetch(() => [ticket({})]));
+    renderScreen();
+
+    await vi.waitFor(() => expect(screen.getByTestId("kds-ticket-t1")).toBeTruthy());
+    expect(screen.queryByTestId("kds-ticket-t1-station")).toBeNull();
+  });
+
   it("shows the Station-tab explainer", async () => {
     vi.stubGlobal("fetch", mockFetch(() => []));
     renderScreen();
 
     await vi.waitFor(() => expect(screen.getByTestId("kds-station-empty")).toBeTruthy());
-    expect(screen.getByTestId("kds-tab-subtitle").textContent).toBe("Station queue — tickets for this station, oldest first; bump when plated");
+    expect(screen.getByTestId("kds-tab-subtitle").textContent).toBe("Cook - tickets for this station, oldest first; bump when plated");
   });
 
   it("separates ADD-ON batches and strikes through voided lines, from a real-shaped response", async () => {

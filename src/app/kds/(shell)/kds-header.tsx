@@ -17,7 +17,10 @@
 // here, not per-page.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { Dialog } from "radix-ui";
 import { LogOut } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { TenantTestBadge } from "@/components/tenant-test-badge";
 
 export type KdsMode = "station" | "expo" | "bumped" | "all-day";
@@ -39,14 +42,19 @@ const NAV: { mode: KdsMode; label: string; href: string }[] = [
 // carries (issue #184). Kept here, not per-page, so the four modes' copy can
 // never drift out of sync with each other.
 const TAB_SUBTITLES: Record<KdsMode, string> = {
-  station: "Station queue — tickets for this station, oldest first; bump when plated",
-  expo: "Expo — orders by table; send out when every station is ready",
-  bumped: "Bumped tickets — recall one if a plate comes back",
-  "all-day": "All-day summary — how many of each item is cooking right now",
+  station: "Cook - tickets for this station, oldest first; bump when plated",
+  expo: "Serve - orders by table; send out when every station is ready",
+  bumped: "Done - recall one if a plate comes back",
+  "all-day": "Counts - how many of each item is cooking right now",
 };
 
 export function KdsHeader({ activeMode, stationName }: Readonly<{ activeMode: KdsMode; stationName?: string }>) {
   const router = useRouter();
+  // Issue #549: one stray tap used to sign the whole display out. The question
+  // portals into the screen's own .kds-theme wrapper so it keeps the dark theme
+  // and fonts (a portal on <body> would sit outside them).
+  const [confirmHost, setConfirmHost] = useState<HTMLElement | null>(null);
+  const [confirming, setConfirming] = useState(false);
 
   async function signOut(): Promise<void> {
     await fetch("/pos/auth/logout", { method: "POST" }).catch(() => undefined);
@@ -89,7 +97,10 @@ export function KdsHeader({ activeMode, stationName }: Readonly<{ activeMode: Kd
           <button
             type="button"
             data-testid="kds-sign-out"
-            onClick={() => void signOut()}
+            onClick={(event) => {
+              setConfirmHost(event.currentTarget.closest<HTMLElement>(".kds-theme"));
+              setConfirming(true);
+            }}
             aria-label="Sign out"
             className="flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
@@ -101,6 +112,27 @@ export function KdsHeader({ activeMode, stationName }: Readonly<{ activeMode: Kd
       <p data-testid="kds-tab-subtitle" className="text-xs text-muted-foreground">
         {TAB_SUBTITLES[activeMode]}
       </p>
+
+      <Dialog.Root open={confirming} onOpenChange={setConfirming}>
+        <Dialog.Portal container={confirmHost ?? undefined}>
+          <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60" />
+          <Dialog.Content
+            data-testid="kds-sign-out-dialog"
+            aria-describedby={undefined}
+            className="kds-theme fixed left-1/2 top-1/2 z-50 w-full max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border bg-popover p-6 text-foreground shadow-xl"
+          >
+            <Dialog.Title className="font-headline text-xl font-bold">Sign this display out?</Dialog.Title>
+            <div className="mt-6 flex justify-end gap-2">
+              <Button type="button" variant="secondary" className="min-h-14 px-6 text-base" data-testid="kds-sign-out-cancel" autoFocus onClick={() => setConfirming(false)}>
+                Cancel
+              </Button>
+              <Button type="button" className="min-h-14 px-6 text-base" data-testid="kds-sign-out-confirm" onClick={() => void signOut()}>
+                Sign out
+              </Button>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </header>
   );
 }

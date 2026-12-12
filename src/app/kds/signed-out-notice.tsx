@@ -7,7 +7,7 @@ export function SignedOutNotice() {
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
       <p data-testid="kds-signed-out-notice" className="font-headline text-lg font-semibold">
-        Session display info is missing
+        This display is signed out
       </p>
       <p className="max-w-sm text-sm text-muted-foreground">Sign in again on this display to continue.</p>
       <a
