@@ -2,7 +2,7 @@
 
 // TenderKeypad (DESIGN.md's component name: "large numeric keypad + tender
 // buttons"). Reuses shift's AmountKeypad + digit-buffer helpers directly
-// (appendDigit/digitsToMinor/formatMinor from shift-state.ts) rather than a
+// (appendEntryKey/entryToMinor/formatMinor from shift-state.ts) rather than a
 // second digit-grid implementation - same component EXPERIENCE.md's
 // Interaction Primitives rule (numeric entry always via an on-screen keypad,
 // never the OS numeric keyboard) already governs everywhere else in /pos.
@@ -28,6 +28,7 @@
 // Issue #406: the keypad keys whole rupees/dollars (issue #306) while the
 // shift float and blind count key cents, so a cashier can type 6000 meaning
 // 60.00. Cash more than 10x what is still due asks first, catching that.
+// restiq-web#542: "Different amount" now has a "." key too (A$18.75 on card).
 //
 // Stripe readers (restiq-web#429): with readers, Card terminal names the one
 // it sends to, and several get a compact picker (offline ones unavailable).
@@ -43,7 +44,7 @@ import { useState } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AmountKeypad } from "../../../(shell)/shift/amount-keypad";
-import { appendDigit, digitsToMinor, formatMinor } from "../../../(shell)/shift/shift-state";
+import { appendEntryKey, entryToMinor, formatMinor } from "../../../(shell)/shift/shift-state";
 import { cashRoundOffMinor, hasUpi } from "@/lib/money";
 import type { CardReaderView } from "../../../api";
 import { canSendToReader, isReaderAvailable, readerUnavailableText } from "./card-reader-state";
@@ -117,8 +118,8 @@ export function TenderKeypad({
   const [digits, setDigits] = useState("");
   const [reference, setReference] = useState("");
   const [largeCashMinor, setLargeCashMinor] = useState<number | null>(null);
-  // Whole rupees / dollars (issue #306): cashiers key the note value; the exact-amount button covers paise/cents.
-  const amountMinor = digitsToMinor(digits) * 100;
+  // Whole rupees / dollars (issue #306) with an optional "." for paise / cents (restiq-web#542), like the shift keypads.
+  const amountMinor = entryToMinor(digits);
   // Card terminal can drop out mid-sale (issue #407) - back to choosing a method.
   const method: KeypadMethod | null = chosenMethod === "card_terminal" && !onSendToTerminal ? null : chosenMethod;
   const isTerminal = method === "card_terminal";
@@ -342,7 +343,8 @@ export function TenderKeypad({
                   digits={digits}
                   currency={currency}
                   display={formatMinor(amountMinor, currency)}
-                  onDigit={(digit) => changeDigits((current) => appendDigit(current, digit))}
+                  onDigit={(digit) => changeDigits((current) => appendEntryKey(current, digit))}
+                  onDecimal={() => changeDigits((current) => appendEntryKey(current, "."))}
                   onBackspace={() => changeDigits((current) => current.slice(0, -1))}
                   onClear={() => changeDigits(() => "")}
                 />

@@ -82,3 +82,27 @@ describe("TenderKeypad - nothing preselected (restiq-web#469)", () => {
     expect(screen.getByTestId("tender-add")).toHaveProperty("disabled", true);
   });
 });
+
+describe("TenderKeypad - Different amount keys cents (restiq-web#542)", () => {
+  function keyIn(keys: string[]) {
+    const onAddTender = vi.fn();
+    render(<TenderKeypad currency="AUD" remainingMinor={5000} tenders={[]} onAddTender={onAddTender} onRemoveTender={vi.fn()} />);
+    fireEvent.click(screen.getByTestId("tender-method-cash"));
+    fireEvent.click(screen.getByTestId("tender-different-amount"));
+    for (const key of keys) fireEvent.click(screen.getByTestId(key === "." ? "tender-keypad-amount-decimal" : `tender-keypad-amount-digit-${key}`));
+    fireEvent.click(screen.getByTestId("tender-add"));
+    return onAddTender;
+  }
+
+  it("keys 18.75 as 1875 cents", () => {
+    expect(keyIn(["1", "8", ".", "7", "5"])).toHaveBeenCalledWith("cash", 1875, undefined);
+  });
+
+  it("ignores a second point and a third decimal digit", () => {
+    expect(keyIn(["1", "8", ".", "7", ".", "5", "9"])).toHaveBeenCalledWith("cash", 1875, undefined);
+  });
+
+  it("still reads 18 as 18.00", () => {
+    expect(keyIn(["1", "8"])).toHaveBeenCalledWith("cash", 1800, undefined);
+  });
+});

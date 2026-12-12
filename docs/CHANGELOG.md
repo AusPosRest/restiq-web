@@ -5,6 +5,10 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Till: "Different amount" can key cents (#542)
+
+- Fixed: on the till's pay step, "Different amount" only took whole dollars or rupees, so a split such as A$18.75 on card with the rest in cash could not be keyed. The keypad now has a "." key, like the shift keypads; "18" still means 18.00.
+
 ## Unreleased - Public page: "Sign in" shows in the header on phones (#538)
 
 - Fixed: on a phone the "Sign in" link at the top of the public page was hidden, so an owner had to scroll to the bottom of the page to sign in. It now shows on phones too.

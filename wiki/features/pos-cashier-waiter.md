@@ -648,7 +648,7 @@ done now, this is what actually happened:
 ## Key decisions (CAP-10)
 
 - **Money entry never uses the OS numeric keyboard.** `AmountKeypad`
-- **Whole units on the shift keypads (issue #370):** the opening float, cash movement and drawer count pass `onDecimal`, so an entry is whole rupees / dollars with an optional decimal part (`1000` = 1,000.00, `523.45` = 523.45); the bottom-left key is `.` and Clear sits under the readout. The tender keypad stays whole units with no decimals, the discount keypad a percent.
+- **Whole units on the shift keypads (issue #370):** the opening float, cash movement and drawer count pass `onDecimal`, so an entry is whole rupees / dollars with an optional decimal part (`1000` = 1,000.00, `523.45` = 523.45); the bottom-left key is `.` and Clear sits under the readout. The discount keypad stays a percent. The tender keypad's **Different amount** passes `onDecimal` too (issue #542), so a split such as A$18.75 on card can be keyed (`tender-keypad-amount-decimal`); `18` still means 18.00.
   (`src/app/pos/shift/amount-keypad.tsx`) is a shared calculator-style digit
   grid (digits build up the amount - whole units on the shift keypads, see above) used for the
   opening float, a movement's amount, and the blind count - reused rather
@@ -980,7 +980,7 @@ done now, this is what actually happened:
 
 > **Update 2026-12-10 (restiq-web#469) - the pay step.** Supersedes the Finalise / Charge buttons and "Exact remaining" described below.
 > - The order panel's button reads **Pay** (was "Settle"). No payment method is preselected: Card (when a terminal/reader exists), Cash, UPI (INR only), Other (External, needs its reference).
-> - After a method is picked, one button names the action with the exact amount: "Take A$37.50 cash" (cash-rounded), "Send A$37.50 to Counter 1" / "to card terminal", "Record A$37.50 UPI", "Record A$37.50 paid elsewhere" (`tender-fill-remaining`). **Different amount** (`tender-different-amount`) shows the keypad, quick notes and the part-payment button. After each part payment the method is picked again.
+> - After a method is picked, one button names the action with the exact amount: "Take A$37.50 cash" (cash-rounded), "Send A$37.50 to Counter 1" / "to card terminal", "Record A$37.50 UPI", "Record A$37.50 paid elsewhere" (`tender-fill-remaining`). **Different amount** (`tender-different-amount`) shows the keypad (with a `.` key for cents / paise, issue #542), quick notes and the part-payment button. After each part payment the method is picked again.
 > - The bill closes itself (finalize) when a tender just added, or a card payment that just succeeded, covers the total. Opening an already-covered bill, or a failed close, shows **Close bill** (`finalize-bill`) instead of closing automatically.
 > - Paid panel: "Paid" + total + change due; table screen adds Back to tables, Print receipt and a Refund link (reverses #226, per #277). Counter keeps Start next order.
 > - Add discount only shows while no money has been taken. A reader marked `busy` shows "In use" and can't be picked.
