@@ -72,8 +72,8 @@ const LIFECYCLE_DIALOG: Record<
 
 type Mode = "test" | "live";
 
-// restiq-backend#213: switching Test / Live. Going Live stops simulated payments; going back to Test is
-// refused by the API once the tenant has real sales, so the dialog says so up front.
+// restiq-backend#213: switching Test / Live. Going Live stops simulated payments. #484 (backend#336): going back
+// to Test is allowed even after real sales, so the dialog says what happens to them.
 const MODE_DIALOG: Record<Mode, { title: (name: string) => string; description: (name: string) => string; verb: string; checkbox: (name: string) => string }> = {
   live: {
     title: (name) => `Switch ${name} to Live`,
@@ -85,7 +85,7 @@ const MODE_DIALOG: Record<Mode, { title: (name: string) => string; description: 
   test: {
     title: (name) => `Switch ${name} to Test`,
     description: (name) =>
-      `Card and QR payments for ${name} become simulated - no money moves. Its emails go to the operators' inbox instead of real addresses, and it drops out of the platform figures. A tenant that already has real sales can't be switched back to Test.`,
+      `Card and QR payments for ${name} become simulated - no money moves. Its emails go to the operators' inbox instead of real addresses, and it drops out of the platform figures. Bills from its Live time will show as test sales. Its live Stripe account is kept for when it goes Live again.`,
     verb: "Switch to Test",
     checkbox: (name) => `I understand ${name}'s payments will be simulated.`,
   },
