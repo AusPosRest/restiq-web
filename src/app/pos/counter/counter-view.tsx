@@ -183,6 +183,9 @@ function CounterLoaded({
   const [order, setOrder] = useState<OrderView | null>(initialOrder);
   const [bill, setBill] = useState<BillView | null>(null);
   const [billError, setBillError] = useState(false);
+  // restiq-web#548: the order changed and its bill is still being re-read - nothing is tendered against the old total.
+  const [billUpdating, setBillUpdating] = useState(false);
+  const billRequest = useRef(0);
 
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -201,11 +204,20 @@ function CounterLoaded({
 
   // Refreshes after add / quantity / remove / tender keep the counter on
   // screen (#269) - no loading shell for a refresh.
+  // Only the latest request counts, so an older reply landing late can't bring back an old total.
   function loadBill(orderId: string) {
+    const request = ++billRequest.current;
     setBillError(false);
+    setBillUpdating(true);
     fetchOrCreateBill(orderId)
-      .then(setBill)
-      .catch(() => setBillError(true));
+      .then((fresh) => {
+        if (request !== billRequest.current) return;
+        setBill(fresh);
+        setBillUpdating(false);
+      })
+      .catch(() => {
+        if (request === billRequest.current) setBillError(true);
+      });
   }
 
   // Card terminal (issue #188): a quiet re-read once the terminal approves -
@@ -563,6 +575,7 @@ function CounterLoaded({
           originLabel={orderOriginLabel(order)}
           layoutClassName="w-full border-b lg:w-80 lg:border-b-0 lg:border-r"
           busyLineId={busyLineId}
+          updating={billUpdating}
           onIncrement={readOnly ? undefined : handleIncrement}
           onDecrement={readOnly ? undefined : handleDecrement}
           onRemove={readOnly ? undefined : handleRemove}
@@ -619,6 +632,7 @@ function CounterLoaded({
                   onSelectReader={terminal.selectReader}
                   changeMinor={cashChangeMinor(totalMinor, bill, pendingTenders, menu.currency)}
                   cashLocked={shiftOpen === false}
+                  updating={billUpdating}
                 />
               )}
             </div>
@@ -645,7 +659,7 @@ function CounterLoaded({
                   </p>
                 ) : (
                   canFinalizeWithElectronic(bill, totalMinor, pendingTenders, intents, menu.currency) && (
-                    <Button size="lg" className="flex-1" data-testid="finalize-bill" onClick={() => handleFinalize()}>
+                    <Button size="lg" className="flex-1" data-testid="finalize-bill" disabled={billUpdating} onClick={() => handleFinalize()}>
                       Close bill
                     </Button>
                   )

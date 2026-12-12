@@ -74,6 +74,8 @@ export interface TenderKeypadProps {
   changeMinor?: number;
   /** No shift is open at this outlet - cash can't be taken until one is (restiq-web#341). */
   cashLocked?: boolean;
+  /** The total is being re-read after a change to the order (restiq-web#548) - nothing can be recorded until it lands. */
+  updating?: boolean;
 }
 
 // External (issue #224): paid outside RESTIQ - a standalone EFTPOS machine, a
@@ -111,6 +113,7 @@ export function TenderKeypad({
   onSelectReader,
   changeMinor = 0,
   cashLocked = false,
+  updating = false,
 }: Readonly<TenderKeypadProps>) {
   // restiq-web#469: null until the cashier picks - nothing can be recorded before that.
   const [chosenMethod, setChosenMethod] = useState<KeypadMethod | null>(null);
@@ -129,7 +132,8 @@ export function TenderKeypad({
   const readerLabel = readers.find((reader) => reader.id === readerId)?.label ?? "card terminal";
   const isExternal = method === "external";
   const referenceReady = !isExternal || reference.trim() !== "";
-  const blocked = cashLocked && method === "cash";
+  const blocked = updating || (cashLocked && method === "cash");
+  const shiftRequired = cashLocked && method === "cash";
   // restiq-web#470: carry this screen with us so the shift page can offer "Back to bill". Null outside the app router (unit tests).
   const pathname = usePathname();
   const query = useSearchParams()?.toString();
@@ -169,7 +173,7 @@ export function TenderKeypad({
       <div className="text-center">
         <p className="font-label text-xs font-semibold uppercase tracking-wider text-muted-foreground">{anyRecorded ? "Still due" : "Amount due"}</p>
         <p data-testid="tender-remaining" className="font-headline text-3xl font-bold tabular-nums text-foreground">
-          {formatMinor(remainingMinor, currency)}
+          {updating ? "Updating total..." : formatMinor(remainingMinor, currency)}
         </p>
         {roundOffMinor !== 0 && remainingMinor > 0 && (
           <p data-testid="tender-cash-rounded" className="mt-1 text-sm text-muted-foreground">
@@ -302,7 +306,7 @@ export function TenderKeypad({
             </label>
           )}
 
-          {blocked && (
+          {shiftRequired && (
             <div role="alert" data-testid="tender-shift-required" className="rounded-lg border border-status-alert/40 px-3 py-2 text-sm text-status-alert">
               Open your shift with the starting cash float before taking cash.{" "}
               <Link href={shiftHref} data-testid="tender-open-shift" className="inline-flex max-md:min-h-10 items-center font-semibold underline underline-offset-4">
@@ -321,7 +325,7 @@ export function TenderKeypad({
                 disabled={blocked || !referenceReady || (isTerminal && !terminalReady)}
                 onClick={() => submit(fillMinor)}
               >
-                {(isTerminal && terminalWaitLabel) || actionLabel(method, formatMinor(fillMinor, currency), readerLabel)}
+                {(updating && "Updating total...") || (isTerminal && terminalWaitLabel) || actionLabel(method, formatMinor(fillMinor, currency), readerLabel)}
               </Button>
               <button
                 type="button"
@@ -351,7 +355,7 @@ export function TenderKeypad({
                 {quickNotes.length > 0 && (
                   <div data-testid="tender-quick-notes" className="flex flex-wrap justify-center gap-2">
                     {quickNotes.map((note) => (
-                      <Button key={note} type="button" variant="outline" size="sm" data-testid={`tender-quick-note-${note}`} className="h-10" onClick={() => submit(note)}>
+                      <Button key={note} type="button" variant="outline" size="sm" data-testid={`tender-quick-note-${note}`} className="h-10" disabled={updating} onClick={() => submit(note)}>
                         {formatMinor(note, currency)}
                       </Button>
                     ))}
@@ -366,7 +370,7 @@ export function TenderKeypad({
                     {formatMinor(remainingMinor, currency)} still due. Is that right?
                   </p>
                   <div className="flex gap-2">
-                    <Button type="button" size="sm" className="h-10" data-testid="tender-large-cash-accept" onClick={() => submit(largeCashMinor, true)}>
+                    <Button type="button" size="sm" className="h-10" data-testid="tender-large-cash-accept" disabled={updating} onClick={() => submit(largeCashMinor, true)}>
                       Yes, add {formatMinor(largeCashMinor, currency)}
                     </Button>
                     <Button type="button" size="sm" variant="outline" className="h-10" data-testid="tender-large-cash-cancel" onClick={() => changeDigits(() => "")}>
@@ -377,7 +381,7 @@ export function TenderKeypad({
               )}
 
               <Button size="lg" variant="outline" data-testid={isTerminal ? "tender-send-terminal" : "tender-add"} disabled={!canAdd} onClick={() => submit(amountMinor)}>
-                {(isTerminal && terminalWaitLabel) || actionLabel(method, formatMinor(amountMinor, currency), readerLabel)}
+                {(updating && "Updating total...") || (isTerminal && terminalWaitLabel) || actionLabel(method, formatMinor(amountMinor, currency), readerLabel)}
               </Button>
             </>
           )}

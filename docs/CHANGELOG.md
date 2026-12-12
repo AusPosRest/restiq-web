@@ -5,6 +5,10 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Counter: no taking money against the old total while the bill updates (#548)
+
+- Fixed: right after adding an item or changing a quantity on the counter, a quick tap on "Take A$X cash" could take the total from before the change. While the new total is loading, the total and the pay button now say "Updating total..." and the pay buttons stay greyed out until the new total shows.
+
 ## Unreleased - Kitchen display: station names on Done, larger modifiers, sign-out asks first, plain tab words (#549)
 
 - Fixed: the Done tab lists tickets from every station but never said which one, so the grill's and the fryer's "Table 5" looked the same. Each Done ticket now shows its station name.
