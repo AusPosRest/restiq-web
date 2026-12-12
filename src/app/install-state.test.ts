@@ -27,6 +27,14 @@ describe("installMode", () => {
     }
     expect(installMode({ ...base, ios: true, path: "/posters" })).toBe("ios");
   });
+
+  it("stays off the operator console and the demo page (issue #554)", () => {
+    for (const path of ["/ops", "/ops/tenants", "/demo"]) {
+      expect(installMode({ ...base, ios: true, path })).toBeNull();
+      expect(installMode({ ...base, promptReady: true, path })).toBeNull();
+    }
+    expect(installMode({ ...base, ios: true, path: "/admin/login" })).toBe("ios");
+  });
 });
 
 describe("isIos", () => {

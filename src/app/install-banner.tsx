@@ -85,7 +85,8 @@ export function InstallBanner() {
           <SquarePlus className="inline size-4 align-text-bottom" aria-hidden="true" /> <strong>Add to Home Screen</strong>.
         </p>
       )}
-      <Button variant="ghost" size="icon-sm" aria-label="Dismiss" data-testid="install-banner-dismiss" onClick={dismiss}>
+      {/* 44px tap area; the negative margin keeps the bar as tall as before (issue #554). */}
+      <Button variant="ghost" size="icon" className="-my-1.5 size-11" aria-label="Dismiss" data-testid="install-banner-dismiss" onClick={dismiss}>
         <X aria-hidden="true" />
       </Button>
     </div>
