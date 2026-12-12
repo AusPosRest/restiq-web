@@ -2,6 +2,21 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import GuestTableEntryPage from "./page";
 
+const cookieJar = new Map<string, string>();
+vi.mock("next/headers", () => ({
+  cookies: () => Promise.resolve({ get: (name: string) => (cookieJar.has(name) ? { value: cookieJar.get(name) } : undefined) }),
+}));
+
+function liveToken(): string {
+  const payload = btoa(JSON.stringify({ sub: "g1", exp: Math.floor(Date.now() / 1000) + 3600 }));
+  return `h.${payload}.s`;
+}
+
+function signInGuest(outletId: string, tableId: string): void {
+  cookieJar.set("guest_session", liveToken());
+  cookieJar.set("guest_display", JSON.stringify({ outletId, tableId, guestName: "Rahul", pin: "4729", guestId: "g1" }));
+}
+
 const API_URL = "https://api.example.test";
 
 function upstreamJson(status: number, body: unknown): Response {
@@ -13,6 +28,7 @@ describe("GuestTableEntryPage", () => {
     process.env.NEXT_PUBLIC_API_URL = API_URL;
   });
   afterEach(() => {
+    cookieJar.clear();
     vi.unstubAllGlobals();
     cleanup();
   });
@@ -69,5 +85,25 @@ describe("GuestTableEntryPage", () => {
     expect(screen.getByTestId("qr-start-form")).toBeTruthy();
     expect(screen.getByTestId("qr-switch-to-join")).toBeTruthy();
     expect(screen.queryByTestId("qr-join-form")).toBeNull();
+  });
+
+  it("offers 'Continue your order' above the welcome form when this phone already joined this table (#571)", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(upstreamJson(200, { available: true })));
+    signInGuest("o1", "t1");
+
+    render(await GuestTableEntryPage({ params: Promise.resolve({ outletId: "o1", tableId: "t1" }) }));
+
+    expect(screen.getByTestId("qr-entry-continue").getAttribute("href")).toBe("/qr/menu");
+    expect(screen.getByTestId("qr-start-form")).toBeTruthy();
+  });
+
+  it("does not offer to continue a session from another table or outlet (#571)", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(upstreamJson(200, { available: true })));
+    for (const [o, t] of [["o1", "t2"], ["o2", "t1"]]) {
+      signInGuest(o, t);
+      render(await GuestTableEntryPage({ params: Promise.resolve({ outletId: "o1", tableId: "t1" }) }));
+      expect(screen.queryByTestId("qr-entry-continue")).toBeNull();
+      cleanup();
+    }
   });
 });

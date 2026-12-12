@@ -154,6 +154,19 @@ describe("ItemDetailView", () => {
     expect(addButton.hasAttribute("disabled")).toBe(false);
   });
 
+  it("says which required choice is still missing while add-to-cart is greyed out (#571)", async () => {
+    vi.stubGlobal("fetch", fetchRouter({ "/menu/items/i2": jsonResponse(200, ITEM_WITH_VARIANT_AND_MODIFIER), "/api/cart": jsonResponse(200, CART_RESPONSE) }));
+    render(<ItemDetailView itemId="i2" />);
+    await screen.findByTestId("qr-item-detail");
+
+    expect(screen.getByTestId("qr-item-detail-missing-choice").textContent).toBe("Choose Portion to continue");
+    fireEvent.click(screen.getByTestId("qr-variant-v-half"));
+    expect(screen.getByTestId("qr-item-detail-missing-choice").textContent).toBe("Choose Spice Level to continue");
+    expect(screen.getByTestId("qr-add-to-cart").hasAttribute("disabled")).toBe(true);
+    fireEvent.click(screen.getByTestId("qr-modifier-m-mild"));
+    expect(screen.queryByTestId("qr-item-detail-missing-choice")).toBeNull();
+  });
+
   it("shows the min/max badge for a required modifier group", async () => {
     vi.stubGlobal(
       "fetch",

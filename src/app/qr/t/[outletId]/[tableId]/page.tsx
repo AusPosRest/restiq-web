@@ -1,3 +1,6 @@
+import { cookies } from "next/headers";
+import { GUEST_DISPLAY_COOKIE, GUEST_SESSION_COOKIE, parseGuestSessionDisplay } from "@/lib/guest-session";
+import { tokenIsExpired } from "@/lib/session-token";
 import { checkAvailability } from "./availability";
 import { UnavailableView } from "./unavailable-view";
 import { WelcomeFlow } from "./welcome-flow";
@@ -27,5 +30,12 @@ export default async function GuestTableEntryPage({
     );
   }
 
-  return <WelcomeFlow outletId={outletId} tableId={tableId} welcome={await fetchTableWelcome(outletId, tableId)} />;
+  // Issue #571: a guest who re-scans keeps their live session - but only for
+  // this exact outlet and table (the display cookie records both).
+  const cookieStore = await cookies();
+  const token = cookieStore.get(GUEST_SESSION_COOKIE)?.value;
+  const display = parseGuestSessionDisplay(cookieStore.get(GUEST_DISPLAY_COOKIE)?.value);
+  const canContinue = token !== undefined && !tokenIsExpired(token) && display?.outletId === outletId && display.tableId === tableId;
+
+  return <WelcomeFlow outletId={outletId} tableId={tableId} welcome={await fetchTableWelcome(outletId, tableId)} canContinue={canContinue} />;
 }
