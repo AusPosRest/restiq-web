@@ -3,6 +3,7 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ToastProvider } from "../../toast";
 import { OnboardingWizard } from "./wizard";
 
 vi.mock("next/link", () => ({
@@ -20,6 +21,7 @@ let fetchCalls: FetchCall[] = [];
 let draftResponse: { status: number; body: unknown } = { status: 200, body: { draft: null } };
 let slugAnswer: (slug: string) => unknown = (slug) => ({ slug, available: true, reason: null });
 let taxAnswer: { status: number; body: unknown } = { status: 200, body: { available: true, reason: null } };
+let deleteStatus = 204;
 let submitResponse: { status: number; body: unknown } = { status: 201, body: null };
 
 function jsonResponse(status: number, body: unknown): Response {
@@ -35,7 +37,7 @@ beforeEach(() => {
       const method = init?.method ?? "GET";
       fetchCalls.push({ path, method, body: init?.body ? JSON.parse(init.body as string) : undefined });
       if (path === "/ops/api/tenants/draft" && method === "GET") return jsonResponse(draftResponse.status, draftResponse.body);
-      if (path === "/ops/api/tenants/draft" && method === "DELETE") return new Response(null, { status: 204 });
+      if (path === "/ops/api/tenants/draft" && method === "DELETE") return new Response(null, { status: deleteStatus });
       if (path.startsWith("/ops/api/tenants/draft/steps/") && method === "PUT") {
         return jsonResponse(200, { updatedAt: new Date().toISOString() });
       }
@@ -51,11 +53,12 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   draftResponse = { status: 200, body: { draft: null } };
+  deleteStatus = 204;
   taxAnswer = { status: 200, body: { available: true, reason: null } };
 });
 
 async function renderFresh() {
-  render(<OnboardingWizard />);
+  render(<OnboardingWizard />, { wrapper: ToastProvider });
   await screen.findByTestId("onb-company-name");
 }
 
@@ -225,7 +228,7 @@ describe("OnboardingWizard", () => {
       },
     };
     const user = userEvent.setup();
-    render(<OnboardingWizard />);
+    render(<OnboardingWizard />, { wrapper: ToastProvider });
     await screen.findByTestId("onb-resume-prompt");
     await user.click(screen.getByTestId("onb-resume"));
     // Step 1 validates, so resume lands on step 2.
@@ -240,12 +243,40 @@ describe("OnboardingWizard", () => {
       body: { draft: { steps: { "1": { companyName: "Drafted Co" } }, updatedAt: new Date().toISOString() } },
     };
     const user = userEvent.setup();
-    render(<OnboardingWizard />);
+    render(<OnboardingWizard />, { wrapper: ToastProvider });
     await screen.findByTestId("onb-resume-prompt");
     await user.click(screen.getByTestId("onb-start-over"));
+    // #558: asks first - nothing is deleted until the operator confirms.
+    expect((await screen.findByTestId("confirm-dialog")).textContent).toContain("Discard the saved draft?");
+    expect(screen.getByTestId("confirm-cancel").textContent).toBe("Keep draft");
+    expect(fetchCalls.some((call) => call.method === "DELETE")).toBe(false);
+    await user.click(screen.getByTestId("confirm-submit"));
     await screen.findByTestId("onb-company-name");
     expect(fetchCalls.some((call) => call.path === "/ops/api/tenants/draft" && call.method === "DELETE")).toBe(true);
     expect((screen.getByTestId("onb-company-name") as HTMLInputElement).value).toBe("");
+  });
+
+  it("keeps the draft when the operator chooses Keep draft", async () => {
+    draftResponse = { status: 200, body: { draft: { steps: { "1": { companyName: "Drafted Co" } }, updatedAt: new Date().toISOString() } } };
+    const user = userEvent.setup();
+    render(<OnboardingWizard />, { wrapper: ToastProvider });
+    await user.click(await screen.findByTestId("onb-start-over"));
+    await user.click(await screen.findByTestId("confirm-cancel"));
+    expect(screen.queryByTestId("confirm-dialog")).toBeNull();
+    expect(screen.getByTestId("onb-resume-prompt")).toBeTruthy();
+    expect(fetchCalls.some((call) => call.method === "DELETE")).toBe(false);
+  });
+
+  it("keeps the resume prompt and says so when the draft cannot be discarded", async () => {
+    draftResponse = { status: 200, body: { draft: { steps: { "1": { companyName: "Drafted Co" } }, updatedAt: new Date().toISOString() } } };
+    deleteStatus = 500;
+    const user = userEvent.setup();
+    render(<OnboardingWizard />, { wrapper: ToastProvider });
+    await user.click(await screen.findByTestId("onb-start-over"));
+    await user.click(await screen.findByTestId("confirm-submit"));
+    expect(await screen.findByText("The saved draft could not be discarded. Try again.")).toBeTruthy();
+    expect(screen.getByTestId("onb-resume-prompt")).toBeTruthy();
+    expect(screen.queryByTestId("onb-company-name")).toBeNull();
   });
 
   it("shows the atomic-failure panel on submit failure and keeps the draft", async () => {
@@ -267,7 +298,7 @@ describe("OnboardingWizard", () => {
     submitResponse = { status: 409, body: { error: { code: "conflict", message: "A tenant with this tax registration number already exists" } } };
 
     const user = userEvent.setup();
-    render(<OnboardingWizard />);
+    render(<OnboardingWizard />, { wrapper: ToastProvider });
     await screen.findByTestId("onb-resume-prompt");
     await user.click(screen.getByTestId("onb-resume"));
     await screen.findByTestId("onb-submit");
@@ -305,7 +336,7 @@ describe("OnboardingWizard", () => {
     };
 
     const user = userEvent.setup();
-    render(<OnboardingWizard />);
+    render(<OnboardingWizard />, { wrapper: ToastProvider });
     await screen.findByTestId("onb-resume-prompt");
     await user.click(screen.getByTestId("onb-resume"));
     await screen.findByTestId("onb-submit");
@@ -333,7 +364,7 @@ describe("OnboardingWizard", () => {
   it("prefills the owner invite from the primary contact when a draft is resumed", async () => {
     draftResponse = { status: 200, body: { draft: { steps: { ...STEPS_1_TO_3, "4": { plan: "standard", billingPeriod: "monthly" } }, updatedAt: new Date().toISOString() } } };
     const user = userEvent.setup();
-    render(<OnboardingWizard />);
+    render(<OnboardingWizard />, { wrapper: ToastProvider });
     await screen.findByTestId("onb-resume-prompt");
     await user.click(screen.getByTestId("onb-resume"));
     await screen.findByTestId("onb-submit");
@@ -350,7 +381,7 @@ describe("OnboardingWizard", () => {
       body: { tenant: { id: "t-1", name: "Spice Route", status: "provisioning" }, invite: { email: "asha@d.example", expiresAt: new Date().toISOString(), inviteToken: "a".repeat(64) } },
     };
     const user = userEvent.setup();
-    render(<OnboardingWizard />);
+    render(<OnboardingWizard />, { wrapper: ToastProvider });
     await screen.findByTestId("onb-resume-prompt");
     await user.click(screen.getByTestId("onb-resume"));
     await user.click(await screen.findByTestId("onb-plan-standard"));
@@ -373,7 +404,7 @@ describe("OnboardingWizard", () => {
       body: { tenant: { name: "Spice Route", status: "provisioning" }, invite: { email: "asha@d.example", expiresAt: new Date().toISOString(), inviteToken: "a".repeat(64) } },
     };
     const user = userEvent.setup();
-    render(<OnboardingWizard />);
+    render(<OnboardingWizard />, { wrapper: ToastProvider });
     await screen.findByTestId("onb-resume-prompt");
     await user.click(screen.getByTestId("onb-resume"));
     await user.click(await screen.findByTestId("onb-plan-standard"));
