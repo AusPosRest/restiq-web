@@ -5,6 +5,11 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Owner console: deleting a floor or table no longer asks for a reason (#561)
+
+- Fixed: deleting a floor or a table asked "Why is this changing?" and would not go ahead until you typed something, but the reason was never saved. It now just asks you to confirm.
+- Fixed: where a reason is still kept (changing a staff role, revoking till access, removing a device) a short note under the box says "Type a reason to continue", and the example text fits the action (for example "e.g. Tablet replaced").
+
 ## Unreleased - Till: a timed-out or cancelled card payment says the card was not charged (#569)
 
 - Fixed: when the card reader timed out or the cashier cancelled it, the till only said "Timed out" or "Cancelled". It now adds "The card was not charged - you can try again." so nobody wonders whether the guest paid.

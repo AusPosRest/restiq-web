@@ -14,6 +14,9 @@ export interface ConfirmReasonDialogProps {
   description: React.ReactNode;
   verb: string;
   busy?: boolean;
+  /** False hides the reason field for actions whose reason isn't stored (floor/table delete). */
+  reasonRequired?: boolean;
+  placeholder?: string;
   onCancel: () => void;
   onConfirm: (reason: string) => void;
 }
@@ -23,9 +26,19 @@ export function ConfirmReasonDialog(props: Readonly<ConfirmReasonDialogProps>) {
   return props.open ? <DialogBody key="open" {...props} /> : null;
 }
 
-function DialogBody({ title, description, verb, busy, onCancel, onConfirm }: Readonly<ConfirmReasonDialogProps>) {
+function DialogBody({
+  title,
+  description,
+  verb,
+  busy,
+  reasonRequired = true,
+  placeholder = "e.g. Supplier cost increase",
+  onCancel,
+  onConfirm,
+}: Readonly<ConfirmReasonDialogProps>) {
   const [reason, setReason] = useState("");
   const trimmed = reason.trim();
+  const ready = !reasonRequired || trimmed !== "";
 
   return (
     <Dialog.Root open onOpenChange={(next) => !next && !busy && onCancel()}>
@@ -42,28 +55,38 @@ function DialogBody({ title, description, verb, busy, onCancel, onConfirm }: Rea
             className="mt-4"
             onSubmit={(event) => {
               event.preventDefault();
-              if (trimmed && !busy) onConfirm(trimmed);
+              if (ready && !busy) onConfirm(trimmed);
             }}
           >
-            <label htmlFor="confirm-reason" className="font-label mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Why is this changing? (kept in the audit trail)
-            </label>
-            <textarea
-              id="confirm-reason"
-              data-testid="confirm-reason"
-              value={reason}
-              rows={2}
-              maxLength={500}
-              autoFocus
-              placeholder="e.g. Supplier cost increase"
-              onChange={(event) => setReason(event.target.value)}
-              className="w-full resize-none rounded-lg border border-border bg-input px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
+            {reasonRequired && (
+              <>
+              <label htmlFor="confirm-reason" className="font-label mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Why is this changing? (kept in the audit trail)
+              </label>
+              <textarea
+                id="confirm-reason"
+                data-testid="confirm-reason"
+                value={reason}
+                rows={2}
+                maxLength={500}
+                autoFocus
+                placeholder={placeholder}
+                aria-describedby={trimmed ? undefined : "confirm-reason-hint"}
+                onChange={(event) => setReason(event.target.value)}
+                className="w-full resize-none rounded-lg border border-border bg-input px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+              {!trimmed && (
+                <p id="confirm-reason-hint" data-testid="confirm-reason-hint" className="mt-1 text-xs text-muted-foreground">
+                  Type a reason to continue
+                </p>
+              )}
+              </>
+            )}
             <div className="mt-4 flex justify-end gap-2">
               <Button type="button" variant="secondary" data-testid="confirm-cancel" disabled={busy} onClick={onCancel}>
                 Cancel
               </Button>
-              <Button type="submit" data-testid="confirm-submit" disabled={!trimmed || busy}>
+              <Button type="submit" data-testid="confirm-submit" disabled={!ready || busy}>
                 {busy ? "Saving..." : verb}
               </Button>
             </div>
