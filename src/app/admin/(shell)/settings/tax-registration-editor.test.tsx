@@ -120,6 +120,31 @@ describe("TaxRegistrationEditor", () => {
     expect(sentBody).toMatchObject({ gstRatePercent: null });
   });
 
+  it("#545: an invalid GSTIN shows the error under the field and nothing is sent", async () => {
+    const fetchMock = stubFetch();
+    renderEditor();
+    await screen.findByTestId("tax-registration-form");
+
+    const numberInput = screen.getByTestId("tax-registration-number");
+    await userEvent.clear(numberInput);
+    await userEvent.type(numberInput, "27ABC-123");
+    expect((await screen.findByTestId("tax-registration-number-error")).textContent).toBe("A GSTIN is 15 letters and numbers.");
+    await userEvent.click(screen.getByTestId("tax-registration-save"));
+    expect(fetchMock.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === "PUT")).toBe(false);
+  });
+
+  it("#545: a 4xx with a message shows the server's message under the form, not the generic toast", async () => {
+    stubFetch({ putStatus: 400 });
+    renderEditor();
+    await screen.findByTestId("tax-registration-form");
+
+    await userEvent.type(screen.getByTestId("tax-registration-legal-entity-name"), "!");
+    await userEvent.click(screen.getByTestId("tax-registration-save"));
+
+    expect((await screen.findByTestId("tax-registration-save-error")).textContent).toBe("nope");
+    expect(screen.queryByTestId("toast-error")).toBeNull();
+  });
+
   it("labels the registration number field ABN when registrationType is abn", async () => {
     stubFetch({ get: { ...TAX_REGISTRATION, country: "AU", registrationType: "abn", registrationNumber: "51824753556" } });
     renderEditor();
@@ -229,7 +254,8 @@ describe("TaxRegistrationEditor", () => {
     await screen.findByTestId("tax-registration-form");
 
     const numberInput = screen.getByTestId("tax-registration-number");
-    await userEvent.type(numberInput, "9");
+    await userEvent.clear(numberInput);
+    await userEvent.type(numberInput, "29ABCDE1234F1Z5");
     await userEvent.click(screen.getByTestId("tax-registration-save"));
 
     expect((await screen.findByTestId("tax-registration-number-conflict-error")).textContent).toBe("Already used by another tenant");
@@ -258,7 +284,7 @@ describe("TaxRegistrationEditor", () => {
     const numberInput = screen.getByTestId("tax-registration-number");
     await userEvent.clear(numberInput);
 
-    expect(await screen.findByTestId("tax-registration-number-required-error")).toBeTruthy();
+    expect((await screen.findByTestId("tax-registration-number-error")).textContent).toBe("GSTIN number is required.");
     expect(screen.getByTestId("tax-registration-save")).toHaveProperty("disabled", true);
   });
 });
