@@ -5,6 +5,12 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Guest ordering: re-scanning the table QR continues your order; greyed buttons say why (#571)
+
+- Fixed: a guest who scanned the table QR again was asked for their name and the table PIN all over again. If the phone already joined that same table, the page now shows a "Continue your order" button that goes straight back to the menu.
+- Fixed: on a dish with a required choice, "Add to Cart" stayed greyed with no reason. A line above it now says what to pick, for example "Choose Spice Level to continue".
+- Fixed: "Start Session" was greyed with no reason until a name was typed. The name field now says "Enter your name to start" while it is empty.
+
 ## Unreleased - Owner console: deleting a floor or table no longer asks for a reason (#561)
 
 - Fixed: deleting a floor or a table asked "Why is this changing?" and would not go ahead until you typed something, but the reason was never saved. It now just asks you to confirm.

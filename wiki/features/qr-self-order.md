@@ -754,3 +754,21 @@ limit/counter, and cart notes alongside lines without notes.
   `checkout-back-to-menu` on the bill, the settled panel and the error panel.
 - The per-order "Request bill" link on the status screen (`status-request-bill-<id>`) already
   existed and is unchanged. All new links are `inline-flex min-h-11` (44px tap height).
+
+## Re-scan and greyed-button hints (#571)
+
+- **Re-scan continues the session:** the table entry page (`/qr/t/{outlet}/{table}`,
+  `page.tsx`) reads the `guest_session` and `guest_display` cookies. When the token is live
+  and the display cookie names the SAME outlet and table, it passes `canContinue` to
+  `WelcomeFlow`, which shows a primary "Continue your order" link (`qr-entry-continue`,
+  `min-h-12`, to `/qr/menu`) above the welcome form while it is on the start or join form.
+  The form stays - someone else may be using the same phone. A session for another table
+  or outlet is ignored.
+- **Item detail:** while "Add to Cart" is greyed for a missing required choice, one line
+  above it says which: "Choose Portion to continue" (variants not picked) or "Choose <group
+  name> to continue" (first unmet required modifier group) - `qr-item-detail-missing-choice`.
+- **Welcome form:** while the name is empty, "Enter your name to start" (`qr-name-hint`) shows
+  under the name field (linked with `aria-describedby`).
+- **Not done:** an "Added" notice on the menu after adding from item detail. The menu's notice
+  is local state in `menu-view.tsx` that the detail page cannot reach without a new
+  hand-off (query param or storage), so it was left out.

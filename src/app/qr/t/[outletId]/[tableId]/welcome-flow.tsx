@@ -49,11 +49,14 @@ export function WelcomeFlow({
   outletId,
   tableId,
   welcome = null,
+  canContinue = false,
 }: Readonly<{
   outletId: string;
   tableId: string;
   /** Who and where the guest scanned (CU-22/PE-24); null leaves the names out. */
   welcome?: TableWelcome | null;
+  /** This phone already has a live session for this same table (issue #571). */
+  canContinue?: boolean;
 }>) {
   const menuHref = "/qr/menu";
   const [state, setState] = useState<WelcomeFlowState>(initialFlowState);
@@ -167,6 +170,15 @@ export function WelcomeFlow({
           </p>
         </header>
       )}
+      {canContinue && (state.step === "start-form" || state.step === "join-form") ? (
+        <Link
+          href={menuHref}
+          data-testid="qr-entry-continue"
+          className="mt-8 flex min-h-12 w-full items-center justify-center rounded-xl bg-primary px-4 py-3 text-base font-semibold text-primary-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          Continue your order
+        </Link>
+      ) : null}
       <div className="mt-8" role="region" aria-live="polite" aria-label="Table session status">
         {state.step === "start-form" ? (
           <StartForm state={state} onSubmit={startSession} onSwitchToJoin={switchToJoin} />
@@ -216,8 +228,14 @@ function StartForm({
             onChange={(e) => setName(e.target.value)}
             placeholder="E.g. Rahul"
             autoComplete="name"
+            aria-describedby={name.trim() ? undefined : "qr-name-hint"}
             className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
+          {name.trim() ? null : (
+            <p id="qr-name-hint" data-testid="qr-name-hint" className="mt-1 text-xs text-muted-foreground">
+              Enter your name to start
+            </p>
+          )}
         </div>
       </div>
 

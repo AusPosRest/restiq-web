@@ -31,6 +31,14 @@ describe("WelcomeFlow", () => {
     expect(screen.queryByTestId("qr-join-form")).toBeNull();
   });
 
+  it("hints that a name is needed while the name field is empty (#571)", async () => {
+    render(<WelcomeFlow outletId="o1" tableId="t1" />);
+
+    expect(screen.getByTestId("qr-name-hint").textContent).toBe("Enter your name to start");
+    await userEvent.type(screen.getByLabelText("Your name"), "Rahul");
+    expect(screen.queryByTestId("qr-name-hint")).toBeNull();
+  });
+
   it("start flow lands on the PIN screen with the shareable PIN, no ceremony", async () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, { pin: "4729" }));
     vi.stubGlobal("fetch", fetchMock);

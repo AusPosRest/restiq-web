@@ -19,6 +19,7 @@ import {
   emptyModifierSelection,
   formatPriceMinor,
   initialLetterTile,
+  isGroupSatisfied,
   modifierGroupBadgeLabel,
   resolveSelectedModifiers,
   resolveUnitPriceMinor,
@@ -153,6 +154,12 @@ export function ItemDetailView({ itemId }: Readonly<{ itemId: string }>) {
   const modifiers = resolveSelectedModifiers(item, selection);
   const unitTotalMinor = price ? computeUnitTotalMinor(price.priceMinor, modifiers) : null;
   const canConfirm = !adding && canAddToCart(item, selection, variantId);
+  // Issue #571: say which required choice is still missing (first one only).
+  const missingChoice = !item.available
+    ? undefined
+    : item.variants.length > 0 && variantId === null
+      ? "Portion"
+      : item.modifierGroups.find((group) => !isGroupSatisfied(group, selection[group.id] ?? []))?.name;
 
   return (
     <main data-testid="qr-item-detail" className="relative flex min-h-screen flex-1 flex-col pb-36">
@@ -289,6 +296,11 @@ export function ItemDetailView({ itemId }: Readonly<{ itemId: string }>) {
         {addError && (
           <p role="alert" data-testid="qr-item-detail-add-error" className="mb-2 text-sm text-error-soft">
             {addError}
+          </p>
+        )}
+        {missingChoice && (
+          <p data-testid="qr-item-detail-missing-choice" className="mb-2 text-sm text-muted-foreground">
+            Choose {missingChoice} to continue
           </p>
         )}
         <div className="flex items-center gap-3">
