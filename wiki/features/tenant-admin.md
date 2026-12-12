@@ -311,6 +311,7 @@ device" stays in the header for both. Default tab: Devices. Test:
   path. A required-registration-number validation error
   (`tax-registration-number-required-error`) is separate and purely
   client-side, shown live as the field is edited.
+- **Format and rate checks (issue #545).** `validateTaxRegistration` blocks Save and shows the error under the field (`tax-registration-number-error`, `tax-gst-rate-error`): the number is always required, and when GST registered a GSTIN must be 15 letters/digits, an ABN 11 digits (spaces ignored), and a typed GST rate 0 to 100 (blank is allowed: the backend uses the standard rate); a 4xx save refusal with a server message shows that message under the form (`tax-registration-save-error`) instead of the generic toast.
 - **data-testid** on every interactive element (`tax-registration-number`,
   `tax-registration-legal-entity-name`, `tax-registration-tax-profile`,
   `tax-registration-fssai-license`, `tax-registration-composition-scheme`,

@@ -9,7 +9,7 @@
 // not the generic error toast the rest of Save's failures use.
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { AdminApiError, updateTaxRegistration } from "../../api";
+import { ADMIN_API_FAILED_MESSAGE, AdminApiError, updateTaxRegistration } from "../../api";
 import { LoadErrorPanel, Skeleton } from "../data-states";
 import { useToast } from "../toast";
 import { useUnsavedChanges } from "../unsaved-changes";
@@ -17,12 +17,12 @@ import { useAdminLoad } from "../use-admin-load";
 import {
   buildTaxRegistrationPatch,
   GST_SPLIT_ROUNDING_OPTIONS,
-  isRegistrationNumberValid,
   normalizeTaxRegistration,
   registrationTypeLabel,
   TaxRegistrationDraft,
   taxRegistrationEqual,
   TaxRegistrationView,
+  validateTaxRegistration,
 } from "./tax-registration-state";
 
 const FIELD_CLASS =
@@ -58,20 +58,24 @@ function TaxRegistrationForm({ initial }: Readonly<{ initial: TaxRegistrationDra
   const [saved, setSaved] = useState<TaxRegistrationDraft>(initial);
   const [saving, setSaving] = useState(false);
   const [registrationNumberConflict, setRegistrationNumberConflict] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const pushToast = useToast();
 
   const dirty = !taxRegistrationEqual(draft, saved);
   useUnsavedChanges(dirty);
-  const registrationNumberValid = isRegistrationNumberValid(draft);
+  const errors = validateTaxRegistration(draft);
+  const valid = !errors.registrationNumber && !errors.gstRatePercent;
 
   function updateField(patch: Partial<TaxRegistrationDraft>) {
     setRegistrationNumberConflict(null);
+    setSaveError(null);
     setDraft((d) => ({ ...d, ...patch }));
   }
 
   async function handleSave() {
     setSaving(true);
     setRegistrationNumberConflict(null);
+    setSaveError(null);
     try {
       const result = await updateTaxRegistration(buildTaxRegistrationPatch(draft));
       const normalized = normalizeTaxRegistration(result);
@@ -81,6 +85,9 @@ function TaxRegistrationForm({ initial }: Readonly<{ initial: TaxRegistrationDra
     } catch (error) {
       if (error instanceof AdminApiError && error.status === 409) {
         setRegistrationNumberConflict("Already used by another tenant");
+      } else if (error instanceof AdminApiError && error.status >= 400 && error.status < 500 && error.message !== ADMIN_API_FAILED_MESSAGE) {
+        // #545: the server said what's wrong - show that, not a generic "try again".
+        setSaveError(error.message);
       } else {
         pushToast({ kind: "error", message: "Couldn't save your tax registration. Try again.", onRetry: () => void handleSave() });
       }
@@ -118,11 +125,13 @@ function TaxRegistrationForm({ initial }: Readonly<{ initial: TaxRegistrationDra
           type="text"
           value={draft.registrationNumber}
           onChange={(event) => updateField({ registrationNumber: event.target.value })}
+          aria-invalid={errors.registrationNumber ? true : undefined}
+          aria-describedby={errors.registrationNumber ? "tax-registration-number-error" : undefined}
           className={FIELD_CLASS}
         />
-        {!registrationNumberValid && (
-          <p role="alert" data-testid="tax-registration-number-required-error" className="mt-1 text-xs text-status-error">
-            {registrationTypeLabel(draft.registrationType)} number is required.
+        {errors.registrationNumber && (
+          <p role="alert" id="tax-registration-number-error" data-testid="tax-registration-number-error" className="mt-1 text-xs text-status-error">
+            {errors.registrationNumber}
           </p>
         )}
         {registrationNumberConflict && (
@@ -242,13 +251,26 @@ function TaxRegistrationForm({ initial }: Readonly<{ initial: TaxRegistrationDra
             step={0.5}
             value={draft.gstRatePercent}
             onChange={(event) => updateField({ gstRatePercent: event.target.value })}
+            aria-invalid={errors.gstRatePercent ? true : undefined}
+            aria-describedby={errors.gstRatePercent ? "tax-gst-rate-error" : undefined}
             className={FIELD_CLASS}
           />
+          {errors.gstRatePercent && (
+            <p role="alert" id="tax-gst-rate-error" data-testid="tax-gst-rate-error" className="mt-1 text-xs text-status-error">
+              {errors.gstRatePercent}
+            </p>
+          )}
         </div>
       )}
 
+      {saveError && (
+        <p role="alert" data-testid="tax-registration-save-error" className="text-sm text-status-error">
+          {saveError}
+        </p>
+      )}
+
       <div className="flex items-center justify-end border-t border-border/40 pt-4">
-        <Button data-testid="tax-registration-save" disabled={!dirty || saving || !registrationNumberValid} onClick={() => void handleSave()}>
+        <Button data-testid="tax-registration-save" disabled={!dirty || saving || !valid} onClick={() => void handleSave()}>
           {saving ? "Saving..." : "Save tax registration"}
         </Button>
       </div>

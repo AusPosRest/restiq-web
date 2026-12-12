@@ -5,6 +5,11 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Owner console: Tax Registration checks the GST rate and number (#545)
+
+- Fixed: Settings > Tax Registration now checks your details before saving. A GSTIN must be 15 letters and numbers, an ABN must be 11 digits, and a GST rate, when typed, must be between 0 and 100 (left blank, the standard rate applies). The problem is shown under the field and Save stays off until it is fixed. If you are not GST registered, only the number being filled in is checked, same as before.
+- Fixed: when the server refuses a Tax Registration save and says why, that reason now shows under the form instead of a general "Couldn't save" message.
+
 ## Unreleased - Owner console: unsaved edits are no longer thrown away without asking (#543)
 
 - Fixed: closing the menu item editor after changing the name, description or other details now asks "Discard your changes?" first, with "Keep editing" and "Discard changes". Nothing is asked when nothing changed.
