@@ -327,7 +327,10 @@ function CounterLoaded({
 
   function handleTapItem(item: PosMenuItemView) {
     if (itemNeedsModifierSheet(item)) {
-      if (!busy) setActiveItem(item);
+      if (!busy) {
+        setActionError(null); // #546: an older add error must not show inside the new sheet
+        setActiveItem(item);
+      }
       return;
     }
     if (busy) {
@@ -532,7 +535,11 @@ function CounterLoaded({
               ) : (
                 <div data-testid="item-grid" className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
                   {visibleCombos.map((combo) => (
-                    <PosComboTile key={combo.id} combo={combo} itemsById={itemsById} currency={menu.currency} onTap={() => !addingLine && setActiveCombo(combo)} />
+                    <PosComboTile key={combo.id} combo={combo} itemsById={itemsById} currency={menu.currency} onTap={() => {
+                    if (!(!addingLine)) return;
+                    setActionError(null);
+                    setActiveCombo(combo);
+                  }} />
                   ))}
                   {visibleItems.map((item) => (
                     <PosItemTile key={item.id} item={item} currency={menu.currency} onTap={() => item.available && handleTapItem(item)} />
@@ -657,13 +664,27 @@ function CounterLoaded({
           formatPrice={(minor) => formatPriceMinor(minor, menu.currency)}
           themeClass="pos-theme"
           busy={addingLine}
-          onCancel={() => setActiveCombo(null)}
+          error={actionError}
+          onCancel={() => {
+            setActiveCombo(null);
+            setActionError(null);
+          }}
           onConfirm={handleConfirmCombo}
         />
       )}
 
       {activeItem && (
-        <ModifierSheet item={activeItem} currency={menu.currency} busy={addingLine} onCancel={() => setActiveItem(null)} onConfirm={handleConfirmModifiers} />
+        <ModifierSheet
+          item={activeItem}
+          currency={menu.currency}
+          busy={addingLine}
+          error={actionError}
+          onCancel={() => {
+            setActiveItem(null);
+            setActionError(null);
+          }}
+          onConfirm={handleConfirmModifiers}
+        />
       )}
     </div>
   );

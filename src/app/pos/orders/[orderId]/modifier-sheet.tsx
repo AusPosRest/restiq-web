@@ -35,6 +35,8 @@ export interface ModifierSheetProps {
   item: PosMenuItemView;
   currency: string;
   busy?: boolean;
+  /** restiq-web#546: a failed add, shown in the sheet since the page banner sits behind the overlay. */
+  error?: string | null;
   onCancel: () => void;
   onConfirm: (value: ModifierSheetConfirmValue) => void;
 }
@@ -44,7 +46,7 @@ export function ModifierSheet(props: Readonly<ModifierSheetProps>) {
   return <SheetBody key={props.item.id} {...props} />;
 }
 
-function SheetBody({ item, currency, busy, onCancel, onConfirm }: Readonly<ModifierSheetProps>) {
+function SheetBody({ item, currency, busy, error, onCancel, onConfirm }: Readonly<ModifierSheetProps>) {
   const [variantId, setVariantId] = useState<string | null>(item.variants.length === 1 ? item.variants[0].id : null);
   const [selection, setSelection] = useState<ModifierSelection>(() => emptyModifierSelection(item));
   const [quantity, setQuantity] = useState(1);
@@ -170,6 +172,12 @@ function SheetBody({ item, currency, busy, onCancel, onConfirm }: Readonly<Modif
               />
             </div>
           </div>
+
+          {error && (
+            <p role="alert" data-testid="item-sheet-error" className="mt-6 rounded-lg border border-status-alert/40 bg-card px-4 py-3 text-sm text-status-alert">
+              {error}
+            </p>
+          )}
 
           {/* restiq-web#471: wraps on a narrow phone so the Add button never runs off screen. */}
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3">

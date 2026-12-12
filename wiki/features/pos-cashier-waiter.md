@@ -905,6 +905,7 @@ done now, this is what actually happened:
   lookup runs once per staff member, not per refresh. If the first item of a new counter
   order is refused, the order's bill is loaded anyway: the cart shows the token and
   **Discard empty order** instead of "Loading the bill…".
+- **A failed add shows in the item sheet (restiq-web#546).** When an add from the modifier sheet or the combo picker fails (for example the item just sold out), the message shows inside the sheet above the Add button (`item-sheet-error`, `role="alert"`) on both the order and counter screens, since the page banner sits behind the dark overlay. Closing the sheet or the next add clears it; adds made without a sheet still use the page banner.
 - **Backend not available at build time.** `restiq-backend#62` ("QSR counter and token mode")
   had no branch and no commits when this was built (`gh issue view 62`/`gh api
   repos/AusPosRest/restiq-backend/branches` both confirming only `dev`/`main`/

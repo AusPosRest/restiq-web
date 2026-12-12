@@ -674,6 +674,32 @@ describe("OrderTakingView - an item sold out since the menu loaded (restiq-web#3
   });
 });
 
+describe("OrderTakingView - a failed add from the item sheet (restiq-web#546)", () => {
+  it("shows the message inside the open sheet, not only behind it, and clears it when the sheet closes", async () => {
+    const user = userEvent.setup();
+    stubFetch((url) => {
+      if (url.includes("/menu")) return jsonResponse(MENU);
+      if (url.endsWith("/lines")) return jsonResponse({ error: { code: "item_unavailable", message: "Paneer Tikka is sold out." } }, 409);
+      return jsonResponse(order());
+    });
+    renderView();
+    await waitFor(() => expect(screen.getByTestId("order-taking-view")).toBeTruthy());
+
+    await user.click(screen.getByTestId("item-tile-item-paneer"));
+    await user.click(screen.getByTestId("variant-chip-v-half"));
+    await user.click(screen.getByTestId("modifier-chip-m-medium"));
+    await user.click(screen.getByTestId("modifier-sheet-confirm"));
+
+    const sheetError = await screen.findByTestId("item-sheet-error");
+    expect(sheetError.textContent).toContain("Paneer Tikka is sold out.");
+    expect(screen.getByTestId("modifier-sheet").contains(sheetError)).toBe(true);
+
+    await user.click(screen.getByTestId("modifier-sheet-cancel"));
+    expect(screen.queryByTestId("modifier-sheet")).toBeNull();
+    expect(screen.queryByTestId("order-taking-action-error")).toBeNull();
+  });
+});
+
 describe("OrderTakingView - leaving with unsent items (restiq-web#473)", () => {
   const line = (id: string, sentToKitchen: boolean) => ({
     id,
