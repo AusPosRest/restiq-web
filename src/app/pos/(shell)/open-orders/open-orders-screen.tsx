@@ -121,13 +121,15 @@ function OpenOrdersLoaded({
             <table className="w-full text-left text-sm">
               <thead className="border-b border-border/40 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 <tr>
+                  <th className="px-4 py-3">
+                    <span className="sr-only">Actions</span>
+                  </th>
                   <th className="px-4 py-3">Order</th>
                   <th className="px-4 py-3">Server</th>
                   <th className="px-4 py-3">Status</th>
                   <th className="px-4 py-3">Time</th>
                   <th className="px-4 py-3">Items</th>
                   <th className="px-4 py-3">Total</th>
-                  <th className="px-4 py-3" />
                 </tr>
               </thead>
               <tbody>
@@ -197,6 +199,30 @@ function OrderRow({
 }>) {
   return (
     <tr data-testid={`open-order-${order.id}`} className="border-b border-border/20 last:border-0">
+      <td className="px-4 py-3">
+        {own ? (
+          <div className="flex gap-2">
+            {order.itemCount === 0 && (
+              <Button variant="outline" size="sm" className="min-h-11" disabled={busy} data-testid={`open-order-discard-${order.id}`} onClick={onDiscard}>
+                Discard
+              </Button>
+            )}
+            {order.origin === "counter" ? (
+              <Button size="sm" className="min-h-11" data-testid={`open-order-resume-${order.id}`} onClick={onResumeCounter}>
+                Resume
+              </Button>
+            ) : (
+              <Button asChild size="sm" className="min-h-11" data-testid={`open-order-resume-${order.id}`}>
+                <Link href={`/pos/orders/${order.id}`}>Resume</Link>
+              </Button>
+            )}
+          </div>
+        ) : (
+          <Button variant="outline" size="sm" className="min-h-11" disabled={busy} data-testid={`open-order-take-over-${order.id}`} onClick={onTakeOver}>
+            Take over
+          </Button>
+        )}
+      </td>
       <td className="px-4 py-3 font-medium">{originLabel(order)}</td>
       <td className="px-4 py-3">{staffLabel(order.ownerStaffId, order.ownerName, currentStaffId)}</td>
       <td className="px-4 py-3">
@@ -210,30 +236,6 @@ function OrderRow({
       <td className="px-4 py-3 tabular-nums">{elapsedLabel(order.openedAt)}</td>
       <td className="px-4 py-3 tabular-nums">{order.itemCount}</td>
       <td className="px-4 py-3 tabular-nums">{formatMinor(order.totalMinor, currency)}</td>
-      <td className="px-4 py-3 text-right">
-        {own ? (
-          <div className="flex justify-end gap-2">
-            {order.itemCount === 0 && (
-              <Button variant="outline" size="sm" disabled={busy} data-testid={`open-order-discard-${order.id}`} onClick={onDiscard}>
-                Discard
-              </Button>
-            )}
-            {order.origin === "counter" ? (
-              <Button size="sm" data-testid={`open-order-resume-${order.id}`} onClick={onResumeCounter}>
-                Resume
-              </Button>
-            ) : (
-              <Button asChild size="sm" data-testid={`open-order-resume-${order.id}`}>
-                <Link href={`/pos/orders/${order.id}`}>Resume</Link>
-              </Button>
-            )}
-          </div>
-        ) : (
-          <Button variant="outline" size="sm" disabled={busy} data-testid={`open-order-take-over-${order.id}`} onClick={onTakeOver}>
-            Take over
-          </Button>
-        )}
-      </td>
     </tr>
   );
 }

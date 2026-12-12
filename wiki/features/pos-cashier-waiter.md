@@ -227,6 +227,7 @@ actually built here, story by story. Backend counterpart:
     of line totals and a one-line note ("Tax and discounts apply at Bill & Settle")
     instead of fabricating a GST rate the P3 mock shows but no tenant setting backs yet -
     same no-fake-data discipline as the owner dashboard and CAP-1's mocked-status chips.
+  - **Last added in the pinned bar (restiq-web#567):** below `lg`, where the lines start folded away, the bar under the total shows `order-panel-last-added` ("Added: <item>"), the newest line not yet sent to the kitchen, so a wrong tap is noticed. Hidden from `lg` up.
   - **`POSItemTile`'s veg/non-veg dot (DESIGN.md) is omitted** - the real `MenuItem` model
     has no dietary-type field (only free-form tenant-defined `Allergen` tags), so nothing
     reliable exists to derive it from; guessing from an allergen tag's name would be
@@ -768,6 +769,7 @@ done now, this is what actually happened:
   (`../../table-map/transfer-ownership-dialog.tsx`) and calls its real `transferOrder()`
   action (`../../api.ts`) on confirm - no second dialog, no second transfer endpoint, exactly
   stories.yaml's instruction.
+  - **Phones (restiq-web#567):** the Resume / Take over / Discard column is the first column of the table, so it is on screen at 390px without scrolling sideways, and those buttons are `min-h-11` (44px).
   - **Reachable from anywhere**, per EXPERIENCE.md's IA: a persistent "Open orders" nav
     link was added to the shell's `shift-bar.tsx` (same plain-link-not-a-fetch pattern as
     the existing "Shift" link) so every `(shell)`-nested `/pos` screen can reach it. The
@@ -1712,6 +1714,7 @@ HUB-BUILD-PLAN W1-W3, built against the H6 contract (backend not built yet).
   (`pos-shift-bar-sync-issues-link`, count badge = rejections + orphans) shows
   only on a hub and only after `hub/rejections` answers 200 - the POS has no
   permission list, so the hub's `settle_bills` check (D-7) decides.
+  restiq-web#567: each row keeps the message visible and folds Type and Code into a native `<details>` ("Details", `pos-sync-issue-details-<opId>`); Acknowledge is `min-h-11`.
 - **Tests:** `pos/auth/session-cookies.test.ts`, `qr/auth/session-cookies.test.ts`,
   `status/offline-indicator-pill.test.tsx`, `status/use-hub-status.test.tsx`,
   `sync-issues/sync-issues-screen.test.tsx`, hub cases in `shift-bar.test.tsx`,

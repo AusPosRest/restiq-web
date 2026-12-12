@@ -72,6 +72,8 @@ export function OrderPanel({
   const closed = status === "closed";
   const unsent = unsentLineCount({ lines });
   const itemCount = lines.reduce((sum, line) => sum + line.quantity, 0);
+  // restiq-web#567: below lg the lines are folded away, so name the newest unsent line to make a wrong tap visible.
+  const lastAdded = lines.findLast((line) => !line.sentToKitchen);
   // restiq-web#471: below lg the lines start folded away so the menu keeps the screen; the pinned bar opens them.
   const [linesOpen, setLinesOpen] = useState(false);
   const sendButtonLabel = closed
@@ -210,11 +212,16 @@ export function OrderPanel({
 
       <footer className="shrink-0 border-t border-border/60 p-4 max-lg:p-3">
         <div className="flex items-center justify-between">
-          <span className="font-label text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+          <span className="min-w-0 font-label text-sm font-semibold uppercase tracking-wider text-muted-foreground">
             Total{" "}
             <span data-testid="order-panel-item-count" className="normal-case tracking-normal">
               · {itemCount} item{itemCount === 1 ? "" : "s"}
             </span>
+            {lastAdded && (
+              <span data-testid="order-panel-last-added" className="block truncate normal-case tracking-normal text-foreground lg:hidden">
+                Added: {lastAdded.itemName}
+              </span>
+            )}
           </span>
           <span data-testid="order-panel-total" className="tabular-nums text-lg font-bold text-foreground">
             {formatPriceMinor(totalMinor, currency)}

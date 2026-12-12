@@ -356,6 +356,7 @@ describe("OrderTakingView", () => {
     await waitFor(() => expect(screen.getByTestId("order-taking-view")).toBeTruthy());
     expect(screen.getByTestId("order-panel-total").textContent).toBe("₹0");
     expect(screen.getByTestId("order-panel-item-count").textContent).toBe("· 0 items");
+    expect(screen.queryByTestId("order-panel-last-added")).toBeNull();
 
     await user.click(screen.getByTestId("item-tile-item-paneer"));
     await user.click(screen.getByTestId("variant-chip-v-half"));
@@ -365,6 +366,8 @@ describe("OrderTakingView", () => {
     await waitFor(() => expect(screen.getByTestId("order-panel-total").textContent).toBe("₹340"));
     // restiq-web#471: the pinned bar's item count is the add feedback on a small screen.
     expect(screen.getByTestId("order-panel-item-count").textContent).toBe("· 1 item");
+    // restiq-web#567: the pinned bar names the line just added so a wrong tap is noticed.
+    expect(screen.getByTestId("order-panel-last-added").textContent).toBe("Added: Paneer Tikka");
     expect(screen.queryByTestId("modifier-sheet")).toBeNull();
     expect(screen.queryByTestId("order-panel-empty")).toBeNull();
     expect(screen.getByText("Half", { exact: false })).toBeTruthy();
