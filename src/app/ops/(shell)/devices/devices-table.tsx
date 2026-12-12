@@ -55,12 +55,16 @@ export function DevicesTable({ tenantId: fixedTenantId, tenantName, tenantOutlet
   const [revokeTarget, setRevokeTarget] = useState<DeviceListItem | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
 
+  const [tenantsFailed, setTenantsFailed] = useState(false);
+  const [tenantsAttempt, setTenantsAttempt] = useState(0);
+
   useEffect(() => {
     if (fixedTenantId) return;
-    void opsApi<TenantListResult>("tenants?limit=100&sort=name&order=asc").then((res) =>
-      setTenants(res.tenants.map((tenant) => ({ id: tenant.id, name: tenant.name }))),
+    opsApi<TenantListResult>("tenants?limit=100&sort=name&order=asc").then(
+      (res) => setTenants(res.tenants.map((tenant) => ({ id: tenant.id, name: tenant.name }))),
+      () => setTenantsFailed(true),
     );
-  }, [fixedTenantId]);
+  }, [fixedTenantId, tenantsAttempt]);
 
   function navigate(next: typeof query) {
     const urlParams = toUrlParams(next);
@@ -346,6 +350,11 @@ export function DevicesTable({ tenantId: fixedTenantId, tenantName, tenantOutlet
         open={generateOpen}
         onClose={() => setGenerateOpen(false)}
         tenants={tenants}
+        tenantsFailed={tenantsFailed}
+        onRetryTenants={() => {
+          setTenantsFailed(false);
+          setTenantsAttempt((n) => n + 1);
+        }}
         fixedTenant={fixedTenantId && tenantName ? { id: fixedTenantId, name: tenantName, outlets: tenantOutlets ?? [] } : undefined}
       />
 

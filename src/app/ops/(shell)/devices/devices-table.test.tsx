@@ -85,6 +85,44 @@ describe("DevicesTable", () => {
     expect(screen.getByTestId("devices-empty-generate")).toBeTruthy();
   });
 
+  it("generate code drawer: a failed tenant list says so and Retry loads it again (#558)", async () => {
+    let tenantsFail = true;
+    const fetchMock = renderTable([], (url) => {
+      if (url.includes("/ops/api/tenants?")) {
+        return tenantsFail ? jsonResponse({}, 403) : jsonResponse({ tenants: [{ id: "t1", name: "Spice Route" }], nextCursor: null, total: 1 });
+      }
+      return undefined;
+    });
+    const user = userEvent.setup();
+    await user.click(await screen.findByTestId("devices-empty-generate"));
+    expect((await screen.findByTestId("generate-code-tenants-error")).textContent).toContain("Tenants could not be loaded");
+    expect(screen.queryByText("No tenants yet - onboard one first")).toBeNull();
+    tenantsFail = false;
+    await user.click(screen.getByTestId("generate-code-tenants-retry"));
+    expect(await screen.findByRole("option", { name: "Spice Route" })).toBeTruthy();
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/ops/api/tenants?")).length).toBe(2);
+  });
+
+  it("generate code drawer: a failed outlet list says so, Retry, then an empty list is named (#558)", async () => {
+    let outletsFail = true;
+    renderTable([], (url) => {
+      if (url.includes("/ops/api/tenants?")) return jsonResponse({ tenants: [{ id: "t1", name: "Spice Route" }], nextCursor: null, total: 1 });
+      if (url.endsWith("/ops/api/tenants/t1")) {
+        if (outletsFail) return jsonResponse({}, 403);
+        return jsonResponse({ outlets: [] });
+      }
+      return undefined;
+    });
+    const user = userEvent.setup();
+    await user.click(await screen.findByTestId("devices-empty-generate"));
+    await screen.findByRole("option", { name: "Spice Route" });
+    await user.selectOptions(screen.getByTestId("generate-code-tenant"), "t1");
+    expect((await screen.findByTestId("generate-code-outlets-error")).textContent).toContain("Outlets could not be loaded");
+    outletsFail = false;
+    await user.click(screen.getByTestId("generate-code-outlets-retry"));
+    expect(await screen.findByRole("option", { name: "This tenant has no outlets" })).toBeTruthy();
+  });
+
   it("renders fleet rows with tenant, outlet, type and status", async () => {
     renderTable([device({})]);
     const row = await screen.findByTestId("devices-row-0193dddd-0000-7000-8000-000000000001");

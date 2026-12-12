@@ -8,6 +8,8 @@ import { AlertTriangle, Check, MailCheck } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { ConfirmReasonDialog } from "../../confirm-reason-dialog";
+import { useToast } from "../../toast";
 import { InviteLinkChip } from "../invite-link";
 import { BusinessStep, OutletsStep, OwnerInviteStep, SubscriptionStep, TaxStep } from "./steps";
 import { STEP_COUNT, STEPS, StepErrors, StepKey, TaxData, WizardData, dataFromDraft, normalizedTaxNumber, emptyWizardData, firstIncompleteStep, toSubmitPayload, validateStep, keepUnfixedErrors, prefillOwner } from "./wizard-state";
@@ -54,6 +56,9 @@ function taxNumberTakenMessage(tax: TaxData): string {
 }
 
 export function OnboardingWizard() {
+  const toast = useToast();
+  const [confirmStartOver, setConfirmStartOver] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
   const [phase, setPhase] = useState<Phase>({ name: "loading" });
   const [data, setData] = useState<WizardData>(emptyWizardData);
   const [step, setStep] = useState(1);
@@ -185,8 +190,18 @@ export function OnboardingWizard() {
     setPhase({ name: "editing" });
   }
 
-  function onStartOver(): void {
-    void api("tenants/draft", { method: "DELETE" }).catch(() => undefined);
+  async function onStartOver(): Promise<void> {
+    setDiscarding(true);
+    try {
+      const res = await api("tenants/draft", { method: "DELETE" });
+      if (!res.ok) throw new Error(`draft delete ${res.status}`);
+    } catch {
+      toast({ kind: "error", message: "The saved draft could not be discarded. Try again." });
+      return;
+    } finally {
+      setDiscarding(false);
+      setConfirmStartOver(false);
+    }
     setData(emptyWizardData());
     setStep(1);
     setPhase({ name: "editing" });
@@ -299,10 +314,22 @@ export function OnboardingWizard() {
           <Button data-testid="onb-resume" onClick={onResume}>
             Resume draft
           </Button>
-          <Button variant="outline" data-testid="onb-start-over" onClick={onStartOver}>
+          <Button variant="outline" data-testid="onb-start-over" onClick={() => setConfirmStartOver(true)}>
             Start over
           </Button>
         </div>
+        <ConfirmReasonDialog
+          open={confirmStartOver}
+          title="Discard the saved draft?"
+          description="Everything filled in so far is deleted and the wizard starts again from step 1."
+          verb="Discard draft"
+          cancelLabel="Keep draft"
+          destructive
+          reasonRequired={false}
+          busy={discarding}
+          onCancel={() => setConfirmStartOver(false)}
+          onConfirm={() => void onStartOver()}
+        />
       </section>
     );
   }

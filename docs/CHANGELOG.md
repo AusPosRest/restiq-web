@@ -5,6 +5,11 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Operator console: "Start over" asks before discarding a draft, and the code drawer says when lists fail (#558)
+
+- Fixed: "Start over" on the new-tenant wizard deleted the saved draft straight away. It now asks "Discard the saved draft?" first, and if the draft cannot be deleted it says so and keeps the draft.
+- Fixed: in Devices > Generate code, a tenant list that failed to load showed "No tenants yet". It now says "Tenants could not be loaded" with a Retry button. Outlets show "Loading outlets..." while they load, "Outlets could not be loaded" with Retry when they fail, and "This tenant has no outlets" when there are none.
+
 ## Unreleased - Till: one name per thing (#568)
 
 - Fixed: after payment the counter said "Print invoice" while the table bill said "Print receipt". Both now say "Print receipt". "Print bill" before paying is unchanged.
