@@ -535,6 +535,29 @@ describe("BillSettleView - discount", () => {
     expect(fetchMock.mock.calls.some(([input]) => String(input).includes("/discount"))).toBe(false);
   });
 
+  it("removes an applied discount from the reopened dialog, back to the undiscounted total (restiq-web#544)", async () => {
+    stubFetch();
+    render(<BillSettleView orderId={ORDER_ID} />);
+
+    await screen.findByTestId("bill-summary");
+    const undiscounted = screen.getByTestId("bill-grand-total").textContent;
+    await userEvent.click(screen.getByTestId("bill-add-discount"));
+    await userEvent.click(await screen.findByTestId("discount-amount-digit-1"));
+    await userEvent.click(screen.getByTestId("discount-amount-digit-0"));
+    await userEvent.type(screen.getByTestId("discount-reason"), "Regular guest");
+    await userEvent.click(screen.getByTestId("discount-apply"));
+    await waitFor(() => expect(screen.queryByTestId("discount-dialog")).toBeNull());
+    expect(screen.getByTestId("bill-grand-total").textContent).not.toBe(undiscounted);
+
+    await userEvent.click(screen.getByTestId("bill-add-discount"));
+    await userEvent.click(await screen.findByTestId("discount-remove"));
+
+    await waitFor(() => expect(screen.queryByTestId("discount-dialog")).toBeNull());
+    expect(screen.getByTestId("bill-grand-total").textContent).toBe(undiscounted);
+    expect(screen.queryByText(/Discount — /)).toBeNull();
+    expect(screen.getByTestId("bill-add-discount").textContent).toContain("Add discount");
+  });
+
   it("routes an above-threshold discount through the reused ManagerPinDialog, applied locally until the bill closes", async () => {
     stubFetch();
     render(<BillSettleView orderId={ORDER_ID} />);

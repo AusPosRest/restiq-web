@@ -45,13 +45,15 @@ export interface DiscountDialogProps {
   currency: string;
   onCancel: () => void;
   onApply: (discount: PendingDiscount) => void;
+  // restiq-web#544: given only when a discount is already on the bill; drops it (no PIN needed, the total only goes up).
+  onRemove?: () => void;
 }
 
 export function DiscountDialog(props: Readonly<DiscountDialogProps>) {
   return props.open ? <DiscountDialogBody key="open" {...props} /> : null;
 }
 
-function DiscountDialogBody({ subtotalMinor, currency, onCancel, onApply }: Readonly<Omit<DiscountDialogProps, "open">>) {
+function DiscountDialogBody({ subtotalMinor, currency, onCancel, onApply, onRemove }: Readonly<Omit<DiscountDialogProps, "open">>) {
   const [digits, setDigits] = useState("");
   const [reason, setReason] = useState("");
   const [stage, setStage] = useState<"form" | "manager-approval">("form");
@@ -135,7 +137,21 @@ function DiscountDialogBody({ subtotalMinor, currency, onCancel, onApply }: Read
             </div>
           )}
 
-          <div className="mt-6 flex justify-end gap-2">
+          <div className="mt-6 flex flex-wrap justify-end gap-2">
+            {onRemove && (
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 w-full text-status-alert"
+                data-testid="discount-remove"
+                onClick={() => {
+                  onRemove();
+                  onCancel();
+                }}
+              >
+                Remove discount
+              </Button>
+            )}
             <Button type="button" variant="outline" data-testid="discount-cancel" onClick={onCancel}>
               Cancel
             </Button>

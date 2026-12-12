@@ -5,6 +5,10 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Till: a discount can be removed after it is applied (#544)
+
+- Fixed: on the till's pay step, once a discount was applied there was no way to go back to no discount. Opening "Change discount" now shows a "Remove discount" button that takes the discount off and puts the total back to the full amount. No manager PIN is needed to remove it.
+
 ## Unreleased - Owner console: Tax Registration checks the GST rate and number (#545)
 
 - Fixed: Settings > Tax Registration now checks your details before saving. A GSTIN must be 15 letters and numbers, an ABN must be 11 digits, and a GST rate, when typed, must be between 0 and 100 (left blank, the standard rate applies). The problem is shown under the field and Save stays off until it is fixed. If you are not GST registered, only the number being filled in is checked, same as before.
