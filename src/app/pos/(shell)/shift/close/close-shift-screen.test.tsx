@@ -33,6 +33,8 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CloseShiftScreen } from "./close-shift-screen";
+import { CloseShiftResult } from "./close-shift-result";
+import type { ClosedShift } from "../../../api";
 
 const OUTLET_ID = "outlet-1";
 
@@ -219,5 +221,15 @@ describe("CloseShiftScreen - blind count", () => {
     const calls = closeCalls(fetchMock);
     expect(calls).toHaveLength(1);
     expect(JSON.parse(String(calls[0][1]?.body))).toMatchObject({ countedMinor: 1845050 });
+  });
+});
+
+describe("CloseShiftResult (restiq-web#551)", () => {
+  afterEach(cleanup);
+
+  it("says Exact, not Over +0.00, when the count matches", () => {
+    const result = { ...CLOSED_SHIFT, countedMinor: 1860000, overShortMinor: 0 } as ClosedShift;
+    render(<CloseShiftResult result={result} currency="INR" />);
+    expect(screen.getByTestId("result-over-short").textContent).toBe("Exact");
   });
 });

@@ -44,6 +44,12 @@ describe("PinPad", () => {
     expect(screen.queryByTestId("pos-terminal-binding")).toBeNull();
   });
 
+  it("says signing in clocks you in, as plain text not a fake button (restiq-web#551)", () => {
+    render(<PinPad nextPath="/pos" />);
+    expect(screen.getByText("Signing in clocks you in.")).toBeTruthy();
+    expect(screen.queryByText("Clock In / Out")).toBeNull();
+  });
+
   it("saves ?device=&tenant= as a terminal binding, shows it, and posts tenantId with the PIN", async () => {
     search = "device=dev-1&tenant=tenant-9";
     const fetchMock = vi.fn().mockResolvedValue(

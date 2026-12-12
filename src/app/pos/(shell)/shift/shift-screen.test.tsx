@@ -141,6 +141,21 @@ describe("ShiftScreen - cash movements", () => {
     expect(screen.getByTestId("movement-submit")).toHaveProperty("disabled", false);
   });
 
+  it("shows no red errors when the dialog opens, only once a field is touched (restiq-web#551)", async () => {
+    stubFetch();
+    await openAShift();
+
+    await userEvent.click(screen.getByTestId("log-movement-open"));
+    expect(screen.queryByTestId("movement-amount-error")).toBeNull();
+    expect(screen.queryByTestId("movement-reason-error")).toBeNull();
+
+    await userEvent.click(screen.getByTestId("movement-reason"));
+    await userEvent.tab();
+    // Leaving the reason box also explains the missing amount (it comes first), so the greyed-out button is never a mystery.
+    expect(screen.getByTestId("movement-reason-error")).toBeTruthy();
+    expect(screen.getByTestId("movement-amount-error")).toBeTruthy();
+  });
+
   it("logs a cash movement and appends it to the log with its reason", async () => {
     stubFetch();
     await openAShift();

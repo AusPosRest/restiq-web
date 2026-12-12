@@ -289,12 +289,18 @@ describe("TableMap - abandoned QR sessions (CU-26)", () => {
     const reset = await screen.findByTestId("table-reset-t1");
     expect(reset.textContent).toBe("Reset table T1");
 
-    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+    // restiq-web#551: asks in the page, not with the browser's confirm pop-up.
+    const confirm = vi.spyOn(window, "confirm");
     await user.click(reset);
+    expect(screen.getByTestId("table-reset-confirm-panel").textContent).toContain("Reset table T1?");
+    await user.click(screen.getByTestId("table-reset-cancel"));
     expect(closed).toBe(0);
-    await user.click(reset);
+    expect(screen.queryByTestId("table-reset-confirm-panel")).toBeNull();
+    await user.click(screen.getByTestId("table-reset-t1"));
+    await user.click(screen.getByTestId("table-reset-confirm"));
     await waitFor(() => expect(screen.queryByTestId("table-reset-t1")).toBeNull());
     expect(closed).toBe(1);
+    expect(confirm).not.toHaveBeenCalled();
     confirm.mockRestore();
   });
 });
