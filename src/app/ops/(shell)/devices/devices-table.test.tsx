@@ -93,6 +93,13 @@ describe("DevicesTable", () => {
     expect(row.textContent).toContain("Indiranagar");
   });
 
+  it("names the device type in words, falling back to the raw code (#553)", async () => {
+    renderTable([device({}), device({ id: "0193dddd-0000-7000-8000-000000000002", type: "mystery" })]);
+    const row = await screen.findByTestId("devices-row-0193dddd-0000-7000-8000-000000000001");
+    expect(row.textContent).toContain("POS (Point of Sale)");
+    expect(screen.getByTestId("devices-row-0193dddd-0000-7000-8000-000000000002").textContent).toContain("mystery");
+  });
+
   it("revoke: warns that queued ops route to the DLQ and posts the reason", async () => {
     const target = device({});
     const fetchMock = renderTable([target], (url) => {

@@ -69,7 +69,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
           </p>
         )}
         {inbox.kind === "unreachable" && (
-          <p data-testid="inbox-unreachable" role="alert" className="rounded-lg border border-status-alert p-4 text-sm">
+          <p data-testid="inbox-unreachable" role="alert" className="rounded-lg border border-status-critical p-4 text-sm">
             Couldn&apos;t reach the RESTIQ server. It retries every few seconds.
           </p>
         )}

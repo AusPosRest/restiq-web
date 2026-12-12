@@ -27,10 +27,10 @@ interface GenerateCodeDialogProps {
 const SELECT_CLASSES =
   "h-10 w-full rounded-lg border border-border bg-input px-3 text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
 
-function Field({ label, children }: Readonly<{ label: string; children: React.ReactNode }>) {
+function Field({ label, htmlFor, children }: Readonly<{ label: string; htmlFor?: string; children: React.ReactNode }>) {
   return (
     <div>
-      <label className="font-label mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+      <label htmlFor={htmlFor} className="font-label mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
         {label}
       </label>
       {children}
@@ -92,13 +92,14 @@ function DialogBody({ onClose, tenants, fixedTenant }: Readonly<GenerateCodeDial
           </div>
 
           <div className="mt-5 grid gap-4">
-            <Field label="Tenant">
+            <Field label="Tenant" htmlFor={fixedTenant ? undefined : "generate-code-tenant"}>
               {fixedTenant ? (
                 <p data-testid="generate-code-tenant-fixed" className="rounded-lg border border-border bg-input px-3 py-2 text-sm">
                   {fixedTenant.name}
                 </p>
               ) : (
                 <select
+                  id="generate-code-tenant"
                   data-testid="generate-code-tenant"
                   value={tenantId}
                   disabled={result !== null}
@@ -119,8 +120,9 @@ function DialogBody({ onClose, tenants, fixedTenant }: Readonly<GenerateCodeDial
               )}
             </Field>
 
-            <Field label="Outlet">
+            <Field label="Outlet" htmlFor="generate-code-outlet">
               <select
+                id="generate-code-outlet"
                 data-testid="generate-code-outlet"
                 value={outletId}
                 disabled={result !== null || !tenantId}
@@ -136,8 +138,9 @@ function DialogBody({ onClose, tenants, fixedTenant }: Readonly<GenerateCodeDial
               </select>
             </Field>
 
-            <Field label="Device Type">
+            <Field label="Device Type" htmlFor="generate-code-type">
               <select
+                id="generate-code-type"
                 data-testid="generate-code-type"
                 value={deviceType}
                 disabled={result !== null}

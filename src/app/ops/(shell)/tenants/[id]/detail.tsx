@@ -155,7 +155,7 @@ export function TenantDetailPage() {
       toast({ kind: "success", message: modeTarget === "live" ? "The tenant is now Live." : "The tenant is now in Test mode." });
       load();
     } catch (error) {
-      setModeTarget(null);
+      // Keep the dialog open so the operator can retry without retyping the reason.
       toast({ kind: "error", message: error instanceof OpsApiError ? error.message : "The mode could not be changed." });
     } finally {
       setModeBusy(false);

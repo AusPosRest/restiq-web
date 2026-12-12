@@ -5,6 +5,16 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Operator console: seven small fixes (#553)
+
+- Fixed: when switching a restaurant to Live or Test fails, the dialog stays open with the reason still filled in, so the operator can just try again.
+- Fixed: clearing a field in Business details now says "Required" under it, instead of leaving "Save changes" greyed out with no reason.
+- Fixed: Card readers explains "Add an outlet first" when "Register reader" is off because the restaurant has no outlets yet.
+- Fixed: the "Use a simulated reader (sandbox)" option only shows for restaurants on the Stripe sandbox, not on live accounts.
+- Fixed: the Devices table names each device type in words (for example "POS (Point of Sale)") instead of short codes.
+- Fixed: in the Generate code drawer, the Tenant, Outlet and Device Type labels are linked to their lists for screen readers.
+- Fixed: error messages on the Agreements and Mail inbox pages show in red again.
+
 ## Unreleased - Till: four small fixes (#551)
 
 - Fixed: the PIN sign-in screen showed a bold "Clock In / Out" that looked like a button but did nothing. It now reads "Signing in clocks you in."

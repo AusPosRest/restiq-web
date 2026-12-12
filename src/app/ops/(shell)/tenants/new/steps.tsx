@@ -76,7 +76,7 @@ function SubdomainField({ slug, error, onChange, onFieldBlur }: Readonly<{ slug:
         }}
         onBlur={() => void check()}
       />
-      <p data-testid="onb-slug-note" role="status" className={`mt-1.5 text-xs ${bad ? "text-status-error" : "text-muted-foreground"}`}>
+      <p data-testid="onb-slug-note" role="status" className={`mt-1.5 text-xs ${bad ? "text-status-critical" : "text-muted-foreground"}`}>
         {note}
       </p>
     </div>

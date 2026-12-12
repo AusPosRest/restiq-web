@@ -243,7 +243,7 @@ export function DevicesTable({ tenantId: fixedTenantId, tenantName, tenantOutlet
                 data?.devices.map((device) => (
                   <tr key={device.id} data-testid={`devices-row-${device.id}`} className="h-14 border-b border-border/20 last:border-b-0">
                     <td className="px-4 font-medium">{device.label}</td>
-                    <td className="px-4 text-muted-foreground">{device.type.toUpperCase()}</td>
+                    <td className="px-4 text-muted-foreground">{DEVICE_TYPE_LABELS[device.type] ?? device.type}</td>
                     {!fixedTenantId && (
                       <td className="px-4 text-muted-foreground">
                         {device.tenantName}
