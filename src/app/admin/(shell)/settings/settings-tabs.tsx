@@ -5,7 +5,8 @@
 // this is two destinations, not a generic tabs component the app needs
 // elsewhere yet.
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { hasUnsavedChanges, useConfirmLeave } from "../unsaved-changes";
 
 const TABS = [
   { href: "/admin/settings/outlet", label: "Outlet", testId: "settings-tab-outlet" },
@@ -18,24 +19,35 @@ const TABS = [
 
 export function SettingsTabs() {
   const pathname = usePathname();
+  const router = useRouter();
+  // Issue #543: a tab switch with an unsaved form asks before leaving.
+  const { guard, dialog } = useConfirmLeave();
   return (
-    <nav aria-label="Settings sections" className="flex gap-6 border-b border-border/40">
-      {TABS.map(({ href, label, testId }) => {
-        const active = pathname.startsWith(href);
-        return (
-          <Link
-            key={href}
-            href={href}
-            data-testid={testId}
-            aria-current={active ? "page" : undefined}
-            className={`-mb-px border-b-2 px-1 pb-3 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-              active ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {label}
-          </Link>
-        );
-      })}
-    </nav>
+    <>
+      <nav aria-label="Settings sections" className="flex gap-6 border-b border-border/40">
+        {TABS.map(({ href, label, testId }) => {
+          const active = pathname.startsWith(href);
+          return (
+            <Link
+              key={href}
+              href={href}
+              data-testid={testId}
+              aria-current={active ? "page" : undefined}
+              onClick={(event) => {
+                if (active || !hasUnsavedChanges()) return;
+                event.preventDefault();
+                guard(() => router.push(href));
+              }}
+              className={`-mb-px border-b-2 px-1 pb-3 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                active ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {label}
+            </Link>
+          );
+        })}
+      </nav>
+      {dialog}
+    </>
   );
 }

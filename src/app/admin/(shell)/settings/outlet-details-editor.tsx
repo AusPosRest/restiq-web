@@ -14,6 +14,7 @@ import type { OutletType, OutletView } from "../menu/menu-state";
 import { LoadErrorPanel, Skeleton } from "../data-states";
 import { useOutlets } from "../outlet-context";
 import { useToast } from "../toast";
+import { useUnsavedChanges } from "../unsaved-changes";
 
 const FIELD_CLASS =
   "w-full rounded-lg border border-border bg-input px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -83,6 +84,7 @@ function OutletDetailsForm({
   const pushToast = useToast();
 
   const dirty = draft.name !== saved.name || draft.address !== saved.address || draft.timezone !== saved.timezone;
+  useUnsavedChanges(dirty);
 
   function updateField(patch: Partial<Draft>) {
     setError(null);

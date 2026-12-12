@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { AdminApiError, updateTaxRegistration } from "../../api";
 import { LoadErrorPanel, Skeleton } from "../data-states";
 import { useToast } from "../toast";
+import { useUnsavedChanges } from "../unsaved-changes";
 import { useAdminLoad } from "../use-admin-load";
 import {
   buildTaxRegistrationPatch,
@@ -60,6 +61,7 @@ function TaxRegistrationForm({ initial }: Readonly<{ initial: TaxRegistrationDra
   const pushToast = useToast();
 
   const dirty = !taxRegistrationEqual(draft, saved);
+  useUnsavedChanges(dirty);
   const registrationNumberValid = isRegistrationNumberValid(draft);
 
   function updateField(patch: Partial<TaxRegistrationDraft>) {

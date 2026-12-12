@@ -5,6 +5,13 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Owner console: unsaved edits are no longer thrown away without asking (#543)
+
+- Fixed: closing the menu item editor after changing the name, description or other details now asks "Discard your changes?" first, with "Keep editing" and "Discard changes". Nothing is asked when nothing changed.
+- Fixed: in the item editor, allergens and modifier groups now say "Saved automatically", so it is clear they do not wait for the Save button.
+- Fixed: in Settings, switching tab or outlet with unsaved Outlet, Branding or Tax Registration changes now asks before leaving.
+- Fixed: reloading or closing the browser tab with unsaved changes in these screens now shows the browser's "leave site?" warning.
+
 ## Unreleased - Till: "Different amount" can key cents (#542)
 
 - Fixed: on the till's pay step, "Different amount" only took whole dollars or rupees, so a split such as A$18.75 on card with the rest in cash could not be keyed. The keypad now has a "." key, like the shift keypads; "18" still means 18.00.

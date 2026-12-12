@@ -45,6 +45,7 @@ import {
   VegMarker,
 } from "./menu-state";
 import { PriceChangeDialog } from "./price-change-dialog";
+import { DiscardChangesDialog, useUnsavedChanges } from "../unsaved-changes";
 import type { PriceScheduleForm } from "./price-schedule-state";
 import { priceScheduleEffectiveAt } from "./price-schedule-state";
 
@@ -137,7 +138,8 @@ function DrawerBody({
   onAllergenCreated,
 }: Readonly<ItemDrawerProps>) {
   const isCreate = item === null;
-  const [draft, setDraft] = useState<ItemDraft>(() => itemDraftFromView(item, defaultCategoryId || categories[0]?.id || ""));
+  const [loadedDraft] = useState<ItemDraft>(() => itemDraftFromView(item, defaultCategoryId || categories[0]?.id || ""));
+  const [draft, setDraft] = useState<ItemDraft>(loadedDraft);
   const [createPriceMajor, setCreatePriceMajor] = useState("");
   const [liveItem, setLiveItem] = useState<ItemView | null>(item);
   const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>(item?.modifierGroups.map((g) => g.id) ?? []);
@@ -166,6 +168,14 @@ function DrawerBody({
   const createPriceError = isCreate && newVariants.length === 0 ? priceInputError(createPriceMajor) : undefined;
   const variantErrors = newVariants.map((v) => (!v.name.trim() ? "Name this portion." : priceInputError(v.price)));
   const createPriceMinor = isCreate && newVariants.length === 0 ? majorStringToPriceMinor(createPriceMajor) : null;
+  // Issue #543: only what the Save button sends counts - allergens, modifier
+  // groups, station, variants and photo save on their own once the item exists.
+  const dirty =
+    (Object.keys(loadedDraft) as Array<keyof ItemDraft>).some((key) => draft[key] !== loadedDraft[key]) ||
+    (isCreate && (createPriceMajor !== "" || newVariants.length > 0 || selectedGroupIds.length > 0 || selectedAllergenIds.length > 0 || stationId !== ""));
+  const [confirmingClose, setConfirmingClose] = useState(false);
+  useUnsavedChanges(dirty);
+  const requestClose = () => (dirty ? setConfirmingClose(true) : onClose());
   const canSave = Object.keys(errors).length === 0 && !createPriceError && variantErrors.every((e) => !e);
   const priceOf = (variantId: string | null): number | null =>
     variantId === null ? (liveItem?.priceMinor ?? null) : (liveItem?.variants.find((v) => v.id === variantId)?.priceMinor ?? null);
@@ -384,7 +394,7 @@ function DrawerBody({
   const outlet = outlets.find((o) => o.id === selectedOutletId);
 
   return (
-    <Dialog.Root open onOpenChange={(next) => !next && onClose()}>
+    <Dialog.Root open onOpenChange={(next) => !next && requestClose()}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-30 bg-black/60" />
         <Dialog.Content
@@ -683,6 +693,7 @@ function DrawerBody({
               catalog={modifierGroupCatalog}
               selectedIds={selectedGroupIds}
               currency={currency}
+              autoSaved={!isCreate}
               onToggle={(id) => void handleToggleModifierGroup(id)}
               onCreate={async (input) => {
                 const created = await createModifierGroup(input);
@@ -694,6 +705,7 @@ function DrawerBody({
             <AllergensSection
               catalog={allergenCatalog}
               selectedIds={selectedAllergenIds}
+              autoSaved={!isCreate}
               onToggle={(id) => void handleToggleAllergen(id)}
               onCreated={onAllergenCreated}
             />
@@ -755,6 +767,7 @@ function DrawerBody({
           onSubmit={(form) => void handlePriceSubmit(form)}
         />
       )}
+      <DiscardChangesDialog open={confirmingClose} onKeep={() => setConfirmingClose(false)} onDiscard={onClose} />
     </Dialog.Root>
   );
 }
@@ -937,12 +950,14 @@ function ModifierGroupsSection({
   catalog,
   selectedIds,
   currency,
+  autoSaved,
   onToggle,
   onCreate,
 }: Readonly<{
   catalog: ModifierGroupView[];
   selectedIds: string[];
   currency: string;
+  autoSaved: boolean;
   onToggle: (id: string) => void;
   onCreate: (input: { name: string; minSelections: number; maxSelections: number; modifiers: Array<{ name: string; priceMinor: number }> }) => Promise<void>;
 }>) {
@@ -961,7 +976,10 @@ function ModifierGroupsSection({
   return (
     <div data-testid="item-modifier-groups-section">
       <div className="flex items-center justify-between">
-        <p className={LABEL_CLASS}>Modifier Groups</p>
+        <p className={LABEL_CLASS}>
+          Modifier Groups
+          {autoSaved && <AutoSavedNote testId="item-modifier-groups-autosaved" />}
+        </p>
         {!creating && (
           <button type="button" data-testid="item-add-modifier-group" onClick={() => setCreating(true)} className="text-sm font-medium text-primary hover:underline">
             + Add modifier group
@@ -1096,18 +1114,37 @@ function ModifierGroupsSection({
   );
 }
 
+// Issue #543: tells these instant-save sections apart from the Save button's fields.
+function AutoSavedNote({ testId }: Readonly<{ testId: string }>) {
+  return (
+    <span data-testid={testId} className="ml-2 font-sans text-xs font-normal normal-case tracking-normal text-muted-foreground">
+      Saved automatically
+    </span>
+  );
+}
+
 function AllergensSection({
   catalog,
   selectedIds,
+  autoSaved,
   onToggle,
   onCreated,
-}: Readonly<{ catalog: AllergenView[]; selectedIds: string[]; onToggle: (id: string) => void; onCreated: (allergen: AllergenView) => void }>) {
+}: Readonly<{
+  catalog: AllergenView[];
+  selectedIds: string[];
+  autoSaved: boolean;
+  onToggle: (id: string) => void;
+  onCreated: (allergen: AllergenView) => void;
+}>) {
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
 
   return (
     <div data-testid="item-allergens-section">
-      <p className={LABEL_CLASS}>Allergen &amp; dietary tags</p>
+      <p className={LABEL_CLASS}>
+        Allergen &amp; dietary tags
+        {autoSaved && <AutoSavedNote testId="item-allergens-autosaved" />}
+      </p>
       <div className="flex flex-wrap gap-1.5">
         {catalog.map((allergen) => {
           const active = selectedIds.includes(allergen.id);

@@ -121,6 +121,16 @@ story. Backend counterpart: `restiq-backend/wiki/features/tenant-admin.md`.
   confirm step) calls `DELETE /admin/api/menu/items/:id`. The backend archives
   (`menu_items.archived_at`), so past bills keep the item; menu, POS, QR and
   kiosk reads skip archived items, and the name can be reused.
+- **Unsaved edits (issue #543):** closing the item drawer (dark overlay, Esc
+  or the X) after changing a field the Save button sends (name, kitchen ticket name,
+  category, veg mark, description; on a new item also price, portions and tags) asks "Discard your
+  changes?" with "Keep editing" / "Discard changes"; no question when nothing
+  changed or after a save. Allergens and modifier groups on an existing item
+  save on their own and say "Saved automatically". The same question comes up
+  when switching a Settings tab or the outlet with unsaved Outlet, Branding or
+  Tax Registration edits, and the browser's own "leave site?" warning shows on
+  reload or tab close. All in `src/app/admin/(shell)/unsaved-changes.tsx`
+  (`useUnsavedChanges`, `useConfirmLeave`, `DiscardChangesDialog`).
 - **Multipart uploads through the proxy:** `src/app/admin/api/[...path]/route.ts`
   previously forced every non-GET request to `application/json` and read the
   body as text, which would have silently corrupted a binary file upload. It
