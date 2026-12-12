@@ -134,6 +134,28 @@ describe("MenuImport review", () => {
     expect((screen.getByTestId("menu-import-row-1-price") as HTMLInputElement).value).toBe("320.00");
   });
 
+  it("puts the stored price back and says so when the price cell is cleared (#552)", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(DRAFT, 201));
+    vi.stubGlobal("fetch", fetchMock);
+    await uploadAndReachReview();
+    const calls = fetchMock.mock.calls.length;
+
+    const price = screen.getByTestId("menu-import-row-1-price") as HTMLInputElement;
+    await userEvent.clear(price);
+    await userEvent.tab();
+
+    // jsdom's number input may drop the trailing zeros; the stored 320 is what matters.
+    expect(price.value).not.toBe("");
+    expect(Number(price.value)).toBe(320);
+    expect(screen.getByTestId("menu-import-row-1-price-error").textContent).toBe("Enter a price");
+    expect(fetchMock.mock.calls.length).toBe(calls);
+
+    await userEvent.clear(price);
+    await userEvent.type(price, "320");
+    await userEvent.tab();
+    expect(screen.queryByTestId("menu-import-row-1-price-error")).toBeNull();
+  });
+
   it("keeps Commit menu disabled until every row is reviewed", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(DRAFT, 201)));
     await uploadAndReachReview();

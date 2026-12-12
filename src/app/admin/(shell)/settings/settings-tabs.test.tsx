@@ -105,3 +105,10 @@ describe("SettingsTabs with unsaved edits (#543)", () => {
     expect(cleanEvent.defaultPrevented).toBe(false);
   });
 });
+
+// #552: six tabs do not fit a 390px phone; the row scrolls sideways instead of cutting the last ones off.
+it("lets the tab row scroll sideways on a narrow screen", () => {
+  render(<SettingsTabs />);
+  expect(screen.getByRole("navigation", { name: "Settings sections" }).className).toContain("overflow-x-auto");
+  expect(screen.getByTestId("settings-tab-agreement").className).toContain("whitespace-nowrap");
+});
