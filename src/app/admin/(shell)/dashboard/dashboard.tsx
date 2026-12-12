@@ -14,6 +14,7 @@ import { FreshnessBadge } from "./freshness-badge";
 import { CountValue, KpiStatCard } from "./kpi-stat-card";
 import { OutletComparisonTable } from "./outlet-comparison-table";
 import { OutletKpiTiles } from "./outlet-kpi-tiles";
+import { SetupBanner } from "./setup-banner";
 
 function LoadingShell() {
   return (
@@ -45,6 +46,7 @@ function DashboardContent({ view }: Readonly<{ view: DashboardView }>) {
 
   return (
     <div className="flex flex-1 flex-col gap-8">
+      <SetupBanner />
       <div className="flex items-start justify-between gap-4">
         <h1 className="font-headline text-2xl font-semibold">Dashboard</h1>
         {/* Backend computes asOf fresh on every request (no caching layer

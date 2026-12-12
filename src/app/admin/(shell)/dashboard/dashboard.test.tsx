@@ -206,4 +206,32 @@ describe("Dashboard", () => {
       vi.useRealTimers();
     }
   });
+  describe("setup banner (#557)", () => {
+    function stubWithChecklist(tenantStatus: string) {
+      const steps = ["outlet_details", "menu_import", "floor_plan", "devices", "staff"].map((step, i) => ({ step, completed: i < 3, completedAt: null }));
+      vi.stubGlobal(
+        "fetch",
+        vi.fn((input: RequestInfo | URL) =>
+          Promise.resolve(String(input).endsWith("/checklist") ? jsonResponse({ steps, canGoLive: false, tenantStatus }) : jsonResponse(SINGLE_OUTLET)),
+        ),
+      );
+    }
+
+    it("asks an owner with setup unfinished to continue it, with the step count", async () => {
+      stubWithChecklist("provisioning");
+      render(<Dashboard />);
+      const banner = await screen.findByTestId("dashboard-setup-banner");
+      expect(banner.textContent).toContain("Finish setting up (3 of 5 done)");
+      expect(screen.getByTestId("dashboard-setup-banner-link").getAttribute("href")).toBe("/admin/onboarding");
+    });
+
+    it("shows no banner once the restaurant is live", async () => {
+      stubWithChecklist("active");
+      render(<Dashboard />);
+      await screen.findByTestId("dashboard-count-outlets-value");
+      await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([u]) => String(u).endsWith("/checklist"))).toBe(true));
+      await new Promise((r) => setTimeout(r, 0));
+      expect(screen.queryByTestId("dashboard-setup-banner")).toBeNull();
+    });
+  });
 });

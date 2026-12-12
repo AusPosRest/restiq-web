@@ -5,6 +5,11 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Owner setup: a reminder on the Dashboard and a way back to setup (#557)
+
+- Fixed: an owner who left setup half-done and signed in later landed on the Dashboard with nothing telling them to finish. Until the restaurant is live, the Dashboard now shows "Finish setting up (3 of 5 done)" with a "Continue setup" link.
+- Fixed: opening Outlet details, Floor plan, Devices or Staff from the setup list left no way back. These pages now show "Back to setup" when opened from setup, like Menu import already did.
+
 ## Unreleased - Install bar stays off the operator console and demo page (#554)
 
 - Fixed: the "install this app" bar no longer pops up on the operator console or the demo page, where it covered the bottom of the screen.

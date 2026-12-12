@@ -41,19 +41,19 @@ export const STEP_META: Record<ChecklistStepKey, StepMeta> = {
     label: "Set up floor plan and tables",
     description: "Lay out your floors and tables.",
     action: "link",
-    href: "/admin/floor-plan",
+    href: "/admin/floor-plan?from=setup",
   },
   devices: {
     label: "Connect a POS device and printer",
     description: "Enrol your first device.",
     action: "link",
-    href: "/admin/devices",
+    href: "/admin/devices?from=setup",
   },
   staff: {
     label: "Invite your staff",
     description: "Add your team and assign roles.",
     action: "link",
-    href: "/admin/staff",
+    href: "/admin/staff?from=setup",
   },
 };
 
