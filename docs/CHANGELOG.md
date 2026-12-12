@@ -5,6 +5,13 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Owner console: phone tables, quick date ranges, clearer switches (#572)
+
+- Fixed: on a phone the Reset PIN, Revoke access and Remove buttons on the Staff and Devices pages were off the edge of the screen. Less important columns now step aside on a phone so the buttons fit.
+- Fixed: picking a report date range took two date pickers. Payments and Top items now have Today, Yesterday, Last 7 days and This month buttons.
+- Fixed: the menu "Available" switch and the Capabilities switches were small and showed their state by colour only. They are easier to tap and now say "Available" / "Sold out" or "On" / "Off".
+- Fixed: plainer words - "Already registered to another business" for a tax number used elsewhere, "Add your staff" on the setup checklist, and "Add to menu" on the menu import button.
+
 ## Unreleased - Operator console: Sync Health age, Stripe status refresh, Failed syncs wording (#570)
 
 - Fixed: Sync Health no longer counts "Updated 1843s ago" forever. A check that finds nothing new resets the time, the age reads in seconds, minutes or hours, and when checking stops working it says "Updating paused" with a Retry button.

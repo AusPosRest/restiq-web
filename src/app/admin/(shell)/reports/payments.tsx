@@ -170,7 +170,7 @@ function OutletPayments({ outlet }: Readonly<{ outlet: OutletView }>) {
         </Button>
       </div>
 
-      <DateRangeFilter idPrefix="payments" range={range} onChange={setRange} />
+      <DateRangeFilter idPrefix="payments" range={range} timeZone={outlet.timezone} onChange={setRange} />
 
       {failed && <LoadErrorPanel testId="payments-load-error" message="Payments couldn't be loaded." onRetry={retry} />}
 

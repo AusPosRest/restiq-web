@@ -258,7 +258,7 @@ describe("TaxRegistrationEditor", () => {
     await userEvent.type(numberInput, "29ABCDE1234F1Z5");
     await userEvent.click(screen.getByTestId("tax-registration-save"));
 
-    expect((await screen.findByTestId("tax-registration-number-conflict-error")).textContent).toBe("Already used by another tenant");
+    expect((await screen.findByTestId("tax-registration-number-conflict-error")).textContent).toBe("Already registered to another business");
     expect(screen.queryByTestId("toast-error")).toBeNull();
     // Save stays enabled (still dirty) so the owner can fix the number and retry.
     expect(screen.getByTestId("tax-registration-save")).toHaveProperty("disabled", false);

@@ -45,6 +45,17 @@ describe("DevicesTable", () => {
     expect(row.textContent).toContain("Enrolled");
   });
 
+  it("hides App Version and Last Seen on a phone so Remove fits, and says the table scrolls (#572)", () => {
+    render(<DevicesTable devices={[device()]} onRemove={vi.fn()} />);
+    const cells = Array.from(screen.getByTestId("devices-row-device-1").querySelectorAll("td"));
+    for (const text of ["v2.4.1", "2 min ago"]) {
+      const cell = cells.find((td) => td.textContent === text);
+      expect(cell?.className).toContain("hidden");
+      expect(cell?.className).toContain("sm:table-cell");
+    }
+    expect(screen.getByTestId("devices-scroll-hint").className).toContain("sm:hidden");
+  });
+
   it("labels a non-hub device as Terminal and a revoked device plainly", () => {
     render(<DevicesTable devices={[device({ id: "device-2", role: "terminal", status: "revoked" })]} />);
 

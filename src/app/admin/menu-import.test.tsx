@@ -156,11 +156,12 @@ describe("MenuImport review", () => {
     expect(screen.queryByTestId("menu-import-row-1-price-error")).toBeNull();
   });
 
-  it("keeps Commit menu disabled until every row is reviewed", async () => {
+  it("keeps Add to menu disabled until every row is reviewed", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(DRAFT, 201)));
     await uploadAndReachReview();
 
     const commit = screen.getByTestId("menu-import-commit") as HTMLButtonElement;
+    expect(commit.textContent).toBe("Add to menu");
     expect(commit.disabled).toBe(true);
 
     await userEvent.click(screen.getByTestId("menu-import-row-1-reviewed"));

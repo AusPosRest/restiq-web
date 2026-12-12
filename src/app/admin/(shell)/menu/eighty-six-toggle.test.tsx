@@ -40,6 +40,17 @@ describe("EightySixToggle", () => {
     await waitFor(() => expect(toggle).toHaveProperty("ariaChecked", "false"));
   });
 
+  it("says the state in words and gives a 44px-tall tap area (#572)", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({ id: "item-1", available: false })));
+    render(<Harness initial={true} />);
+
+    const toggle = screen.getByTestId("item-86-toggle-item-1");
+    expect(toggle.className).toContain("min-h-11");
+    expect(screen.getByTestId("item-86-state-item-1").textContent).toBe("Available");
+    await userEvent.click(toggle);
+    expect(screen.getByTestId("item-86-state-item-1").textContent).toBe("Sold out");
+  });
+
   it("sends a PATCH to the item's availability endpoint with the new state", async () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ id: "item-1", available: false }));
     vi.stubGlobal("fetch", fetchMock);

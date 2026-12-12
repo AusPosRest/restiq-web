@@ -182,6 +182,6 @@ describe("GoLiveChecklist", () => {
     await userEvent.click(await screen.findByTestId("admin-checklist-go-live"));
 
     const blocked = await screen.findByTestId("admin-checklist-go-live-blocked");
-    expect(blocked.textContent).toContain("Invite your staff");
+    expect(blocked.textContent).toContain("Add your staff");
   });
 });

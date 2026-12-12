@@ -41,14 +41,18 @@ export function CapabilityToggle({
       data-testid={`capability-toggle-${capabilityKey}`}
       disabled={busy}
       onClick={() => void handleToggle()}
-      className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:opacity-60 ${
-        enabled ? "bg-status-active" : "bg-accent"
-      }`}
+      // The 44px-tall tap area wraps the small track; the word beside it says the state without relying on colour.
+      className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
     >
       <span
         aria-hidden="true"
-        className={`inline-block size-3.5 transform rounded-full bg-white transition-transform ${enabled ? "translate-x-[18px]" : "translate-x-1"}`}
-      />
+        className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${enabled ? "bg-status-active" : "bg-accent"}`}
+      >
+        <span className={`inline-block size-3.5 transform rounded-full bg-white transition-transform ${enabled ? "translate-x-[18px]" : "translate-x-1"}`} />
+      </span>
+      <span aria-hidden="true" data-testid={`capability-state-${capabilityKey}`} className={`w-7 text-left text-sm font-medium ${enabled ? "text-status-active" : "text-muted-foreground"}`}>
+        {enabled ? "On" : "Off"}
+      </span>
     </button>
   );
 }

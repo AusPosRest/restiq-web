@@ -72,6 +72,15 @@ describe("CapabilitiesEditor", () => {
     expect(screen.getByTestId("capability-toggle-kiosk")).toHaveProperty("ariaChecked", "false");
   });
 
+  it("says On or Off beside each switch and gives a 44px-tall tap area (#572)", async () => {
+    stubFetch();
+    renderEditor();
+
+    expect((await screen.findByTestId("capability-state-qr_ordering")).textContent).toBe("On");
+    expect(screen.getByTestId("capability-state-kiosk").textContent).toBe("Off");
+    expect(screen.getByTestId("capability-toggle-kiosk").className).toContain("min-h-11");
+  });
+
   it("renders every known capability as off for a fresh outlet with zero recorded rows", async () => {
     stubFetch({ capabilities: [] });
     renderEditor();
