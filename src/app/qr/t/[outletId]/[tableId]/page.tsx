@@ -19,7 +19,12 @@ export default async function GuestTableEntryPage({
   const result = await checkAvailability(outletId, tableId);
 
   if (result.kind !== "available") {
-    return <UnavailableView tableBusy={result.kind === "unavailable" && result.reason === "table_busy"} />;
+    return (
+      <UnavailableView
+        tableBusy={result.kind === "unavailable" && result.reason === "table_busy"}
+        unreachable={result.kind === "unreachable"}
+      />
+    );
   }
 
   return <WelcomeFlow outletId={outletId} tableId={tableId} welcome={await fetchTableWelcome(outletId, tableId)} />;

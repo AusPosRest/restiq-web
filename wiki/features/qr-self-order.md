@@ -32,8 +32,10 @@ changed once it landed.
     Tenant Admin territory, out of scope here). `src/app/qr/t/[outletId]/[tableId]/page.tsx`
     is a server component: it resolves the `qr_ordering` capability gate *before* any
     guest-facing UI renders (`availability.ts`'s `checkAvailability`), so the menu is
-    never reachable when ordering is off, and an unavailable/unreachable outlet fails the
-    same warm way (`unavailable-view.tsx`) rather than a raw error. See Reconciliation
+    never reachable when ordering is off, and an unavailable outlet fails the
+    same warm way (`unavailable-view.tsx`) rather than a raw error. Issue #555: an unreachable
+    backend shows its own `qr-unreachable` view ("Couldn't reach the restaurant") with a 44px+
+    `qr-entry-retry` "Try again" link that reloads the page. See Reconciliation
     below - this replaced a pre-merge `table-status.ts` that also resolved a per-table
     session-open status, which the real backend doesn't expose.
   - **Q1 Welcome + Q2 Session PIN** (`welcome-flow.tsx`, `welcome-flow-state.ts`): one
@@ -689,6 +691,11 @@ This pass reconciled the guess against it:
   hydration never remounts a page. The attract screen is a full-bleed
   amber-to-red poster ("Hungry? Order here.") whose whole surface is the
   one `kiosk-start` button, with a pulsing "Tap to start your order" pill.
+- **Idle warning and Start over confirm (issue #555):** 15 s before the 90 s idle reset a
+  "Still ordering?" overlay (`kiosk-idle-warning`) counts down with a large `kiosk-idle-continue`
+  "Keep ordering" button; any touch restarts the idle time. "Start over" (44px) asks first
+  (`kiosk-start-over-confirm`, "Keep my order" / "Start over") when the cart has items, and
+  starts over at once on an empty cart. Both dialogs render without a portal to keep `.qr-theme`.
 - **Tests:** `kiosk-start.test.tsx`, `auth/kiosk/route.test.ts` (start +
   end), `kiosk-chrome.test.tsx` (idle reset with fake timers, start over,
   bare-/qr bounce), updated device/landing/cart/status tests.

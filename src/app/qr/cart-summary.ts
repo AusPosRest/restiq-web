@@ -47,7 +47,7 @@ export function summarizeCart(cart: TableCartView): CartSummary {
   return { count, totalMinor: cart.totalMinor, currency: cart.currency };
 }
 
-async function fetchCartSummary(): Promise<CartSummary | null> {
+export async function fetchCartSummary(): Promise<CartSummary | null> {
   let response: Response;
   try {
     response = await fetchRetry("/qr/api/cart", { cache: "no-store" });
