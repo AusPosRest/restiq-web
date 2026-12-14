@@ -92,10 +92,11 @@ function DialogBody({ onClose, outletId, outletName, onGenerated }: Readonly<Gen
 
           <div className="mt-5 grid gap-4">
             <div>
-              <label className="font-label mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <label htmlFor="generate-code-type" className="font-label mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Device Type
               </label>
               <select
+                id="generate-code-type"
                 data-testid="generate-code-type"
                 value={deviceType}
                 disabled={result !== null}

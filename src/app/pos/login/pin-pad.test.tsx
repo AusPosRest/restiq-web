@@ -44,6 +44,12 @@ describe("PinPad", () => {
     expect(screen.queryByTestId("pos-terminal-binding")).toBeNull();
   });
 
+  it("says signing in clocks you in, as plain text not a fake button (restiq-web#551)", () => {
+    render(<PinPad nextPath="/pos" />);
+    expect(screen.getByText("Signing in clocks you in.")).toBeTruthy();
+    expect(screen.queryByText("Clock In / Out")).toBeNull();
+  });
+
   it("saves ?device=&tenant= as a terminal binding, shows it, and posts tenantId with the PIN", async () => {
     search = "device=dev-1&tenant=tenant-9";
     const fetchMock = vi.fn().mockResolvedValue(
@@ -103,7 +109,15 @@ describe("PinPad", () => {
 
     expect(await screen.findByTestId("pos-terminal-binding")).toHaveProperty("textContent", "This till is linked to a restaurant");
 
+    // restiq-web#473: the first tap only asks; Cancel keeps the till linked.
     await userEvent.click(screen.getByTestId("pos-rebind"));
+    expect(window.localStorage.getItem("pos:terminal-binding")).not.toBeNull();
+    await userEvent.click(screen.getByTestId("pin-pad-reenrol-cancel"));
+    expect(screen.queryByTestId("pin-pad-reenrol-confirm")).toBeNull();
+    expect(window.localStorage.getItem("pos:terminal-binding")).not.toBeNull();
+
+    await userEvent.click(screen.getByTestId("pos-rebind"));
+    await userEvent.click(screen.getByTestId("pin-pad-reenrol-confirm"));
 
     expect(screen.queryByTestId("pos-terminal-binding")).toBeNull();
     expect(window.localStorage.getItem("pos:terminal-binding")).toBeNull();

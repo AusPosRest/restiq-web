@@ -33,6 +33,8 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CloseShiftScreen } from "./close-shift-screen";
+import { CloseShiftResult } from "./close-shift-result";
+import type { ClosedShift } from "../../../api";
 
 const OUTLET_ID = "outlet-1";
 
@@ -146,12 +148,14 @@ describe("CloseShiftScreen - blind count", () => {
     render(<CloseShiftScreen outletId={OUTLET_ID} />);
     await screen.findByTestId("blind-count-keypad");
 
-    for (const digit of ["1", "8", "4", "5", "0", "0", "0"]) {
-      await userEvent.click(screen.getByTestId(`blind-count-digit-${digit}`));
+    // restiq-web#370: whole rupees, then paise after the decimal point.
+    for (const key of ["digit-1", "digit-8", "digit-4", "digit-5", "digit-0", "decimal", "digit-0", "digit-0"]) {
+      await userEvent.click(screen.getByTestId(`blind-count-${key}`));
     }
     expect(screen.getByTestId("blind-count-display").textContent).toBe("₹18,450.00");
 
     await userEvent.click(screen.getByTestId("blind-count-submit"));
+    await userEvent.click(await screen.findByTestId("blind-count-confirm-submit"));
 
     expect(await screen.findByTestId("close-shift-result")).toBeTruthy();
     expect(screen.getByTestId("result-counted").textContent).toBe("₹18,450.00");
@@ -176,5 +180,56 @@ describe("CloseShiftScreen - blind count", () => {
 
     await userEvent.click(screen.getByTestId("blind-count-digit-0"));
     expect(screen.getByTestId("blind-count-submit")).toHaveProperty("disabled", false);
+  });
+
+  // restiq-web#495: a mistyped count can't close the shift in one tap.
+  async function keyCount(keys: string[]) {
+    for (const key of keys) await userEvent.click(screen.getByTestId(`blind-count-${key}`));
+  }
+  const closeCalls = (fetchMock: ReturnType<typeof stubFetch>) =>
+    fetchMock.mock.calls.filter(([input, init]) => String(input).endsWith("/close") && init?.method === "POST");
+
+  it("asks to confirm the counted amount before closing, and Go back keeps the digits", async () => {
+    const fetchMock = stubFetch([]);
+    render(<CloseShiftScreen outletId={OUTLET_ID} />);
+    await screen.findByTestId("blind-count-keypad");
+    await keyCount(["digit-1", "digit-8", "digit-4", "digit-5", "digit-0"]);
+
+    await userEvent.click(screen.getByTestId("blind-count-submit"));
+    const dialog = await screen.findByTestId("blind-count-confirm");
+    expect(dialog.textContent).toContain("You counted ₹18,450.00. This closes the shift and cannot be changed.");
+    expect(screen.getByTestId("blind-count-confirm-submit").textContent).toBe("Submit ₹18,450.00");
+    expect(closeCalls(fetchMock)).toHaveLength(0);
+    expect(screen.queryByTestId("result-expected")).toBeNull();
+
+    await userEvent.click(screen.getByTestId("blind-count-confirm-cancel"));
+    expect(screen.queryByTestId("blind-count-confirm")).toBeNull();
+    expect(screen.getByTestId("blind-count-display").textContent).toBe("₹18,450.00");
+    expect(closeCalls(fetchMock)).toHaveLength(0);
+  });
+
+  it("closes the shift once with the keyed amount after confirming", async () => {
+    const fetchMock = stubFetch([]);
+    render(<CloseShiftScreen outletId={OUTLET_ID} />);
+    await screen.findByTestId("blind-count-keypad");
+    await keyCount(["digit-1", "digit-8", "digit-4", "digit-5", "digit-0", "decimal", "digit-5"]);
+
+    await userEvent.click(screen.getByTestId("blind-count-submit"));
+    await userEvent.click(await screen.findByTestId("blind-count-confirm-submit"));
+
+    expect(await screen.findByTestId("close-shift-result")).toBeTruthy();
+    const calls = closeCalls(fetchMock);
+    expect(calls).toHaveLength(1);
+    expect(JSON.parse(String(calls[0][1]?.body))).toMatchObject({ countedMinor: 1845050 });
+  });
+});
+
+describe("CloseShiftResult (restiq-web#551)", () => {
+  afterEach(cleanup);
+
+  it("says Exact, not Over +0.00, when the count matches", () => {
+    const result = { ...CLOSED_SHIFT, countedMinor: 1860000, overShortMinor: 0 } as ClosedShift;
+    render(<CloseShiftResult result={result} currency="INR" />);
+    expect(screen.getByTestId("result-over-short").textContent).toBe("Exact");
   });
 });

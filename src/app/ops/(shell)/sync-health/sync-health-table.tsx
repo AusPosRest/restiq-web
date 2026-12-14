@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { SyncHealthRow } from "../api";
 import { LoadErrorPanel, Skeleton } from "../data-states";
 import { StatusBadge } from "../status-badge";
-import { formatClockSkew, formatLag } from "./format";
+import { formatAge, formatClockSkew, formatLag } from "./format";
 import { clearFilter, FILTER_LABELS, FILTER_VALUES, parseSyncHealthQuery, toApiParams, toUrlParams, withFilter } from "./table-state";
 import { useLiveSyncHealth } from "./use-live-sync-health";
 import { formatDateTime } from "@/lib/datetime";
@@ -36,7 +36,7 @@ function UpdatedAgo({ generatedAt }: Readonly<{ generatedAt: string }>) {
   const seconds = Math.max(0, Math.floor((now - Date.parse(generatedAt)) / 1000));
   return (
     <span data-testid="sync-health-updated-ago" className="text-xs text-muted-foreground">
-      Updated {seconds}s ago
+      Updated {formatAge(seconds)}
     </span>
   );
 }
@@ -69,7 +69,7 @@ export function SyncHealthTable() {
   const searchParams = useSearchParams();
   const query = parseSyncHealthQuery(new URLSearchParams(searchParams.toString()));
 
-  const { loading, failed, data, pendingCount, refresh, retry } = useLiveSyncHealth(`sync-health?${toApiParams(query)}`);
+  const { loading, failed, data, pendingCount, paused, refresh, retry, pollNow } = useLiveSyncHealth(`sync-health?${toApiParams(query)}`);
 
   function navigate(next: typeof query) {
     const params = toUrlParams(next).toString();
@@ -90,6 +90,14 @@ export function SyncHealthTable() {
           <div className="flex items-center gap-3">
             <h1 className="font-headline text-2xl font-semibold">Sync Health</h1>
             {data && <UpdatedAgo generatedAt={data.generatedAt} />}
+            {data && paused && (
+              <span className="flex items-center gap-2 text-xs text-status-warning" data-testid="sync-health-paused">
+                Updating paused
+                <Button variant="secondary" size="sm" className="min-h-11 md:min-h-8" data-testid="sync-health-retry" onClick={pollNow}>
+                  Retry
+                </Button>
+              </span>
+            )}
           </div>
           {data && (
             <p className="mt-1 text-sm text-muted-foreground" data-testid="sync-health-count">

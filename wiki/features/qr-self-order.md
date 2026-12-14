@@ -14,7 +14,7 @@ changed once it landed.
 ## CAP-1 - QR entry and table session (story 1, issue #64)
 
 - **Intent:** a guest scans the table QR and reaches the outlet's menu in their browser
-  with no app or account; the first guest starts the session (name + phone) and gets a
+  with no app or account; the first guest starts the session (name only) and gets a
   shareable 4-digit PIN; later guests join with that PIN; an outlet with `qr_ordering`
   disabled serves a polite unavailable page, never the menu.
 - **Built:**
@@ -32,8 +32,10 @@ changed once it landed.
     Tenant Admin territory, out of scope here). `src/app/qr/t/[outletId]/[tableId]/page.tsx`
     is a server component: it resolves the `qr_ordering` capability gate *before* any
     guest-facing UI renders (`availability.ts`'s `checkAvailability`), so the menu is
-    never reachable when ordering is off, and an unavailable/unreachable outlet fails the
-    same warm way (`unavailable-view.tsx`) rather than a raw error. See Reconciliation
+    never reachable when ordering is off, and an unavailable outlet fails the
+    same warm way (`unavailable-view.tsx`) rather than a raw error. Issue #555: an unreachable
+    backend shows its own `qr-unreachable` view ("Couldn't reach the restaurant") with a 44px+
+    `qr-entry-retry` "Try again" link that reloads the page. See Reconciliation
     below - this replaced a pre-merge `table-status.ts` that also resolved a per-table
     session-open status, which the real backend doesn't expose.
   - **Q1 Welcome + Q2 Session PIN** (`welcome-flow.tsx`, `welcome-flow-state.ts`): one
@@ -41,16 +43,20 @@ changed once it landed.
     - EXPERIENCE.md's IA treats them as one linear step and nothing yet needs to
       deep-link into the middle of starting/joining. There is no backend lookup that
       says whether a table already has an open session, so the screen shows both
-      affordances up front - "Start ordering" (name+phone form) primary, "Join your
+      affordances up front - "Start ordering" (name form) primary, "Join your
       table" (name field + 4-digit keypad, auto-submitting at 4 digits like the POS PIN
       pad) secondary - and discovers the truth reactively from the start/join responses
       themselves (see Reconciliation below).
     - **Starting** proceeds straight to the PIN screen with no extra ceremony
       (EXPERIENCE.md "The solo lunch") - the PIN is shown large with a "share this PIN"
-      caption and a copy-to-clipboard action.
+      caption and a copy-to-clipboard action. After "Browse Menu" the PIN stays on the
+      Cart screen as one quiet line, "Table PIN 1234 - share it so others at your table
+      can join" (`cart-table-pin`, read from the `guest_display` cookie in
+      `src/app/qr/cart/page.tsx`; hidden when there is no PIN or on a kiosk) (#508).
     - **Joining** shows a plain inline error on a wrong PIN ("That PIN didn't match -
-      ask your table for the 4-digit code" - the backend's own message, passed through
-      untouched) and clears the PIN dots for another attempt; no lockout drama on a
+      ask someone at your table for the 4-digit PIN. It is shown on their Cart screen." -
+      set by the web app for `invalid_pin` so it always says where the PIN is, #508;
+      the join form's help line says the same) and clears the PIN dots for another attempt; no lockout drama on a
       merely-wrong PIN, since this PIN gates a cart, not money (SPEC Constraints) - a
       real 5-attempts/30s lockout (429 `locked_out`) still renders its own plain message.
     - **a11y (WCAG 2.1 AA floor):** labeled inputs, visible focus rings on every
@@ -58,7 +64,7 @@ changed once it landed.
       region wrapping the whole state area so a screen-reader guest hears the
       start→PIN, join→joined, or mode-flip convergence.
   - **Auth route handlers** (`src/app/qr/auth/start/route.ts`,
-    `src/app/qr/auth/join/route.ts`): exchange name+phone or PIN+name for a guest JWT,
+    `src/app/qr/auth/join/route.ts`): exchange name or PIN+name for a guest JWT,
     stored in an httpOnly `guest_session` cookie the browser never reads directly
     (mirrors every other realm's auth route pattern) plus a small non-sensitive
     `guest_display` cookie (outlet/table/name/PIN) for later screens to render from
@@ -162,7 +168,8 @@ This pass reconciled the guess against it:
   is only ever reached via an expired-session redirect or a mistyped link, never a real
   guest's first hit.
 - **Proxy/session gate:** `decideGuestRoute` in `src/lib/guest-session.ts` allows exactly
-  `/qr/t/[outletId]/[tableId]` (now end-anchored, see above) and `/qr/auth/*`
+  `/qr/t/[outletId]/[tableId]` (now end-anchored, see above), `/qr/auth/*` and bare `/qr`
+  (the redirect target itself - gating it made the redirect loop, issue #489)
   unconditionally (the entry point must always be reachable, even with an expired token,
   so a guest can rejoin); every other `/qr/*` path - flat, post-session screens included -
   requires a live (non-expired) `guest_session` token or redirects to bare `/qr`. Later
@@ -247,6 +254,14 @@ This pass reconciled the guess against it:
   the same pure helper story 3 already had, no new gating logic. A tap posts
   `placeOrder()`; while in flight the button reads "Placing order…" and is disabled to
   prevent a double-tap from this same guest queuing a second request.
+- **Confirm before sending the table's order (issue #530):** "Place order" sends the
+  whole table's cart. When the cart holds any other guest's lines, the tap first opens a
+  radix `Dialog` (`cart-place-confirm`): "Send N items for <other names> and you to the
+  kitchen?" (N = total quantity; "and you" only when this guest has lines) plus "This
+  sends everyone's items, not just yours.", with `cart-place-confirm-send` "Send order"
+  (runs the same placement) and `cart-place-confirm-cancel` "Not yet" (closes, nothing
+  sent; Escape does the same). A cart holding only this guest's lines (always the case
+  on a kiosk) places straight away as before.
 - **Success:** there is no Q6 Checkout or Q7 Order Status route on this branch yet
   (separate stories, story 6/issue #78's own sibling scope is Q7), so a placed order
   swaps Q5 for a small, un-numbered confirmation state rather than navigating into
@@ -286,6 +301,13 @@ This pass reconciled the guess against it:
   re-fetch somehow still shows a non-empty cart (not reachable in practice against the
   real transaction above), it falls back to a plain "couldn't place the order" inline
   error rather than silently pretending convergence.
+- **Order sent from another phone (issue #531):** when a 5 s cart poll comes back empty
+  after the previous read had lines, `CartScreen` shows the same `OrderPlacedElsewhere`
+  panel ("Sent to the kitchen - Someone at your table already placed it.", with the
+  order-status link) instead of the "Nothing yet" empty state, so guests do not re-add
+  sent items. An empty cart that came from this phone's own remove/decrement response
+  (tracked as `ownUpdate`) still shows the normal empty state; this phone's own placement
+  still shows its placed confirmation. No extra requests.
 - **a11y:** the placement error reuses the sticky bar's existing `role="alert"`
   pattern; the confirmation and race-convergence states are plain landmark `<main>`s
   with a real `<h1>`, no live region needed since they fully replace the screen (no
@@ -407,6 +429,14 @@ This pass reconciled the guess against it:
   Every pre-existing caller (`status-screen.tsx`, `menu`/`item-detail`) keeps
   rendering the original `variant="closed"` copy unchanged (the prop
   defaults to it).
+- **Live bill (issue #510):** while the bill is open and no payment sheet
+  is showing, `BillLoaded` re-reads it every 5s (`BILL_POLL_MS`, the status
+  poll's cadence) through the idempotent `createOrFetchBill`, skipping ticks
+  while the page is hidden, so other guests' payments show as paid and
+  "Pay full bill" locks without a reload. A failed poll keeps the last bill;
+  a 410 shows the settled framing; a settled bill unmounts `BillLoaded`,
+  which stops the poll. A poll showing this guest paid clears the card
+  "pending" notice, the same as its Refresh button.
 - **a11y (WCAG 2.1 AA floor):** the mode toggle is a real `role="tablist"`
   with `aria-selected`; the payment sheet is `role="dialog"
   aria-modal="true"` with an `aria-label`; the phone input carries a
@@ -557,10 +587,9 @@ This pass reconciled the guess against it:
     session-started and joined panels, linking to the new menu route - closing the gap
     where CAP-1 had nowhere for a guest to go next.
   - **Known, deliberate gaps - be honest, don't fabricate** (schema doesn't support
-    these; see `menu-state.ts`'s header comment for the full reasoning): no dish photos
-    (an initial-letter tile stands in), no bilingual (Hindi) names, no veg/non-veg FSSAI
-    marker, no star ratings, no "bestseller" badge, no dish description on Q4 - the real
-    `MenuItemView` has none of these fields. All are simply omitted, never invented.
+    these; see `menu-state.ts`'s header comment for the full reasoning): no bilingual
+    (Hindi) names, no star ratings, no "bestseller" badge. Photo, veg marker and
+    description were added later (see "Guest minors (#385)" at the end). Omitted, never invented.
   - **a11y (WCAG 2.1 AA floor):** labeled search input, `role="tablist"` category tabs,
     `aria-live` on the item list and the cart pill, unavailable items carry an explicit
     "Unavailable today" text label (never color/opacity alone as the sole signal),
@@ -595,6 +624,10 @@ This pass reconciled the guess against it:
   readable after that. "Print receipt" portals a thermal `KioskReceipt` into
   `#kiosk-receipt-tray` under the kiosk hardware (KioskFrame), revealed by the
   `kiosk-receipt-feed` keyframes (globals.css); reprints re-key it.
+- **Kiosk order status (#547):** a token order's card on `/qr/status` reads
+  "Collect when your number is called. If you have not paid yet, pay at the
+  counter." (`status-order-collect-<orderId>`). The status feed carries no paid
+  flag, so it no longer says a bare "Pay at the counter" after a card payment.
 - **Kiosk menu + photos (issue #218):** `qr/menu/menu-view.tsx` renders a
   vertical category rail and a 2-column photo grid on a kiosk tab
   (`data-layout="kiosk"`), the list elsewhere. Each item shows `photoUrl`
@@ -615,6 +648,12 @@ This pass reconciled the guess against it:
   back to the tab's stored enrolment) and `router.push("/qr/menu")`. A 403
   `kiosk_disabled` / 404 shows the backend's message in `kiosk-start-error`
   and never navigates; an un-enrolled tab is told to enrol first.
+- **Heartbeat (#389):** `qr/kiosk-heartbeat.ts` `useKioskHeartbeat(outletId,
+  deviceId)` POSTs `/qr/auth/kiosk/heartbeat` (-> `POST /guest/v1/kiosk/heartbeat`,
+  restiq-backend#322) at once and every 30 s. `KioskStart` uses it on the
+  attract screen and shows `kiosk-removed` ("This kiosk isn't in use") while
+  the answer is 404 `not_found`; `KioskChrome` uses it on the ordering screens
+  and ignores the answer. Never both on one screen; a table guest never beats.
 - **Auth routes:** `qr/auth/kiosk/route.ts` forwards to the backend and sets
   the usual `guest_session` + `guest_display` cookies (`tableId: ""`,
   `pin: ""`, `guestName: "Kiosk"`) so every later screen parses them
@@ -652,6 +691,11 @@ This pass reconciled the guess against it:
   hydration never remounts a page. The attract screen is a full-bleed
   amber-to-red poster ("Hungry? Order here.") whose whole surface is the
   one `kiosk-start` button, with a pulsing "Tap to start your order" pill.
+- **Idle warning and Start over confirm (issue #555):** 15 s before the 90 s idle reset a
+  "Still ordering?" overlay (`kiosk-idle-warning`) counts down with a large `kiosk-idle-continue`
+  "Keep ordering" button; any touch restarts the idle time. "Start over" (44px) asks first
+  (`kiosk-start-over-confirm`, "Keep my order" / "Start over") when the cart has items, and
+  starts over at once on an empty cart. Both dialogs render without a portal to keep `.qr-theme`.
 - **Tests:** `kiosk-start.test.tsx`, `auth/kiosk/route.test.ts` (start +
   end), `kiosk-chrome.test.tsx` (idle reset with fake timers, start over,
   bare-/qr bounce), updated device/landing/cart/status tests.
@@ -669,3 +713,62 @@ copying the note to the kitchen order require restiq-backend#231.
 
 Unit tests cover trimmed notes, empty and whitespace-only omission, the textarea
 limit/counter, and cart notes alongside lines without notes.
+
+## Guest minors (#385)
+
+- **Order number on Order Status:** a table order shows "Order 1", "Order 2"... by when it
+  was placed in the session (oldest = 1, `orderNumbers` in `status-state.ts`); a kiosk order
+  shows "Order {pickup number}" in the big type with "Pay at the counter". The internal order
+  id is never shown. testids `status-order-id-<id>`, `status-order-token-<id>` kept.
+- **No phone at the start:** the welcome form asks for the name only; `/qr/auth/start` no
+  longer validates or sends a phone (`POST /guest/v1/sessions` takes `phone?`). The optional
+  phone at checkout is unchanged.
+- **Empty menu:** no dishes and no combos shows `qr-menu-empty-all` ("The menu isn't ready
+  yet" / "Please ask a member of staff to take your order."), with no search box or tabs.
+  An empty search or category still shows `qr-menu-empty`.
+- **Veg marker and description:** shared `components/veg-marker.tsx` (`role="img"`, green
+  `veg` / red `non_veg`, nothing for null). Menu card: marker beside the name
+  (`qr-menu-item-veg-<id>`), description under it (`qr-menu-item-description-<id>`, 2 lines,
+  1 on kiosk). Dish page: `qr-item-detail-veg`, full `qr-item-detail-description`; no
+  description element when empty. Till tiles show the marker (`item-tile-veg-<id>`), no
+  description. Owner's dish editor: optional Description textarea (`item-description-input`,
+  max 300; empty clears it). All new fields are optional so an older backend still works.
+- **Category kept:** the chosen category id is remembered in `sessionStorage`
+  (`qr-menu-category`) and restored when it still has dishes or combos; not stored on a kiosk
+  tab; every storage access is in try/catch.
+- **Simulator "Guest QR":** no hard-coded table. The preset path is
+  `NEXT_PUBLIC_SIMULATOR_GUEST_QR_PATH` or empty; when empty, clicking it focuses the custom
+  path box with a hint ("Paste the table's QR link (Owner console → Tables)."). The custom box
+  also accepts a full http(s) link, keeping only its path + query; a `/qr/t/...` path opens
+  as a 390x844 "Guest QR".
+
+## Guest navigation between screens (#509)
+
+- **My orders:** the menu (sticky header) and the cart (next to "Add more items") always show
+  a "My orders" text link (`guest-my-orders-link`) to `/qr/status`, so order status and, from
+  there, each order's "Request bill" stay reachable after the one-time placed confirmation,
+  a refresh or reopening the tab. It is shown even with no orders yet - the status screen has
+  its own empty state.
+- **Back to menu:** the status screen shows `status-back-to-menu` above the heading when there
+  are orders (the empty state keeps `qr-status-browse-menu`); checkout shows
+  `checkout-back-to-menu` on the bill, the settled panel and the error panel.
+- The per-order "Request bill" link on the status screen (`status-request-bill-<id>`) already
+  existed and is unchanged. All new links are `inline-flex min-h-11` (44px tap height).
+
+## Re-scan and greyed-button hints (#571)
+
+- **Re-scan continues the session:** the table entry page (`/qr/t/{outlet}/{table}`,
+  `page.tsx`) reads the `guest_session` and `guest_display` cookies. When the token is live
+  and the display cookie names the SAME outlet and table, it passes `canContinue` to
+  `WelcomeFlow`, which shows a primary "Continue your order" link (`qr-entry-continue`,
+  `min-h-12`, to `/qr/menu`) above the welcome form while it is on the start or join form.
+  The form stays - someone else may be using the same phone. A session for another table
+  or outlet is ignored.
+- **Item detail:** while "Add to Cart" is greyed for a missing required choice, one line
+  above it says which: "Choose Portion to continue" (variants not picked) or "Choose <group
+  name> to continue" (first unmet required modifier group) - `qr-item-detail-missing-choice`.
+- **Welcome form:** while the name is empty, "Enter your name to start" (`qr-name-hint`) shows
+  under the name field (linked with `aria-describedby`).
+- **Not done:** an "Added" notice on the menu after adding from item detail. The menu's notice
+  is local state in `menu-view.tsx` that the detail page cannot reach without a new
+  hand-off (query param or storage), so it was left out.

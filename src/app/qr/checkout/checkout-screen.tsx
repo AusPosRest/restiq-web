@@ -22,6 +22,7 @@
 // the backend itself places no ownership check on `payShare`'s `:guestId`
 // param (any guest may technically pay any share, or pay-all) - this UI
 // simply never exposes that button for someone else's row.
+import Link from "next/link";
 import { createContext, useContext, useEffect, useState } from "react";
 import { fetchMenuCurrency } from "../guest-currency";
 import { KioskReceipt } from "../kiosk/kiosk-pay";
@@ -43,6 +44,7 @@ function useMoney(): (amountMinor: number) => string {
   return (amountMinor) => formatMoney(amountMinor, currency);
 }
 type PayMode = "split" | "all";
+const BILL_POLL_MS = 5_000;
 type SheetKind = "own" | "all";
 /** After a card payment (#427): Stripe took it but the bill hasn't caught up, or a redirect came back failed. */
 type CardNotice = { kind: "pending"; intentId: string } | { kind: "failed" } | null;
@@ -178,8 +180,37 @@ function BillLoaded({
   const myShare = findShare(bill.shares, myGuestId);
   const payAllEligible = canPayAll(bill.shares);
   const orderedShares = sortSharesOwnFirst(bill.shares, myGuestId);
+  // #494: a card payment is still being confirmed - no second card sheet until it settles.
+  const cardPending = cardNotice?.kind === "pending";
+
+  // #510: other guests pay on their own phones - re-read the bill every 5s (the cadence of
+  // status/use-status-poll.ts) while no sheet is open and the page is visible. The POST is
+  // create-or-fetch, idempotent per order (restiq-backend#98). A failed poll keeps the last bill;
+  // a 410 ends the session like the first load. A settled bill unmounts this, stopping the poll.
+  useEffect(() => {
+    if (sheet) return;
+    let cancelled = false;
+    const id = setInterval(() => {
+      if (document.visibilityState === "hidden") return;
+      createOrFetchBill(bill.orderId)
+        .then((value) => {
+          if (cancelled) return;
+          onUpdate(value);
+          if (cardPending && isPaidFor(value, myGuestId)) onCardNotice(null);
+        })
+        .catch((error: unknown) => {
+          if (cancelled) return;
+          if (error instanceof GuestApiError && error.status === 410) onSessionEnded();
+        });
+    }, BILL_POLL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, [sheet, bill.orderId, cardPending, myGuestId, onUpdate, onCardNotice, onSessionEnded]);
 
   function openSheet(kind: SheetKind) {
+    if (cardPending) return;
     setSheetError(null);
     if (cardNotice?.kind === "failed") onCardNotice(null);
     setSheet(kind);
@@ -229,6 +260,7 @@ function BillLoaded({
 
   return (
     <main data-testid="checkout-screen" className="flex min-h-screen flex-1 flex-col px-6 pb-12 pt-8">
+      <BackToMenuLink className="mb-3 self-start" />
       <h1 className="font-headline text-2xl font-semibold text-foreground">Your bill</h1>
       {bill.billNumber ? <p className="mt-1 text-sm text-muted-foreground">Bill #{bill.billNumber}</p> : null}
 
@@ -253,12 +285,13 @@ function BillLoaded({
                   share={share}
                   own={share.guestId === myGuestId}
                   failed={failedFor === share.guestId}
+                  checking={cardPending}
                   onPay={() => openSheet("own")}
                 />
               ))}
             </ul>
           ) : (
-            <PayAllPanel bill={bill} eligible={payAllEligible} failed={failedFor === "all"} onPay={() => openSheet("all")} />
+            <PayAllPanel bill={bill} eligible={payAllEligible} failed={failedFor === "all"} checking={cardPending} onPay={() => openSheet("all")} />
           )}
 
           {cardNotice?.kind === "pending" ? <CardPendingNotice onRefresh={() => onCardRefresh(cardNotice.intentId)} /> : null}
@@ -371,8 +404,9 @@ function SplitShareRow({
   share,
   own,
   failed,
+  checking,
   onPay,
-}: Readonly<{ share: BillShareView; own: boolean; failed: boolean; onPay: () => void }>) {
+}: Readonly<{ share: BillShareView; own: boolean; failed: boolean; checking: boolean; onPay: () => void }>) {
   const money = useMoney();
   return (
     <li data-testid={`checkout-share-${share.guestId}`} className="rounded-xl border border-border bg-card p-4">
@@ -400,9 +434,10 @@ function SplitShareRow({
             type="button"
             data-testid="checkout-pay-own"
             onClick={onPay}
-            className="w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+            disabled={checking}
+            className="w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
           >
-            Pay your share
+            {checking ? "Checking your payment..." : "Pay your share"}
           </button>
         ) : (
           <span data-testid={`checkout-share-outstanding-${share.guestId}`} className="text-xs text-muted-foreground">
@@ -424,8 +459,9 @@ function PayAllPanel({
   bill,
   eligible,
   failed,
+  checking,
   onPay,
-}: Readonly<{ bill: GuestBillView; eligible: boolean; failed: boolean; onPay: () => void }>) {
+}: Readonly<{ bill: GuestBillView; eligible: boolean; failed: boolean; checking: boolean; onPay: () => void }>) {
   const money = useMoney();
   return (
     <div data-testid="checkout-payall-panel" className="mt-4 rounded-xl border border-border bg-card p-4">
@@ -435,9 +471,10 @@ function PayAllPanel({
           type="button"
           data-testid="checkout-pay-all"
           onClick={onPay}
-          className="mt-3 w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+          disabled={checking}
+          className="mt-3 w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
         >
-          Pay full bill · {money(bill.totalMinor)}
+          {checking ? "Checking your payment..." : <>Pay full bill · {money(bill.totalMinor)}</>}
         </button>
       ) : (
         <p data-testid="checkout-payall-blocked" className="mt-3 text-sm text-muted-foreground">
@@ -586,6 +623,7 @@ function SettledPanel({ bill }: Readonly<{ bill: GuestBillView }>) {
           Couldn&apos;t load the receipt - please try again.
         </p>
       )}
+      <BackToMenuLink className="mt-6" />
     </main>
   );
 }
@@ -610,7 +648,17 @@ function ErrorPanel({ onRetry }: Readonly<{ onRetry: () => void }>) {
       >
         Retry
       </button>
+      <BackToMenuLink />
     </main>
+  );
+}
+
+// Issue #509: every checkout state offers a way back to ordering.
+function BackToMenuLink({ className = "" }: Readonly<{ className?: string }>) {
+  return (
+    <Link href="/qr/menu" data-testid="checkout-back-to-menu" className={`inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${className}`}>
+      Back to menu
+    </Link>
   );
 }
 

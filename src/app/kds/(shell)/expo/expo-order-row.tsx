@@ -82,7 +82,7 @@ export function ExpoOrderRow({
               </p>
               <ul className="space-y-1">
                 {items.map((item) => (
-                  <li key={item.key} data-testid={`kds-expo-order-${order.orderId}-item-${item.key}`} className="flex items-baseline gap-2 text-sm text-foreground">
+                  <li key={item.key} data-testid={`kds-expo-order-${order.orderId}-item-${item.key}`} className="flex items-baseline gap-2 text-base text-foreground">
                     <span className="font-headline font-bold tabular-nums">{item.quantity}</span>
                     <span className="flex-1">
                       {item.itemName}

@@ -24,6 +24,7 @@ import { LoadErrorPanel, Skeleton } from "../../data-states";
 import { usePosLoad } from "../../use-pos-load";
 import { TransferOwnershipDialog } from "../../table-map/transfer-ownership-dialog";
 import { formatMinor } from "../shift/shift-state";
+import { usePosCurrency } from "../shift/use-pos-currency";
 import {
   elapsedLabel,
   isOwnOrder,
@@ -51,7 +52,8 @@ function OpenOrdersLoaded({
   onReload,
 }: Readonly<{ orders: OpenOrderEntry[]; currentStaffId: string; onReload: () => void }>) {
   const router = useRouter();
-  const [pendingTransfer, setPendingTransfer] = useState<{ orderId: string; label: string; ownerName: string } | null>(null);
+  const currency = usePosCurrency();
+  const [pendingTransfer, setPendingTransfer] = useState<{ orderId: string; label: string; ownerName: string; counter: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -72,11 +74,13 @@ function OpenOrdersLoaded({
 
   function handleTransferConfirm(reason: string) {
     if (!pendingTransfer) return;
+    const { orderId, counter } = pendingTransfer;
     setBusy(true);
     transferOrder(pendingTransfer.orderId, currentStaffId, reason || undefined)
       .then(() => {
         setPendingTransfer(null);
-        router.push(`/pos/orders/${pendingTransfer.orderId}`);
+        if (counter) saveCounterOrderId(currentStaffId, orderId);
+        router.push(counter ? "/pos/counter" : `/pos/orders/${orderId}`);
       })
       .catch((error: unknown) => setActionError(error instanceof PosApiError ? error.message : "Couldn't transfer this order."))
       .finally(() => setBusy(false));
@@ -90,7 +94,7 @@ function OpenOrdersLoaded({
           type="button"
           data-testid="open-orders-refresh"
           onClick={onReload}
-          className="rounded-md border border-border px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+          className="max-md:min-h-10 rounded-md border border-border px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:bg-accent hover:text-accent-foreground"
         >
           Refresh
         </button>
@@ -103,7 +107,7 @@ function OpenOrdersLoaded({
           className="rounded-lg border border-status-alert/40 bg-card px-4 py-3 text-sm text-status-alert"
         >
           {actionError}{" "}
-          <button type="button" className="underline" onClick={() => setActionError(null)}>
+          <button type="button" className="inline-flex min-h-10 min-w-10 items-center justify-center underline" onClick={() => setActionError(null)}>
             Dismiss
           </button>
         </div>
@@ -117,13 +121,15 @@ function OpenOrdersLoaded({
             <table className="w-full text-left text-sm">
               <thead className="border-b border-border/40 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 <tr>
+                  <th className="px-4 py-3">
+                    <span className="sr-only">Actions</span>
+                  </th>
                   <th className="px-4 py-3">Order</th>
                   <th className="px-4 py-3">Server</th>
                   <th className="px-4 py-3">Status</th>
                   <th className="px-4 py-3">Time</th>
                   <th className="px-4 py-3">Items</th>
                   <th className="px-4 py-3">Total</th>
-                  <th className="px-4 py-3" />
                 </tr>
               </thead>
               <tbody>
@@ -131,6 +137,7 @@ function OpenOrdersLoaded({
                   <OrderRow
                     key={order.id}
                     order={order}
+                    currency={currency}
                     own={isOwnOrder(order, currentStaffId)}
                     currentStaffId={currentStaffId}
                     busy={busy}
@@ -138,7 +145,7 @@ function OpenOrdersLoaded({
                     onResumeCounter={() => handleResumeCounter(order)}
                     onTakeOver={() => {
                       setActionError(null);
-                      setPendingTransfer({ orderId: order.id, label: originLabel(order), ownerName: staffLabel(order.ownerStaffId, order.ownerName, currentStaffId) });
+                      setPendingTransfer({ orderId: order.id, label: originLabel(order), ownerName: staffLabel(order.ownerStaffId, order.ownerName, currentStaffId), counter: order.origin === "counter" });
                     }}
                   />
                 ))}
@@ -150,7 +157,7 @@ function OpenOrdersLoaded({
             {(() => {
               const summary = summarize(orders);
               const count = `${summary.count} open order${summary.count === 1 ? "" : "s"}`;
-              return `${count} · ${formatMinor(summary.totalMinor)} in progress`;
+              return `${count} · ${formatMinor(summary.totalMinor, currency)} in progress`;
             })()}
           </footer>
         </>
@@ -161,6 +168,7 @@ function OpenOrdersLoaded({
           open
           originLabel={pendingTransfer.label}
           ownerName={pendingTransfer.ownerName}
+          orderId={pendingTransfer.orderId}
           busy={busy}
           onCancel={() => setPendingTransfer(null)}
           onConfirm={handleTransferConfirm}
@@ -172,6 +180,7 @@ function OpenOrdersLoaded({
 
 function OrderRow({
   order,
+  currency,
   own,
   currentStaffId,
   busy,
@@ -180,6 +189,7 @@ function OrderRow({
   onTakeOver,
 }: Readonly<{
   order: OpenOrderEntry;
+  currency: string;
   own: boolean;
   currentStaffId: string;
   busy: boolean;
@@ -189,36 +199,43 @@ function OrderRow({
 }>) {
   return (
     <tr data-testid={`open-order-${order.id}`} className="border-b border-border/20 last:border-0">
-      <td className="px-4 py-3 font-medium">{originLabel(order)}</td>
-      <td className="px-4 py-3">{staffLabel(order.ownerStaffId, order.ownerName, currentStaffId)}</td>
-      <td className="px-4 py-3">{OPEN_ORDER_STATUS_LABEL[order.status]}</td>
-      <td className="px-4 py-3 tabular-nums">{elapsedLabel(order.openedAt)}</td>
-      <td className="px-4 py-3 tabular-nums">{order.itemCount}</td>
-      <td className="px-4 py-3 tabular-nums">{formatMinor(order.totalMinor)}</td>
-      <td className="px-4 py-3 text-right">
+      <td className="px-4 py-3">
         {own ? (
-          <div className="flex justify-end gap-2">
+          <div className="flex gap-2">
             {order.itemCount === 0 && (
-              <Button variant="outline" size="sm" disabled={busy} data-testid={`open-order-discard-${order.id}`} onClick={onDiscard}>
+              <Button variant="outline" size="sm" className="min-h-11" disabled={busy} data-testid={`open-order-discard-${order.id}`} onClick={onDiscard}>
                 Discard
               </Button>
             )}
             {order.origin === "counter" ? (
-              <Button size="sm" data-testid={`open-order-resume-${order.id}`} onClick={onResumeCounter}>
+              <Button size="sm" className="min-h-11" data-testid={`open-order-resume-${order.id}`} onClick={onResumeCounter}>
                 Resume
               </Button>
             ) : (
-              <Button asChild size="sm" data-testid={`open-order-resume-${order.id}`}>
+              <Button asChild size="sm" className="min-h-11" data-testid={`open-order-resume-${order.id}`}>
                 <Link href={`/pos/orders/${order.id}`}>Resume</Link>
               </Button>
             )}
           </div>
         ) : (
-          <Button variant="outline" size="sm" disabled={busy} data-testid={`open-order-take-over-${order.id}`} onClick={onTakeOver}>
+          <Button variant="outline" size="sm" className="min-h-11" disabled={busy} data-testid={`open-order-take-over-${order.id}`} onClick={onTakeOver}>
             Take over
           </Button>
         )}
       </td>
+      <td className="px-4 py-3 font-medium">{originLabel(order)}</td>
+      <td className="px-4 py-3">{staffLabel(order.ownerStaffId, order.ownerName, currentStaffId)}</td>
+      <td className="px-4 py-3">
+        {OPEN_ORDER_STATUS_LABEL[order.status]}
+        {order.unsentCount > 0 && (
+          <span data-testid={`open-order-unsent-${order.id}`} className="block text-[11px] font-semibold uppercase tracking-wider text-primary">
+            {order.unsentCount} not sent
+          </span>
+        )}
+      </td>
+      <td className="px-4 py-3 tabular-nums">{elapsedLabel(order.openedAt)}</td>
+      <td className="px-4 py-3 tabular-nums">{order.itemCount}</td>
+      <td className="px-4 py-3 tabular-nums">{formatMinor(order.totalMinor, currency)}</td>
     </tr>
   );
 }

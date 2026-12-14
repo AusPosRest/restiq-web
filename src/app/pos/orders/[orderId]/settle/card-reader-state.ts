@@ -5,9 +5,14 @@
 import { isActiveIntent, type PaymentIntentView } from "@/lib/payment-intent";
 import type { CardReaderView } from "../../../api";
 
-/** `unknown` (Stripe didn't say) is still offered - only a known-offline reader is refused. */
-export function isReaderAvailable(reader: Pick<CardReaderView, "status">): boolean {
-  return reader.status !== "offline";
+/** `unknown` (Stripe didn't say) is still offered - a known-offline reader, or one already taking another payment (restiq-web#469), is refused. */
+export function isReaderAvailable(reader: Pick<CardReaderView, "status" | "busy">): boolean {
+  return reader.status !== "offline" && !reader.busy;
+}
+
+/** Why the picker greys a reader out. */
+export function readerUnavailableText(reader: Pick<CardReaderView, "status" | "busy">): string {
+  return reader.status === "offline" ? "offline" : "In use";
 }
 
 /** The remembered reader if it is still here and not offline, else the first available one; null when none can take a payment. */
@@ -33,9 +38,15 @@ export function readerFailureText(intent: Pick<PaymentIntentView, "provider" | "
   return intent.failureReason || "The card reader couldn't take this payment.";
 }
 
-/** Sandbox-only test controls: a Stripe intent still waiting, until the server 404s the simulate call (a live key). */
-export function showSimulateControls(intent: PaymentIntentView, sandbox: boolean): boolean {
-  return sandbox && intent.provider === "stripe" && isActiveIntent(intent);
+/**
+ * Test-payment controls (restiq-web#468): only while waiting, and only on a simulated Stripe reader or
+ * the built-in fake terminal (Test-mode tenants only) - never a real reader. Its reader is looked up in
+ * `readers`, so they stay hidden until the list has loaded.
+ */
+export function showSimulateControls(intent: PaymentIntentView, readers: readonly CardReaderView[]): boolean {
+  if (!isActiveIntent(intent)) return false;
+  if (intent.readerId) return readers.some((reader) => reader.id === intent.readerId && reader.simulated);
+  return intent.provider === "simulated";
 }
 
 const LAST_READER_KEY = "pos:card-reader:";

@@ -55,15 +55,23 @@ export function DevicesTable({ tenantId: fixedTenantId, tenantName, tenantOutlet
   const [revokeTarget, setRevokeTarget] = useState<DeviceListItem | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
 
+  const [tenantsFailed, setTenantsFailed] = useState(false);
+  const [tenantsAttempt, setTenantsAttempt] = useState(0);
+
   useEffect(() => {
     if (fixedTenantId) return;
-    void opsApi<TenantListResult>("tenants?limit=100&sort=name&order=asc").then((res) =>
-      setTenants(res.tenants.map((tenant) => ({ id: tenant.id, name: tenant.name }))),
+    opsApi<TenantListResult>("tenants?limit=100&sort=name&order=asc").then(
+      (res) => setTenants(res.tenants.map((tenant) => ({ id: tenant.id, name: tenant.name }))),
+      () => setTenantsFailed(true),
     );
-  }, [fixedTenantId]);
+  }, [fixedTenantId, tenantsAttempt]);
 
   function navigate(next: typeof query) {
-    const params = toUrlParams(next).toString();
+    const urlParams = toUrlParams(next);
+    // Embedded in Tenant Detail: keep the active tab so the page stays on Devices.
+    const tab = fixedTenantId ? searchParams.get("tab") : null;
+    if (tab) urlParams.set("tab", tab);
+    const params = urlParams.toString();
     router.replace(params ? `${pathname}?${params}` : pathname);
   }
 
@@ -239,7 +247,7 @@ export function DevicesTable({ tenantId: fixedTenantId, tenantName, tenantOutlet
                 data?.devices.map((device) => (
                   <tr key={device.id} data-testid={`devices-row-${device.id}`} className="h-14 border-b border-border/20 last:border-b-0">
                     <td className="px-4 font-medium">{device.label}</td>
-                    <td className="px-4 text-muted-foreground">{device.type.toUpperCase()}</td>
+                    <td className="px-4 text-muted-foreground">{DEVICE_TYPE_LABELS[device.type] ?? device.type}</td>
                     {!fixedTenantId && (
                       <td className="px-4 text-muted-foreground">
                         {device.tenantName}
@@ -342,6 +350,11 @@ export function DevicesTable({ tenantId: fixedTenantId, tenantName, tenantOutlet
         open={generateOpen}
         onClose={() => setGenerateOpen(false)}
         tenants={tenants}
+        tenantsFailed={tenantsFailed}
+        onRetryTenants={() => {
+          setTenantsFailed(false);
+          setTenantsAttempt((n) => n + 1);
+        }}
         fixedTenant={fixedTenantId && tenantName ? { id: fixedTenantId, name: tenantName, outlets: tenantOutlets ?? [] } : undefined}
       />
 
@@ -375,7 +388,7 @@ export function DevicesTable({ tenantId: fixedTenantId, tenantName, tenantOutlet
               className="mb-3 flex items-start gap-2 rounded-lg border border-primary/40 bg-primary/10 p-3 text-foreground"
             >
               <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-              <span>Any operations queued for this device will be routed to the Dead-Letter Queue for review - nothing will be lost.</span>
+              <span>Any operations queued for this device will be moved to Failed syncs for review - nothing will be lost.</span>
             </div>
             Revoking takes effect immediately - the device can no longer sync.
           </>

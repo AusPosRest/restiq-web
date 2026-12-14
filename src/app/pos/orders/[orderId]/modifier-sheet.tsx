@@ -35,6 +35,8 @@ export interface ModifierSheetProps {
   item: PosMenuItemView;
   currency: string;
   busy?: boolean;
+  /** restiq-web#546: a failed add, shown in the sheet since the page banner sits behind the overlay. */
+  error?: string | null;
   onCancel: () => void;
   onConfirm: (value: ModifierSheetConfirmValue) => void;
 }
@@ -44,7 +46,7 @@ export function ModifierSheet(props: Readonly<ModifierSheetProps>) {
   return <SheetBody key={props.item.id} {...props} />;
 }
 
-function SheetBody({ item, currency, busy, onCancel, onConfirm }: Readonly<ModifierSheetProps>) {
+function SheetBody({ item, currency, busy, error, onCancel, onConfirm }: Readonly<ModifierSheetProps>) {
   const [variantId, setVariantId] = useState<string | null>(item.variants.length === 1 ? item.variants[0].id : null);
   const [selection, setSelection] = useState<ModifierSelection>(() => emptyModifierSelection(item));
   const [quantity, setQuantity] = useState(1);
@@ -65,10 +67,10 @@ function SheetBody({ item, currency, busy, onCancel, onConfirm }: Readonly<Modif
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60" />
         <Dialog.Content
           data-testid="modifier-sheet"
-          className="pos-theme fixed inset-x-0 bottom-0 z-50 max-h-[85vh] overflow-y-auto rounded-t-2xl border-t border-border/60 bg-popover p-6 text-foreground shadow-xl"
+          className="pos-theme fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto rounded-t-2xl border-t border-border/60 bg-popover p-6 text-foreground shadow-xl max-sm:p-4"
         >
           <div className="flex items-start justify-between gap-4">
-            <Dialog.Title data-testid="modifier-sheet-title" className="font-headline text-lg font-semibold">
+            <Dialog.Title data-testid="modifier-sheet-title" className="min-w-0 font-headline text-lg font-semibold [overflow-wrap:anywhere]">
               {item.name}
               {variantSatisfied(item, variantId) && (
                 <span className="ml-2 font-normal text-muted-foreground">· {formatPriceMinor(unitPriceMinor, currency)}</span>
@@ -81,7 +83,7 @@ function SheetBody({ item, currency, busy, onCancel, onConfirm }: Readonly<Modif
                 aria-label="Close"
                 disabled={busy}
                 onClick={onCancel}
-                className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+                className="flex size-10 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"
               >
                 ✕
               </button>
@@ -90,7 +92,7 @@ function SheetBody({ item, currency, busy, onCancel, onConfirm }: Readonly<Modif
 
           <div className="mt-5 flex flex-col gap-6">
             {item.variants.length > 0 && (
-              <div data-testid="modifier-sheet-variants" className="flex gap-2">
+              <div data-testid="modifier-sheet-variants" className="flex flex-wrap gap-2">
                 {item.variants.map((variant) => (
                   <button
                     key={variant.id}
@@ -99,7 +101,7 @@ function SheetBody({ item, currency, busy, onCancel, onConfirm }: Readonly<Modif
                     aria-pressed={variantId === variant.id}
                     disabled={busy}
                     onClick={() => setVariantId(variant.id)}
-                    className={`flex-1 rounded-lg border px-4 py-3 text-sm font-semibold transition-colors ${
+                    className={`min-w-0 flex-1 rounded-lg border px-4 py-3 text-sm font-semibold transition-colors [overflow-wrap:anywhere] ${
                       variantId === variant.id
                         ? "border-primary bg-primary text-primary-foreground"
                         : "border-border bg-transparent text-foreground hover:bg-accent"
@@ -137,7 +139,7 @@ function SheetBody({ item, currency, busy, onCancel, onConfirm }: Readonly<Modif
                           aria-pressed={isSelected}
                           disabled={busy}
                           onClick={() => setGroupSelection(group.id, toggleModifier(selected, modifier.id, group.maxSelections))}
-                          className={`rounded-full border px-4 py-2 text-sm font-medium transition-colors ${
+                          className={`max-md:min-h-10 max-w-full rounded-full border px-4 py-2 text-sm font-medium transition-colors [overflow-wrap:anywhere] ${
                             isSelected
                               ? "border-primary bg-primary text-primary-foreground"
                               : "border-border bg-transparent text-foreground hover:bg-accent"
@@ -171,11 +173,18 @@ function SheetBody({ item, currency, busy, onCancel, onConfirm }: Readonly<Modif
             </div>
           </div>
 
-          <div className="mt-6 flex items-center justify-between gap-4">
-            <Button type="button" variant="outline" data-testid="modifier-sheet-cancel" disabled={busy} onClick={onCancel}>
+          {error && (
+            <p role="alert" data-testid="item-sheet-error" className="mt-6 rounded-lg border border-status-alert/40 bg-card px-4 py-3 text-sm text-status-alert">
+              {error}
+            </p>
+          )}
+
+          {/* restiq-web#471: wraps on a narrow phone so the Add button never runs off screen. */}
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+            <Button type="button" variant="outline" className="max-md:min-h-10" data-testid="modifier-sheet-cancel" disabled={busy} onClick={onCancel}>
               Cancel
             </Button>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center justify-end gap-3">
               <div className="flex items-center gap-2 rounded-lg border border-border px-2 py-1">
                 <button
                   type="button"
@@ -183,7 +192,7 @@ function SheetBody({ item, currency, busy, onCancel, onConfirm }: Readonly<Modif
                   aria-label="Decrease quantity"
                   disabled={busy || quantity <= 1}
                   onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                  className="size-8 rounded-md text-lg font-semibold text-foreground hover:bg-accent disabled:opacity-40"
+                  className="size-10 rounded-md text-lg font-semibold text-foreground hover:bg-accent disabled:opacity-40"
                 >
                   −
                 </button>
@@ -196,7 +205,7 @@ function SheetBody({ item, currency, busy, onCancel, onConfirm }: Readonly<Modif
                   aria-label="Increase quantity"
                   disabled={busy}
                   onClick={() => setQuantity((q) => q + 1)}
-                  className="size-8 rounded-md text-lg font-semibold text-foreground hover:bg-accent"
+                  className="size-10 rounded-md text-lg font-semibold text-foreground hover:bg-accent"
                 >
                   +
                 </button>
@@ -204,6 +213,7 @@ function SheetBody({ item, currency, busy, onCancel, onConfirm }: Readonly<Modif
               <Button
                 type="button"
                 data-testid="modifier-sheet-confirm"
+                className="h-auto min-h-10 whitespace-normal"
                 disabled={!canConfirm}
                 onClick={() =>
                   onConfirm({

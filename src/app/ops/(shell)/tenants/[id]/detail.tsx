@@ -15,13 +15,14 @@ import { LoadErrorPanel, Skeleton } from "../../data-states";
 import { StatusBadge } from "../../status-badge";
 import { useToast } from "../../toast";
 import { useOpsLoad } from "../../use-ops-load";
+import { OpenAsStoreButton } from "../open-as-store";
 import { DevicesTable } from "../../devices/devices-table";
 import { CapabilitiesTab } from "./capabilities-tab";
 import { AgreementsTab } from "./agreements-tab";
 import { PaymentsTab } from "./payments-tab";
 import { SubscriptionTab } from "./subscription-tab";
 import { OutletsTab, OverviewTab, OwnersTab } from "./tabs";
-import { DATE_LOCALE } from "@/lib/datetime";
+import { DATE_LOCALE, formatDate } from "@/lib/datetime";
 
 // Branding is the owner's job (Settings > Branding); ops no longer edits it (walkthrough cut).
 const TABS = ["overview", "outlets", "devices", "subscription", "payments", "capabilities", "owners", "agreements"] as const;
@@ -154,7 +155,7 @@ export function TenantDetailPage() {
       toast({ kind: "success", message: modeTarget === "live" ? "The tenant is now Live." : "The tenant is now in Test mode." });
       load();
     } catch (error) {
-      setModeTarget(null);
+      // Keep the dialog open so the operator can retry without retyping the reason.
       toast({ kind: "error", message: error instanceof OpsApiError ? error.message : "The mode could not be changed." });
     } finally {
       setModeBusy(false);
@@ -213,6 +214,7 @@ export function TenantDetailPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <OpenAsStoreButton tenantId={tenant.id} tenantName={tenant.name} status={tenant.status} />
           {tenant.status === "provisioning" && (
             <Button data-testid="tenant-activate" onClick={() => setLifecycleAction("activate")}>
               <Rocket aria-hidden="true" /> Activate tenant
@@ -261,7 +263,7 @@ export function TenantDetailPage() {
           <DevicesTable tenantId={tenant.id} tenantName={tenant.name} tenantOutlets={detail.outlets.map((o) => ({ id: o.id, name: o.name }))} />
         )}
         {tab === "subscription" && <SubscriptionTab tenantId={tenant.id} tenantStatus={tenant.status} />}
-        {tab === "payments" && <PaymentsTab tenantId={tenant.id} outlets={detail.outlets.map((o) => ({ id: o.id, name: o.name, address: o.address }))} />}
+        {tab === "payments" && <PaymentsTab tenantId={tenant.id} outlets={detail.outlets.map((o) => ({ id: o.id, name: o.name, address: o.address }))} testMode={tenant.testMode} />}
         {tab === "capabilities" && <CapabilitiesTab outlets={detail.outlets} />}
         {tab === "owners" && <OwnersTab detail={detail} />}
         {tab === "agreements" && <AgreementsTab tenantId={tenant.id} />}
@@ -273,7 +275,7 @@ export function TenantDetailPage() {
           <p className="text-xs text-muted-foreground" data-testid="tenant-mode-text">
             {tenant.testMode
               ? "Payments are simulated, emails go to the operators' inbox, and this tenant is left out of the platform figures."
-              : `Taking real payments${tenant.liveSince ? ` since ${new Date(tenant.liveSince).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" })}` : ""}.`}
+              : `Taking real payments${tenant.liveSince ? ` since ${formatDate(tenant.liveSince)}` : ""}.`}
           </p>
         </div>
         <Button variant="outline" size="sm" data-testid="tenant-mode-switch" onClick={() => setModeTarget(tenant.testMode ? "live" : "test")}>

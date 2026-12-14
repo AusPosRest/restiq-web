@@ -68,6 +68,25 @@ describe("ItemDetailView", () => {
     cleanup();
   });
 
+  it("shows the veg marker beside the name and the full description", async () => {
+    const description = "Slow-cooked overnight with a long list of spices, finished with butter and a squeeze of lime.";
+    vi.stubGlobal("fetch", fetchRouter({ "/menu/items/i1": jsonResponse(200, { ...SIMPLE_ITEM, vegMarker: "veg", description }), "/api/cart": jsonResponse(200, CART_RESPONSE) }));
+    render(<ItemDetailView itemId="i1" />);
+    await screen.findByTestId("qr-item-detail");
+
+    expect(screen.getByTestId("qr-item-detail-veg").getAttribute("aria-label")).toBe("Vegetarian");
+    expect(screen.getByTestId("qr-item-detail-description").textContent).toBe(description);
+  });
+
+  it("renders no marker and no description element when the dish has neither", async () => {
+    vi.stubGlobal("fetch", fetchRouter({ "/menu/items/i1": jsonResponse(200, { ...SIMPLE_ITEM, vegMarker: null, description: "" }), "/api/cart": jsonResponse(200, CART_RESPONSE) }));
+    render(<ItemDetailView itemId="i1" />);
+    await screen.findByTestId("qr-item-detail");
+
+    expect(screen.queryByTestId("qr-item-detail-veg")).toBeNull();
+    expect(screen.queryByTestId("qr-item-detail-description")).toBeNull();
+  });
+
   it("adds a simple item with nothing to configure straight away", async () => {
     vi.stubGlobal(
       "fetch",
@@ -133,6 +152,19 @@ describe("ItemDetailView", () => {
 
     fireEvent.click(screen.getByTestId("qr-modifier-m-mild"));
     expect(addButton.hasAttribute("disabled")).toBe(false);
+  });
+
+  it("says which required choice is still missing while add-to-cart is greyed out (#571)", async () => {
+    vi.stubGlobal("fetch", fetchRouter({ "/menu/items/i2": jsonResponse(200, ITEM_WITH_VARIANT_AND_MODIFIER), "/api/cart": jsonResponse(200, CART_RESPONSE) }));
+    render(<ItemDetailView itemId="i2" />);
+    await screen.findByTestId("qr-item-detail");
+
+    expect(screen.getByTestId("qr-item-detail-missing-choice").textContent).toBe("Choose Portion to continue");
+    fireEvent.click(screen.getByTestId("qr-variant-v-half"));
+    expect(screen.getByTestId("qr-item-detail-missing-choice").textContent).toBe("Choose Spice Level to continue");
+    expect(screen.getByTestId("qr-add-to-cart").hasAttribute("disabled")).toBe(true);
+    fireEvent.click(screen.getByTestId("qr-modifier-m-mild"));
+    expect(screen.queryByTestId("qr-item-detail-missing-choice")).toBeNull();
   });
 
   it("shows the min/max badge for a required modifier group", async () => {

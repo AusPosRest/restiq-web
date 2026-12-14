@@ -4,6 +4,8 @@
 // under the operator's cursor, so a background poll never overwrites what is
 // on screen - it lands in `pending` and surfaces as an "N updates - refresh"
 // chip; clicking the chip promotes the already-fetched snapshot instantly.
+// A poll that changed no rows only moves the "Updated ... ago" time; a failed
+// poll shows "Updating paused" until a later poll succeeds (#570).
 // Mirrors useOpsLoad's derived-loading pattern (loading is "no landed result
 // for this path + attempt yet", never a setState inside the effect body).
 import { useEffect, useState } from "react";
@@ -38,17 +40,29 @@ export interface LiveSyncHealth {
   failed: boolean;
   data: SyncHealthResult | null;
   pendingCount: number;
+  /** The last background poll failed - the shown snapshot is not being kept up to date. */
+  paused: boolean;
   refresh: () => void;
   retry: () => void;
+  /** Poll once now (the "Retry" next to "Updating paused"). */
+  pollNow: () => void;
+}
+
+function poll(path: string, onValue: (value: SyncHealthResult) => void, onFail: () => void): void {
+  void opsApi<SyncHealthResult>(path).then(onValue).catch(onFail);
 }
 
 export function useLiveSyncHealth(path: string): LiveSyncHealth {
   const [attempt, setAttempt] = useState(0);
   const [landed, setLanded] = useState<Landed | null>(null);
   const [pending, setPending] = useState<SyncHealthResult | null>(null);
+  const [paused, setPaused] = useState(false);
 
   const current = landed !== null && landed.path === path && landed.attempt === attempt ? landed : null;
-  const data = current && !current.failed ? current.value : null;
+  const shown = current && !current.failed ? current.value : null;
+  // A poll that changed no rows is safe to show at once: only its "generated at" time is new.
+  const unchanged = shown !== null && pending !== null && diffCount(shown, pending) === 0;
+  const data = unchanged ? pending : shown;
 
   useEffect(() => {
     let cancelled = false;
@@ -61,11 +75,17 @@ export function useLiveSyncHealth(path: string): LiveSyncHealth {
       });
 
     const id = setInterval(() => {
-      void opsApi<SyncHealthResult>(path)
-        .then((value) => {
-          if (!cancelled) setPending(value);
-        })
-        .catch(() => undefined);
+      poll(
+        path,
+        (value) => {
+          if (cancelled) return;
+          setPending(value);
+          setPaused(false);
+        },
+        () => {
+          if (!cancelled) setPaused(true);
+        },
+      );
     }, POLL_MS);
 
     return () => {
@@ -87,8 +107,18 @@ export function useLiveSyncHealth(path: string): LiveSyncHealth {
     loading: current === null,
     failed: current?.failed ?? false,
     data,
-    pendingCount: pending ? diffCount(data, pending) : 0,
+    pendingCount: pending && !unchanged ? diffCount(data, pending) : 0,
+    paused,
     refresh,
     retry: () => setAttempt((n) => n + 1),
+    pollNow: () =>
+      poll(
+        path,
+        (value) => {
+          setPending(value);
+          setPaused(false);
+        },
+        () => setPaused(true),
+      ),
   };
 }

@@ -127,6 +127,19 @@ describe("CartScreen", () => {
     expect(screen.getByTestId("cart-line-l2").querySelector('[data-testid="qr-cart-line-note"]')).toBeNull();
   });
 
+  it("#508: shows the table PIN so others at the table can join", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(200, TWO_GUEST_CART)));
+    render(<CartScreen myGuestId="g1" tablePin="4729" />);
+    expect((await screen.findByTestId("cart-table-pin")).textContent).toBe("Table PIN 4729 - share it so others at your table can join");
+  });
+
+  it("#508: shows no PIN line when the display cookie has no PIN", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(200, TWO_GUEST_CART)));
+    render(<CartScreen myGuestId="g1" />);
+    await screen.findByTestId("cart-guest-g1");
+    expect(screen.queryByTestId("cart-table-pin")).toBeNull();
+  });
+
   it("groups by guest with per-guest subtotals and the combined total, rendered from the real shape", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(200, TWO_GUEST_CART)));
     render(<CartScreen myGuestId="g1" />);
@@ -143,6 +156,7 @@ describe("CartScreen", () => {
     render(<CartScreen myGuestId="g1" />);
     await screen.findByTestId("cart-guest-g1");
     expect(screen.getByTestId("cart-add-more").getAttribute("href")).toBe("/qr/menu");
+    expect(screen.getByTestId("guest-my-orders-link").getAttribute("href")).toBe("/qr/status"); // #509
     expect(screen.getByTestId("cart-tax-note").textContent).toBe("Plus applicable taxes, shown on your bill");
   });
 
@@ -259,6 +273,75 @@ describe("CartScreen", () => {
   });
 });
 
+describe("CartScreen - order sent from another phone (#531)", () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  const ONLY_MINE: TableCartView = {
+    ...TWO_GUEST_CART,
+    guests: [{ guestId: "g1", guestName: "Ananya", subtotalMinor: 34000, lines: [{ ...TWO_GUEST_CART.guests[0].lines[0], quantity: 1 }] }],
+  };
+
+  it("#531: a cart that empties on the next poll shows the someone-at-your-table-placed-it panel", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(jsonResponse(200, TWO_GUEST_CART)).mockImplementation(() => Promise.resolve(jsonResponse(200, EMPTY_CART))));
+    render(<CartScreen myGuestId="g1" />);
+    await screen.findByTestId("cart-line-l1");
+
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    expect(await screen.findByTestId("cart-order-placed-elsewhere")).toBeTruthy();
+    expect(screen.queryByTestId("cart-empty")).toBeNull();
+  });
+
+  it("#531: another guest emptying their own lines, with none of mine in the cart, shows the normal empty state", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(jsonResponse(200, TWO_GUEST_CART)).mockImplementation(() => Promise.resolve(jsonResponse(200, EMPTY_CART))));
+    render(<CartScreen myGuestId="g9" />);
+    await screen.findByTestId("cart-line-l1");
+
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    expect(await screen.findByTestId("cart-empty")).toBeTruthy();
+    expect(screen.queryByTestId("cart-order-placed-elsewhere")).toBeNull();
+  });
+
+  it("#531: removing the last line on this phone still shows the normal empty state", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(jsonResponse(200, ONLY_MINE))
+        .mockResolvedValueOnce(jsonResponse(200, EMPTY_CART))
+        .mockImplementation(() => Promise.resolve(jsonResponse(200, EMPTY_CART))),
+    );
+    render(<CartScreen myGuestId="g1" />);
+    await screen.findByTestId("cart-line-l1");
+
+    await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(screen.getByTestId("cart-line-remove-l1"));
+    await screen.findByTestId("cart-empty");
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    expect(screen.getByTestId("cart-empty")).toBeTruthy();
+    expect(screen.queryByTestId("cart-order-placed-elsewhere")).toBeNull();
+  });
+
+  it("#531: a cart that was empty from the start shows the normal empty state", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(() => Promise.resolve(jsonResponse(200, EMPTY_CART))));
+    render(<CartScreen myGuestId="g1" />);
+    await screen.findByTestId("cart-empty");
+
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    expect(screen.getByTestId("cart-empty")).toBeTruthy();
+    expect(screen.queryByTestId("cart-order-placed-elsewhere")).toBeNull();
+  });
+});
+
 describe("CartScreen - Place order (CAP-4)", () => {
   beforeEach(() => {
     vi.unstubAllGlobals();
@@ -291,6 +374,7 @@ describe("CartScreen - Place order (CAP-4)", () => {
     await screen.findByTestId("cart-line-l1");
 
     await userEvent.click(screen.getByTestId("cart-place-order"));
+    await userEvent.click(await screen.findByTestId("cart-place-confirm-send"));
 
     expect(await screen.findByTestId("cart-placed")).toBeTruthy();
     expect(screen.getByTestId("cart-placed-order-id").textContent).toBe("Order #44D4E5");
@@ -318,6 +402,7 @@ describe("CartScreen - Place order (CAP-4)", () => {
     await screen.findByTestId("cart-line-l1");
 
     await userEvent.click(screen.getByTestId("cart-place-order"));
+    await userEvent.click(await screen.findByTestId("cart-place-confirm-send"));
 
     expect(await screen.findByTestId("cart-session-ended")).toBeTruthy();
   });
@@ -333,6 +418,7 @@ describe("CartScreen - Place order (CAP-4)", () => {
     await screen.findByTestId("cart-line-l1");
 
     await userEvent.click(screen.getByTestId("cart-place-order"));
+    await userEvent.click(await screen.findByTestId("cart-place-confirm-send"));
 
     const error = await screen.findByTestId("cart-place-order-error");
     expect(error.textContent).toBe("No current price is configured for one of the items in this cart");
@@ -363,10 +449,66 @@ describe("CartScreen - Place order (CAP-4)", () => {
     await screen.findByTestId("cart-line-l1");
 
     await userEvent.click(screen.getByTestId("cart-place-order"));
+    await userEvent.click(await screen.findByTestId("cart-place-confirm-send"));
 
     expect(await screen.findByTestId("cart-order-placed-elsewhere")).toBeTruthy();
     expect(screen.queryByTestId("cart-place-order-error")).toBeNull();
     const track = screen.getByTestId("cart-track-order") as HTMLAnchorElement;
     expect(track.getAttribute("href")).toBe("/qr/status");
+  });
+
+  it("#530: with other guests' items in the cart, Place order asks first and sends nothing yet", async () => {
+    const fetchMock = routedFetch({
+      "GET /qr/api/cart": () => jsonResponse(200, TWO_GUEST_CART),
+      "POST /qr/api/orders": () => jsonResponse(201, PLACED_ORDER),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<CartScreen myGuestId="g1" />);
+    await screen.findByTestId("cart-line-l1");
+
+    await userEvent.click(screen.getByTestId("cart-place-order"));
+
+    const dialog = await screen.findByTestId("cart-place-confirm");
+    expect(dialog.textContent).toContain("Send 3 items for Rohan and you to the kitchen?");
+    expect(dialog.textContent).toContain("This sends everyone's items, not just yours.");
+    expect(fetchMock.mock.calls.some(([url]) => url === "/qr/api/orders")).toBe(false);
+
+    await userEvent.click(screen.getByTestId("cart-place-confirm-send"));
+    expect(await screen.findByTestId("cart-placed")).toBeTruthy();
+    expect(fetchMock.mock.calls.filter(([url]) => url === "/qr/api/orders")).toHaveLength(1);
+  });
+
+  it("#530: Not yet closes the confirm without placing", async () => {
+    const fetchMock = routedFetch({
+      "GET /qr/api/cart": () => jsonResponse(200, TWO_GUEST_CART),
+      "POST /qr/api/orders": () => jsonResponse(201, PLACED_ORDER),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<CartScreen myGuestId="g1" />);
+    await screen.findByTestId("cart-line-l1");
+
+    await userEvent.click(screen.getByTestId("cart-place-order"));
+    await userEvent.click(await screen.findByTestId("cart-place-confirm-cancel"));
+
+    await waitFor(() => expect(screen.queryByTestId("cart-place-confirm")).toBeNull());
+    expect(fetchMock.mock.calls.some(([url]) => url === "/qr/api/orders")).toBe(false);
+    expect(screen.getByTestId("cart-screen")).toBeTruthy();
+  });
+
+  it("#530: with only this guest's items, Place order sends straight away", async () => {
+    const oneGuestCart: TableCartView = { ...TWO_GUEST_CART, guests: [TWO_GUEST_CART.guests[0]], totalMinor: 68000 };
+    const fetchMock = routedFetch({
+      "GET /qr/api/cart": () => jsonResponse(200, oneGuestCart),
+      "POST /qr/api/orders": () => jsonResponse(201, PLACED_ORDER),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<CartScreen myGuestId="g1" />);
+    await screen.findByTestId("cart-line-l1");
+
+    await userEvent.click(screen.getByTestId("cart-place-order"));
+
+    expect(await screen.findByTestId("cart-placed")).toBeTruthy();
+    expect(screen.queryByTestId("cart-place-confirm")).toBeNull();
+    expect(fetchMock.mock.calls.filter(([url]) => url === "/qr/api/orders")).toHaveLength(1);
   });
 });

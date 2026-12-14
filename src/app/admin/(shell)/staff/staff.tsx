@@ -244,6 +244,7 @@ function StaffEditor({ initial }: Readonly<{ initial: StaffData }>) {
             : ""
         }
         verb="Change role"
+        placeholder="e.g. Promoted to manager"
         busy={busyStaffId === roleChangeTarget?.staffId}
         onCancel={() => setRoleChangeTarget(null)}
         onConfirm={(reason) => void handleConfirmRoleChange(reason)}
@@ -254,6 +255,7 @@ function StaffEditor({ initial }: Readonly<{ initial: StaffData }>) {
         title="Revoke till access?"
         description={revokeMember ? `This removes ${staffFullName(revokeMember)}'s access to the till. They won't be able to sign in with their PIN.` : ""}
         verb="Revoke access"
+        placeholder="e.g. Left the team"
         busy={busyStaffId === revokeTargetId}
         onCancel={() => setRevokeTargetId(null)}
         onConfirm={(reason) => void handleConfirmRevoke(reason)}

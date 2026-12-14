@@ -17,7 +17,8 @@
 // is the CGST/SGST odd-paisa rule - null from the backend reads as
 // "exact_total" and it is only shown for IN tenants not on the composition
 // scheme. `gstRatePercent` is shown whenever `gstRegistered` is
-// true (always for IN, opt-in for AU); a blank input sends `null`.
+// true (always for IN, opt-in for AU); a blank input sends `null` (the
+// backend then uses the country's standard rate); a typed rate must be 0-100 (issue #545).
 
 export type TaxRegistrationType = "gstin" | "abn";
 
@@ -98,8 +99,33 @@ export function taxRegistrationEqual(a: TaxRegistrationDraft, b: TaxRegistration
   );
 }
 
-export function isRegistrationNumberValid(draft: TaxRegistrationDraft): boolean {
-  return draft.registrationNumber.trim().length > 0;
+export interface TaxRegistrationErrors {
+  registrationNumber?: string;
+  gstRatePercent?: string;
+}
+
+/** Field errors that block Save (issue #545). The number is always required;
+ * its format (GSTIN: 15 letters/digits, ABN: 11 digits ignoring spaces) and
+ * the 0-100 range of a typed GST rate are only checked when the business is GST registered. */
+export function validateTaxRegistration(draft: TaxRegistrationDraft): TaxRegistrationErrors {
+  const errors: TaxRegistrationErrors = {};
+  const number = draft.registrationNumber.trim();
+  const label = registrationTypeLabel(draft.registrationType);
+  if (!number) {
+    errors.registrationNumber = `${label} number is required.`;
+  } else if (draft.gstRegistered) {
+    if (draft.registrationType === "gstin" && !/^[A-Z0-9]{15}$/i.test(number)) {
+      errors.registrationNumber = "A GSTIN is 15 letters and numbers.";
+    } else if (draft.registrationType === "abn" && !/^\d{11}$/.test(number.replace(/\s/g, ""))) {
+      errors.registrationNumber = "An ABN is 11 digits.";
+    }
+  }
+  if (draft.gstRegistered) {
+    // Blank is allowed: the backend then bills at the country's standard rate.
+    const rate = draft.gstRatePercent.trim();
+    if (rate && !(Number(rate) >= 0 && Number(rate) <= 100)) errors.gstRatePercent = "Enter a GST rate from 0 to 100.";
+  }
+  return errors;
 }
 
 export function registrationTypeLabel(type: TaxRegistrationType): string {

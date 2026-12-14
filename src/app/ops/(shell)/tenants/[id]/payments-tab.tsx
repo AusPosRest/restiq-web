@@ -3,7 +3,7 @@
 // Stripe payments for one restaurant (#425, restiq-backend#282): connect progress and the
 // onboarding link (stripe-account-card.tsx), which methods the POS accepts, and the platform
 // fee. The save is audited, so it goes through the reason dialog.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { opsApi, OpsApiError, PaymentMethod, PaymentsView, StripeLink } from "../../api";
 import { ConfirmReasonDialog } from "../../confirm-reason-dialog";
@@ -21,7 +21,7 @@ const LABEL_CLASSES = "font-label mb-1.5 block text-xs font-semibold uppercase t
 
 type OutletOption = { id: string; name: string; address: string };
 
-export function PaymentsTab({ tenantId, outlets }: Readonly<{ tenantId: string; outlets: OutletOption[] }>) {
+export function PaymentsTab({ tenantId, outlets, testMode }: Readonly<{ tenantId: string; outlets: OutletOption[]; testMode: boolean }>) {
   const { loading, failed, status, data, retry } = useOpsLoad<{ payments: PaymentsView }>(`tenants/${tenantId}/payments`);
   // Lives here, not in PaymentsBody: the reload after creating a link remounts the body.
   const [link, setLink] = useState<StripeLink | null>(null);
@@ -45,15 +45,32 @@ export function PaymentsTab({ tenantId, outlets }: Readonly<{ tenantId: string; 
     return <LoadErrorPanel message="Payments could not be loaded." onRetry={retry} testId="payments-error" />;
   }
   const view = data.payments;
-  return <PaymentsBody key={JSON.stringify(formFromPayments(view))} tenantId={tenantId} outlets={outlets} view={view} reload={retry} link={link} setLink={setLink} />;
+  return <PaymentsBody key={JSON.stringify(formFromPayments(view))} tenantId={tenantId} outlets={outlets} view={view} reload={retry} link={link} setLink={setLink} testMode={testMode} />;
 }
 
-function PaymentsBody({ tenantId, outlets, view, reload, link, setLink }: Readonly<{ tenantId: string; outlets: OutletOption[]; view: PaymentsView; reload: () => void; link: StripeLink | null; setLink: (link: StripeLink) => void }>) {
+function PaymentsBody({
+  tenantId,
+  outlets,
+  view,
+  reload,
+  link,
+  setLink,
+  testMode,
+}: Readonly<{ tenantId: string; outlets: OutletOption[]; view: PaymentsView; reload: () => void; link: StripeLink | null; setLink: (link: StripeLink) => void; testMode: boolean }>) {
   const toast = useToast();
   const [form, setForm] = useState<PaymentsForm>(() => formFromPayments(view));
   const [confirming, setConfirming] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+
+  // Back from "Continue on Stripe" in another tab: show the status Stripe has now (#570).
+  useEffect(() => {
+    function onVisible() {
+      if (document.visibilityState === "visible" && !saving) reload();
+    }
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [reload, saving]);
 
   const patch = validatePaymentsForm(form);
   const formError = "error" in patch ? patch.error : null;
@@ -81,8 +98,8 @@ function PaymentsBody({ tenantId, outlets, view, reload, link, setLink }: Readon
 
   return (
     <div className="grid max-w-3xl gap-4" data-testid="payments-tab">
-      <StripeAccountCard tenantId={tenantId} view={view} reload={reload} link={link} setLink={setLink} />
-      <CardReadersCard tenantId={tenantId} outlets={outlets} stripeActive={view.status === "active"} />
+      <StripeAccountCard tenantId={tenantId} view={view} reload={reload} link={link} setLink={setLink} testMode={testMode} />
+      <CardReadersCard tenantId={tenantId} outlets={outlets} stripeActive={view.status === "active"} sandbox={view.mode === "test"} />
       <section className="rounded-lg border border-border/40 bg-card p-5" data-testid="tenant-reader-orders" aria-labelledby="tenant-reader-orders-heading">
         <h2 id="tenant-reader-orders-heading" className="font-headline text-lg font-semibold">
           Reader orders

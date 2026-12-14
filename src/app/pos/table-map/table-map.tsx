@@ -21,9 +21,10 @@
 // route nothing links to.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { closeTableSession, startOrder, transferOrder, PosApiError } from "../api";
 import { LoadErrorPanel, Skeleton } from "../data-states";
+import { useMenuRefresh } from "../use-menu-refresh";
 import { usePosLoad } from "../use-pos-load";
 import {
   deriveTapAction,
@@ -36,6 +37,10 @@ import {
 import { PosHeader } from "../components/pos-header";
 import { TableTile } from "./table-shape";
 import { TransferOwnershipDialog } from "./transfer-ownership-dialog";
+import { Button } from "@/components/ui/button";
+
+// restiq-web#472: tables opened or closed on another tablet show up without pressing Refresh.
+export const TABLE_MAP_REFRESH_MS = 10_000;
 
 const LEGEND_STATUSES = ["empty", "occupied"] as const;
 
@@ -44,7 +49,7 @@ export function TableMap({
   currentStaffId,
   currentStaffName,
 }: Readonly<{ outletId: string; currentStaffId: string; currentStaffName: string }>) {
-  const { loading, failed, data, retry } = usePosLoad<RawTableMapEntry[]>(`outlets/${outletId}/table-map`);
+  const { loading, failed, data, retry, refresh } = usePosLoad<RawTableMapEntry[]>(`outlets/${outletId}/table-map`);
 
   if (loading) return <LoadingShell />;
   if (failed || !data) {
@@ -52,27 +57,55 @@ export function TableMap({
   }
   return (
     <TableMapLoaded
-      initial={data.map(toTableMapEntry)}
+      data={data}
       outletId={outletId}
       currentStaffId={currentStaffId}
       currentStaffName={currentStaffName}
       onReload={retry}
+      onRefresh={refresh}
     />
   );
 }
 
 function TableMapLoaded({
-  initial,
+  data,
   outletId,
   currentStaffId,
   currentStaffName,
   onReload,
-}: Readonly<{ initial: TableMapEntry[]; outletId: string; currentStaffId: string; currentStaffName: string; onReload: () => void }>) {
+  onRefresh,
+}: Readonly<{
+  data: RawTableMapEntry[];
+  outletId: string;
+  currentStaffId: string;
+  currentStaffName: string;
+  onReload: () => void;
+  onRefresh: () => Promise<void>;
+}>) {
   const router = useRouter();
-  const [tables, setTables] = useState(initial);
+  const [tables, setTables] = useState(() => data.map(toTableMapEntry));
+  // restiq-web#472: a background refresh lands as new `data` without a remount; adopt it during render.
+  const [seenData, setSeenData] = useState(data);
+  if (seenData !== data) {
+    setSeenData(data);
+    setTables(data.map(toTableMapEntry));
+  }
   const [pendingTransfer, setPendingTransfer] = useState<{ tableId: string; orderId: string; tableLabel: string; ownerName: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [confirmingReset, setConfirmingReset] = useState<TableMapEntry | null>(null);
+
+  // restiq-web#472: hold off while a dialog is open or an action is running, and never stack requests.
+  const refreshing = useRef(false);
+  const paused = busy || pendingTransfer !== null;
+  const poll = useCallback(() => {
+    if (paused || refreshing.current) return;
+    refreshing.current = true;
+    void onRefresh().finally(() => {
+      refreshing.current = false;
+    });
+  }, [paused, onRefresh]);
+  useMenuRefresh(poll, TABLE_MAP_REFRESH_MS);
 
   const groups = groupTablesByFloor(tables);
 
@@ -105,7 +138,7 @@ function TableMapLoaded({
 
   // CU-26: a QR guest session left open on a table with no order blocks the next guests - staff can end it.
   function handleResetTable(table: TableMapEntry) {
-    if (!window.confirm(`Reset table ${table.label}? The guests' QR session there ends and the next guests start a new one.`)) return;
+    setConfirmingReset(null);
     setBusy(true);
     setActionError(null);
     closeTableSession(table.id)
@@ -139,15 +172,23 @@ function TableMapLoaded({
         <Link
           href="/pos/open-orders"
           data-testid="table-map-open-orders-link"
-          className="whitespace-nowrap rounded-md border border-border px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+          className="inline-flex max-md:min-h-10 items-center whitespace-nowrap rounded-md border border-border px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:bg-accent hover:text-accent-foreground"
         >
           Open orders
+        </Link>
+        {/* restiq-web#470: Payments (refunds, reprints) was only reachable from the shell pages. */}
+        <Link
+          href="/pos/payments"
+          data-testid="table-map-payments-link"
+          className="inline-flex max-md:min-h-10 items-center whitespace-nowrap rounded-md border border-border px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+        >
+          Payments
         </Link>
         <button
           type="button"
           data-testid="table-map-refresh"
           onClick={onReload}
-          className="whitespace-nowrap rounded-md border border-border px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+          className="max-md:min-h-10 whitespace-nowrap rounded-md border border-border px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:bg-accent hover:text-accent-foreground"
         >
           Refresh
         </button>
@@ -163,7 +204,7 @@ function TableMapLoaded({
         {actionError && (
           <div role="alert" data-testid="table-map-action-error" className="rounded-lg border border-status-alert/40 bg-card px-4 py-3 text-sm text-status-alert">
             {actionError}{" "}
-            <button type="button" className="underline" onClick={() => setActionError(null)}>
+            <button type="button" className="inline-flex min-h-10 min-w-10 items-center justify-center underline" onClick={() => setActionError(null)}>
               Dismiss
             </button>
           </div>
@@ -172,18 +213,40 @@ function TableMapLoaded({
         {abandonedSessions.length > 0 && (
           <section data-testid="table-map-guest-sessions" className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 text-sm">
             <span className="text-muted-foreground">QR guests joined but haven&apos;t ordered:</span>
-            {abandonedSessions.map((table) => (
-              <button
-                key={table.id}
-                type="button"
-                data-testid={`table-reset-${table.id}`}
-                disabled={busy}
-                onClick={() => handleResetTable(table)}
-                className="rounded-md border border-border px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-accent disabled:opacity-50"
-              >
-                Reset table {table.label}
-              </button>
-            ))}
+            {/* restiq-web#551: ask in the page, like unlinking on the PIN pad, not with a browser pop-up. */}
+            {confirmingReset ? (
+              <div role="alert" data-testid="table-reset-confirm-panel" className="flex flex-wrap items-center gap-2">
+                <p className="text-foreground">
+                  Reset table {confirmingReset.label}? The guests&apos; QR session there ends and the next guests start a new one.
+                </p>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  className="min-h-11"
+                  disabled={busy}
+                  data-testid="table-reset-confirm"
+                  onClick={() => handleResetTable(confirmingReset)}
+                >
+                  Reset table {confirmingReset.label}
+                </Button>
+                <Button type="button" variant="secondary" className="min-h-11" autoFocus data-testid="table-reset-cancel" onClick={() => setConfirmingReset(null)}>
+                  Cancel
+                </Button>
+              </div>
+            ) : (
+              abandonedSessions.map((table) => (
+                <button
+                  key={table.id}
+                  type="button"
+                  data-testid={`table-reset-${table.id}`}
+                  disabled={busy}
+                  onClick={() => setConfirmingReset(table)}
+                  className="min-h-11 rounded-md border border-border px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-accent disabled:opacity-50"
+                >
+                  Reset table {table.label}
+                </button>
+              ))
+            )}
           </section>
         )}
 
@@ -207,6 +270,7 @@ function TableMapLoaded({
             open
             originLabel={`Table ${pendingTransfer.tableLabel}`}
             ownerName={pendingTransfer.ownerName}
+            orderId={pendingTransfer.orderId}
             busy={busy}
             onCancel={() => setPendingTransfer(null)}
             onConfirm={handleTransferConfirm}

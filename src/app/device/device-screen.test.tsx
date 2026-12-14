@@ -110,6 +110,21 @@ describe("DeviceScreen", () => {
     expect(screen.queryByTestId("device-card")).toBeNull();
   });
 
+  it("recovers when the network fails: shows the error, re-enables Enrol, keeps the code (#490)", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+    render(<DeviceScreen />);
+
+    await screen.findByTestId("device-enrol-form");
+    await typeCode("ABC234");
+    await userEvent.type(screen.getByTestId("device-label-input"), "Front Counter 1");
+    await userEvent.click(screen.getByTestId("device-enrol-submit"));
+
+    expect((await screen.findByTestId("device-enrol-error")).textContent).toBe("Enrolment failed. Check your connection and try again.");
+    expect(screen.getByTestId("device-enrol-submit")).toHaveProperty("disabled", false);
+    expect((screen.getByTestId("device-code-input") as HTMLInputElement).value).toBe("ABC-234");
+    expect((screen.getByTestId("device-label-input") as HTMLInputElement).value).toBe("Front Counter 1");
+  });
+
   it("falls back to the route handler's own error message when it nests under `error`", async () => {
     vi.stubGlobal(
       "fetch",

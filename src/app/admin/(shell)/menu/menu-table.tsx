@@ -4,7 +4,6 @@
 // (dine-in channel; no delivery price, #272). Prices come inline on the item
 // list (restiq-backend#211, SE-20) - no request per row. An item with variants
 // shows its price range; one the till and QR can't sell says so (CU-23).
-import { GripVertical } from "lucide-react";
 import { PaginationControls, usePagination } from "@/components/pagination";
 import { EightySixToggle } from "./eighty-six-toggle";
 import { formatPriceMinor, ItemView, unsellableNote } from "./menu-state";
@@ -30,8 +29,7 @@ export function MenuTable({
       {/* Fixed column widths (CU-4): a "Sold out" pill must not shift the columns. */}
       <thead className="sticky top-0 z-10 bg-card text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
         <tr className="h-12 border-b border-border/40">
-          {/* PE-27: on a phone the drag handle and Variants step aside so Available stays in view. */}
-          <th className="hidden w-9 sm:table-cell" />
+          {/* PE-27: on a phone Variants steps aside so Available stays in view. No drag handle until rows can be reordered (#552). */}
           <th className="px-3">Item</th>
           <th className="w-36 px-3 text-right">Price</th>
           <th className="hidden w-44 px-3 sm:table-cell">Variants</th>
@@ -88,9 +86,6 @@ function MenuTableRow({
         !item.available ? "opacity-60" : ""
       }`}
     >
-      <td className="hidden pl-3 text-muted-foreground sm:table-cell">
-        <GripVertical className="size-4" aria-hidden="true" />
-      </td>
       <td className="px-3">
         <div className="flex items-center gap-2">
           {item.photoUrl ? (

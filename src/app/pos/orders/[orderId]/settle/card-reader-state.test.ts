@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PaymentIntentView } from "@/lib/payment-intent";
 import type { CardReaderView } from "../../../api";
-import { canSendToReader, defaultReaderId, readerFailureText, readerWaitingText, showSimulateControls } from "./card-reader-state";
+import { canSendToReader, defaultReaderId, readerFailureText, readerUnavailableText, readerWaitingText, showSimulateControls } from "./card-reader-state";
 
 function reader(id: string, status: CardReaderView["status"] = "online"): CardReaderView {
   return { id, outletId: "outlet-1", outletName: "Main", label: `Reader ${id}`, deviceType: "stripe_s700", serialNumber: `SN-${id}`, status, simulated: false };
@@ -54,6 +54,14 @@ describe("canSendToReader", () => {
     expect(canSendToReader([reader("a", "offline")], "a")).toBe(false);
     expect(canSendToReader([reader("a")], null)).toBe(false);
   });
+
+  it("refuses a reader already taking another payment, and the default skips it (restiq-web#469)", () => {
+    const busy = { ...reader("a"), busy: true };
+    expect(canSendToReader([busy], "a")).toBe(false);
+    expect(defaultReaderId([busy, reader("b")], "a")).toBe("b");
+    expect(readerUnavailableText(busy)).toBe("In use");
+    expect(readerUnavailableText(reader("c", "offline"))).toBe("offline");
+  });
 });
 
 describe("reader panel text", () => {
@@ -71,10 +79,17 @@ describe("reader panel text", () => {
 });
 
 describe("showSimulateControls", () => {
-  it("shows for a waiting Stripe intent until the server says it isn't a sandbox", () => {
-    expect(showSimulateControls(intent, true)).toBe(true);
-    expect(showSimulateControls(intent, false)).toBe(false);
-    expect(showSimulateControls({ ...intent, status: "succeeded" }, true)).toBe(false);
-    expect(showSimulateControls({ ...intent, provider: "simulated" }, true)).toBe(false);
+  // restiq-web#468: a test payment only - a simulated reader or the built-in fake terminal, never a real reader.
+  it("shows for a waiting payment on a simulated reader, hides for a real one", () => {
+    const onReader = { ...intent, readerId: "r1" };
+    expect(showSimulateControls(onReader, [{ ...reader("r1"), simulated: true }])).toBe(true);
+    expect(showSimulateControls(onReader, [reader("r1")])).toBe(false);
+    expect(showSimulateControls(onReader, [])).toBe(false);
+    expect(showSimulateControls({ ...onReader, status: "succeeded" }, [{ ...reader("r1"), simulated: true }])).toBe(false);
+  });
+
+  it("shows for the built-in fake terminal (no reader)", () => {
+    expect(showSimulateControls({ ...intent, provider: "simulated", readerId: null }, [])).toBe(true);
+    expect(showSimulateControls({ ...intent, provider: "simulated", status: "expired" }, [])).toBe(false);
   });
 });

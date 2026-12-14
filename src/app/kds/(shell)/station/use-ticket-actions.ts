@@ -17,7 +17,8 @@ export interface TicketActions {
   pendingIds: ReadonlySet<string>;
   /** Ticket id -> the message from the most recent failed attempt, cleared on the next tap. */
   errors: Readonly<Record<string, string>>;
-  bump: (ticketId: string) => void;
+  /** `onBumped` runs once the bump has succeeded (the station screen's Undo bar, issue #512). */
+  bump: (ticketId: string, onBumped?: () => void) => void;
   recall: (ticketId: string) => void;
   refire: (ticketId: string) => void;
 }
@@ -37,7 +38,7 @@ export function useTicketActions(onSettled: () => void): TicketActions {
     });
   }
 
-  function run(ticketId: string, action: (id: string) => Promise<TicketView>) {
+  function run(ticketId: string, action: (id: string) => Promise<TicketView>, onSuccess?: () => void) {
     retried.current.delete(ticketId);
     setErrors((prev) => {
       if (!(ticketId in prev)) return prev;
@@ -52,6 +53,7 @@ export function useTicketActions(onSettled: () => void): TicketActions {
         await action(ticketId);
         setPending(ticketId, false);
         onSettled();
+        onSuccess?.();
       } catch (error) {
         if (!retried.current.has(ticketId)) {
           retried.current.add(ticketId);
@@ -69,7 +71,7 @@ export function useTicketActions(onSettled: () => void): TicketActions {
   return {
     pendingIds,
     errors,
-    bump: (ticketId) => run(ticketId, bumpTicket),
+    bump: (ticketId, onBumped) => run(ticketId, bumpTicket, onBumped),
     recall: (ticketId) => run(ticketId, recallTicket),
     refire: (ticketId) => run(ticketId, refireTicket),
   };

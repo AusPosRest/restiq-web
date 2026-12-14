@@ -126,7 +126,7 @@ export function AgreementsIndex() {
               className={FIELD_CLASSES}
             />
             {fileError && (
-              <p role="alert" data-testid="agreement-file-error" className="mt-1.5 text-xs text-status-error">
+              <p role="alert" data-testid="agreement-file-error" className="mt-1.5 text-xs text-status-critical">
                 {fileError}
               </p>
             )}

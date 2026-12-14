@@ -29,7 +29,7 @@ import { Dialog } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import { ManagerPinDialog, type ManagerPinDialogReasonCode } from "../../../components/manager-pin-dialog";
 import { AmountKeypad } from "../../../(shell)/shift/amount-keypad";
-import { appendDigit, digitsToMinor } from "../../../(shell)/shift/shift-state";
+import { appendDigit, digitsToMinor, formatMinor } from "../../../(shell)/shift/shift-state";
 import { discountRequiresManagerApproval, type PendingDiscount } from "./bill-state";
 
 const DISCOUNT_REASON_OPTIONS: ManagerPinDialogReasonCode[] = [
@@ -42,17 +42,25 @@ const DISCOUNT_REASON_OPTIONS: ManagerPinDialogReasonCode[] = [
 export interface DiscountDialogProps {
   open: boolean;
   subtotalMinor: number;
+  currency: string;
   onCancel: () => void;
   onApply: (discount: PendingDiscount) => void;
+  // restiq-web#544: given only when a discount is already on the bill; drops it (no PIN needed, the total only goes up).
+  onRemove?: () => void;
+  // restiq-web#568: the discount already on the bill, so a reopened dialog shows it instead of 0%.
+  existingDiscount?: PendingDiscount | null;
 }
 
 export function DiscountDialog(props: Readonly<DiscountDialogProps>) {
   return props.open ? <DiscountDialogBody key="open" {...props} /> : null;
 }
 
-function DiscountDialogBody({ subtotalMinor, onCancel, onApply }: Readonly<Omit<DiscountDialogProps, "open">>) {
-  const [digits, setDigits] = useState("");
-  const [reason, setReason] = useState("");
+function DiscountDialogBody({ subtotalMinor, currency, onCancel, onApply, onRemove, existingDiscount }: Readonly<Omit<DiscountDialogProps, "open">>) {
+  // Only a flat amount is kept, so turn it back into the whole percent it came from.
+  const [digits, setDigits] = useState(() =>
+    existingDiscount && subtotalMinor > 0 ? String(Math.round((existingDiscount.amountMinor * 100) / subtotalMinor)) : "",
+  );
+  const [reason, setReason] = useState(existingDiscount?.reason ?? "");
   const [stage, setStage] = useState<"form" | "manager-approval">("form");
 
   const percent = digitsToMinor(digits);
@@ -77,6 +85,8 @@ function DiscountDialogBody({ subtotalMinor, onCancel, onApply }: Readonly<Omit<
           if (!next) onCancel();
         }}
         actionTitle="Discount above threshold"
+        // restiq-web#529: there is no separate PIN check, so say when it happens.
+        summary={`Discount ${percent}% (${formatMinor(discountMinor, currency)}). The PIN is checked when the bill is closed.`}
         reasonCodeOptions={DISCOUNT_REASON_OPTIONS}
         onApprove={(pin, reasonCode) => {
           const label = DISCOUNT_REASON_OPTIONS.find((option) => option.value === reasonCode)?.label ?? reasonCode;
@@ -93,9 +103,9 @@ function DiscountDialogBody({ subtotalMinor, onCancel, onApply }: Readonly<Omit<
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60" />
         <Dialog.Content
           data-testid="discount-dialog"
-          className="pos-theme fixed left-1/2 top-1/2 z-50 w-full max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border/60 bg-popover p-6 text-foreground shadow-xl"
+          className="pos-theme fixed left-1/2 top-1/2 z-50 w-full max-w-sm -translate-x-1/2 -translate-y-1/2 max-h-[calc(100dvh-1rem)] overflow-y-auto rounded-lg border border-border/60 bg-popover p-6 text-foreground shadow-xl"
         >
-          <Dialog.Title className="font-headline text-lg font-semibold">Add discount</Dialog.Title>
+          <Dialog.Title className="font-headline text-lg font-semibold">{existingDiscount ? "Change discount" : "Add discount"}</Dialog.Title>
 
           <div className="mt-4 flex justify-center">
             <AmountKeypad
@@ -132,7 +142,21 @@ function DiscountDialogBody({ subtotalMinor, onCancel, onApply }: Readonly<Omit<
             </div>
           )}
 
-          <div className="mt-6 flex justify-end gap-2">
+          <div className="mt-6 flex flex-wrap justify-end gap-2">
+            {onRemove && (
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 w-full text-status-alert"
+                data-testid="discount-remove"
+                onClick={() => {
+                  onRemove();
+                  onCancel();
+                }}
+              >
+                Remove discount
+              </Button>
+            )}
             <Button type="button" variant="outline" data-testid="discount-cancel" onClick={onCancel}>
               Cancel
             </Button>

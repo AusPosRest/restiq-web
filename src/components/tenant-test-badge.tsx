@@ -5,6 +5,7 @@
 // true" shows nothing - the badge is a hint, never a reason to break the header.
 import { useEffect, useState } from "react";
 import { TestModeBadge } from "./test-mode-badge";
+import { fetchRetry } from "@/lib/fetch-retry";
 
 export function TenantTestBadge({ endpoint, testId }: Readonly<{ endpoint: "/admin/api/tenant" | "/pos/api/tenant"; testId: string }>) {
   const [testMode, setTestMode] = useState(false);
@@ -13,7 +14,7 @@ export function TenantTestBadge({ endpoint, testId }: Readonly<{ endpoint: "/adm
     let cancelled = false;
     void (async () => {
       try {
-        const res = await fetch(endpoint, { cache: "no-store" });
+        const res = await fetchRetry(endpoint, { cache: "no-store" });
         const body = res.ok ? ((await res.json()) as { testMode?: unknown }) : null;
         if (!cancelled && body?.testMode === true) setTestMode(true);
       } catch {

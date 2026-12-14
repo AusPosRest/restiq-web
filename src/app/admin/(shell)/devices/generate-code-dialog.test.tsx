@@ -74,6 +74,11 @@ describe("GenerateCodeDialog", () => {
     expect(screen.queryByTestId("device-code-chip-value")).toBeNull();
   });
 
+  it("links the Device Type label to its select (#552)", () => {
+    renderDialog();
+    expect(screen.getByLabelText("Device Type")).toBe(screen.getByTestId("generate-code-type"));
+  });
+
   it("closes when the close button is clicked", async () => {
     const { onClose } = renderDialog();
     await userEvent.click(screen.getByTestId("generate-code-close"));

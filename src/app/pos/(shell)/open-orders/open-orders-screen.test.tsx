@@ -105,6 +105,19 @@ describe("OpenOrdersScreen", () => {
     expect(screen.queryByTestId("open-order-take-over-order-1")).toBeNull();
   });
 
+  it("puts the action column first with full-size buttons so it is on screen on a phone (restiq-web#567)", async () => {
+    stubFetch(() => jsonResponse([order({ id: "order-1", ownerId: CURRENT_STAFF_ID }), order({ id: "order-2", ownerId: "staff-priya" })]));
+    render(<OpenOrdersScreen outletId="outlet-1" currentStaffId={CURRENT_STAFF_ID} />);
+    await waitFor(() => expect(screen.getByTestId("open-orders")).toBeTruthy());
+
+    const resume = screen.getByTestId("open-order-resume-order-1");
+    const takeOver = screen.getByTestId("open-order-take-over-order-2");
+    expect(screen.getByTestId("open-order-order-1").firstElementChild?.contains(resume)).toBe(true);
+    expect(screen.getByTestId("open-order-order-2").firstElementChild?.contains(takeOver)).toBe(true);
+    expect(resume.className).toContain("min-h-11");
+    expect(takeOver.className).toContain("min-h-11");
+  });
+
   it("shows Take over, not Resume, for someone else's order", async () => {
     stubFetch(() => jsonResponse([order({ id: "order-1", ownerId: "staff-priya" })]));
     render(<OpenOrdersScreen outletId="outlet-1" currentStaffId={CURRENT_STAFF_ID} />);
@@ -173,7 +186,8 @@ describe("OpenOrdersScreen", () => {
 
     expect(screen.queryByTestId("transfer-ownership-dialog")).toBeNull();
     expect(push).not.toHaveBeenCalled();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    // the list and the currency lookup (menu) only - no transfer.
+    expect(fetchMock.mock.calls.filter(([url]) => !url.endsWith("/pos/api/menu"))).toHaveLength(1);
   });
 
   it("shows a true zero item count/total for an order with no lines yet, without crashing", async () => {
@@ -225,5 +239,52 @@ describe("OpenOrdersScreen - clearing out empty orders (CU-14)", () => {
     await user.click(await screen.findByTestId("open-order-resume-order-c"));
     expect(push).toHaveBeenCalledWith("/pos/counter");
     expect(sessionStorage.getItem(`pos:counter-order:${CURRENT_STAFF_ID}`)).toBe("order-c");
+  });
+
+  it("taking over a counter order opens the Counter screen with that order remembered", async () => {
+    const user = userEvent.setup();
+    stubFetch((url) => {
+      if (url.endsWith("/pos/api/orders/order-c/transfer")) return jsonResponse({});
+      return jsonResponse([order({ id: "order-c", tableId: null, tableLabel: null, tokenNumber: 7, ownerId: "staff-priya" })]);
+    });
+    render(<OpenOrdersScreen outletId="outlet-1" currentStaffId={CURRENT_STAFF_ID} />);
+    await user.click(await screen.findByTestId("open-order-take-over-order-c"));
+    await user.click(await screen.findByTestId("transfer-confirm"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/pos/counter"));
+    expect(sessionStorage.getItem(`pos:counter-order:${CURRENT_STAFF_ID}`)).toBe("order-c");
+  });
+});
+
+describe("OpenOrdersScreen - currency, unsent items, take payment (restiq-web#472/#473)", () => {
+  const line = { quantity: 2, unitPriceMinor: 1000, modifiers: [] };
+
+  function renderScreen(orders: RawOpenOrder[]) {
+    stubFetch((url) => (url.endsWith("/pos/api/menu") ? jsonResponse({ currency: "AUD" }) : jsonResponse(orders)));
+    render(<OpenOrdersScreen outletId="outlet-1" currentStaffId={CURRENT_STAFF_ID} />);
+  }
+
+  it("shows totals in the tenant's currency", async () => {
+    renderScreen([order({ lines: [line] })]);
+    await waitFor(() => expect(screen.getByTestId("open-orders-summary").textContent).toContain("$20.00"));
+    expect(screen.getByTestId("open-order-order-1").textContent).toContain("$20.00");
+    expect(screen.getByTestId("open-orders").textContent).not.toContain("₹");
+  });
+
+  it("marks how many items are not sent, and nothing when all are sent or the backend doesn't say", async () => {
+    renderScreen([
+      order({ id: "a", status: "sent", lines: [{ ...line, sentToKitchen: true }, { ...line, sentToKitchen: false }] }),
+      order({ id: "b", status: "sent", lines: [{ ...line, sentToKitchen: true }] }),
+      order({ id: "c", status: "sent", lines: [line] }),
+    ]);
+    expect((await screen.findByTestId("open-order-unsent-a")).textContent).toBe("2 not sent");
+    expect(screen.queryByTestId("open-order-unsent-b")).toBeNull();
+    expect(screen.queryByTestId("open-order-unsent-c")).toBeNull();
+  });
+
+  it("offers payment without taking over from the transfer dialog", async () => {
+    const user = userEvent.setup();
+    renderScreen([order({ ownerId: "staff-priya" })]);
+    await user.click(await screen.findByTestId("open-order-take-over-order-1"));
+    expect((await screen.findByTestId("transfer-take-payment")).getAttribute("href")).toBe("/pos/orders/order-1/settle");
   });
 });

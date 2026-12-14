@@ -10,9 +10,9 @@ export default async function PosRefundPage({
   searchParams,
 }: {
   params: Promise<{ orderId: string }>;
-  searchParams: Promise<{ billId?: string }>;
+  searchParams: Promise<{ billId?: string; from?: string }>;
 }) {
   const { orderId } = await params;
-  const { billId } = await searchParams;
-  return <RefundView orderId={orderId} billId={billId ?? null} />;
+  const { billId, from } = await searchParams;
+  return <RefundView orderId={orderId} billId={billId ?? null} fromPayments={from === "payments"} />;
 }

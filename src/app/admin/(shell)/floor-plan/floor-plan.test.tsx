@@ -236,6 +236,8 @@ describe("FloorPlan", () => {
       expect(await screen.findByTestId("floor-plan-no-floors")).toBeTruthy();
       expect(screen.queryByTestId("floor-plan-view-toggle")).toBeNull();
       expect(screen.queryByTestId("floor-plan-toolbar")).toBeNull();
+      // #505: stations and printers can be added before any floor exists.
+      expect(screen.getByTestId("stations-panel")).toBeTruthy();
 
       await userEvent.click(screen.getByTestId("floor-plan-add-first-floor"));
       await userEvent.type(screen.getByTestId("floor-plan-add-floor-name"), "Ground Floor");
@@ -393,7 +395,9 @@ describe("FloorPlan", () => {
       expect(deleteButton.disabled).toBe(false);
 
       await userEvent.click(deleteButton);
-      await userEvent.type(await screen.findByTestId("confirm-reason"), "Created by mistake");
+      // No reason field: the delete endpoints never stored it (issue #561).
+      expect(await screen.findByTestId("confirm-reason-dialog")).toBeTruthy();
+      expect(screen.queryByTestId("confirm-reason")).toBeNull();
       await userEvent.click(screen.getByTestId("confirm-submit"));
 
       await waitFor(() =>
@@ -412,7 +416,9 @@ describe("FloorPlan", () => {
       const deleteButton = await screen.findByTestId("floor-plan-delete-floor-button");
 
       await userEvent.click(deleteButton);
-      await userEvent.type(await screen.findByTestId("confirm-reason"), "Created by mistake");
+      // No reason field: the delete endpoints never stored it (issue #561).
+      expect(await screen.findByTestId("confirm-reason-dialog")).toBeTruthy();
+      expect(screen.queryByTestId("confirm-reason")).toBeNull();
       await userEvent.click(screen.getByTestId("confirm-submit"));
 
       await screen.findByTestId("toast-error");
@@ -452,7 +458,9 @@ describe("FloorPlan", () => {
       await screen.findByTestId("floor-plan-list-row-t1");
 
       await userEvent.click(screen.getByTestId("floor-plan-list-delete-t1"));
-      await userEvent.type(await screen.findByTestId("confirm-reason"), "No longer needed");
+      // No reason field: the delete endpoints never stored it (issue #561).
+      expect(await screen.findByTestId("confirm-reason-dialog")).toBeTruthy();
+      expect(screen.queryByTestId("confirm-reason")).toBeNull();
       await userEvent.click(screen.getByTestId("confirm-submit"));
 
       await waitFor(() =>

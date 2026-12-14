@@ -20,6 +20,9 @@ import type { RoleView, StaffView } from "./(shell)/staff/staff-state";
 import { filenameFromContentDisposition, type ReportExport } from "./(shell)/reports/reports-state";
 import type { PaymentsResponse } from "./(shell)/reports/payments-state";
 import type { TopItemsResponse } from "./(shell)/reports/top-items-state";
+import { leaveIfSessionEnded, SESSION_ENDED_MESSAGE } from "@/lib/session-ended";
+import { fetchRetry } from "@/lib/fetch-retry";
+import { API_FAILED_MESSAGE, API_UNREACHABLE_MESSAGE } from "@/lib/api-messages";
 
 export class AdminApiError extends Error {
   constructor(
@@ -33,20 +36,25 @@ export class AdminApiError extends Error {
   }
 }
 
+// restiq-web#502: what owners read when a request fails without a backend message.
+export const ADMIN_API_UNREACHABLE_MESSAGE = API_UNREACHABLE_MESSAGE;
+export const ADMIN_API_FAILED_MESSAGE = API_FAILED_MESSAGE;
+
 export async function adminApi<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`/admin/api/${path}`, {
+    res = await fetchRetry(`/admin/api/${path}`, {
       ...init,
       headers: { "content-type": "application/json", ...init?.headers },
     });
   } catch {
-    throw new AdminApiError("The API could not be reached", 0);
+    throw new AdminApiError(ADMIN_API_UNREACHABLE_MESSAGE, 0);
   }
   const body: unknown = res.status === 204 ? null : await res.json().catch(() => null);
+  if (leaveIfSessionEnded(res, body, "/admin/login")) throw new AdminApiError(SESSION_ENDED_MESSAGE, 401, "unauthorized");
   if (!res.ok) {
     const error = (body as { error?: { code?: string; message?: string } & Record<string, unknown> } | null)?.error;
-    throw new AdminApiError(error?.message ?? "The request failed", res.status, error?.code, error);
+    throw new AdminApiError(error?.message ?? ADMIN_API_FAILED_MESSAGE, res.status, error?.code, error);
   }
   return body as T;
 }
@@ -93,9 +101,10 @@ export async function uploadMenuImport(file: File): Promise<MenuImportDraft> {
   try {
     res = await fetch("/admin/api/menu-import/upload", { method: "POST", body });
   } catch {
-    throw new AdminApiError("The API could not be reached", 0);
+    throw new AdminApiError(ADMIN_API_UNREACHABLE_MESSAGE, 0);
   }
   const payload: unknown = await res.json().catch(() => null);
+  if (leaveIfSessionEnded(res, payload, "/admin/login")) throw new AdminApiError(SESSION_ENDED_MESSAGE, 401, "unauthorized");
   if (!res.ok) {
     const error = (payload as { error?: { code?: string; message?: string } } | null)?.error;
     throw new AdminApiError(error?.message ?? "The upload failed", res.status, error?.code);
@@ -188,6 +197,8 @@ export interface CreateItemInput {
   name: string;
   shortName: string;
   vegMarker?: "veg" | "non_veg";
+  /** Max 300 chars; shown to guests on the QR menu. */
+  description?: string;
   stationId?: string;
   variants?: NewVariantInput[];
   modifierGroupIds?: string[];
@@ -205,6 +216,8 @@ export interface UpdateItemInput {
   /** null removes the photo (restiq-backend#142). */
   photoUrl?: string | null;
   vegMarker?: "veg" | "non_veg" | null;
+  /** null clears it. */
+  description?: string | null;
 }
 
 export function updateMenuItem(itemId: string, input: UpdateItemInput): Promise<ItemView> {
@@ -644,12 +657,14 @@ export function revokeStaffPin(staffId: string, reason: string): Promise<StaffVi
 async function fetchExport(path: string, fallbackFilename: string): Promise<ReportExport> {
   let res: Response;
   try {
-    res = await fetch(`/admin/api/${path}`);
+    res = await fetchRetry(`/admin/api/${path}`);
   } catch {
-    throw new AdminApiError("The API could not be reached", 0);
+    throw new AdminApiError(ADMIN_API_UNREACHABLE_MESSAGE, 0);
   }
+  if (leaveIfSessionEnded(res, null, "/admin/login")) throw new AdminApiError(SESSION_ENDED_MESSAGE, 401, "unauthorized");
   if (!res.ok) {
     const body: unknown = await res.json().catch(() => null);
+    if (leaveIfSessionEnded(res, body, "/admin/login")) throw new AdminApiError(SESSION_ENDED_MESSAGE, 401, "unauthorized");
     const error = (body as { error?: { code?: string; message?: string } } | null)?.error;
     throw new AdminApiError(error?.message ?? "The export failed", res.status, error?.code);
   }

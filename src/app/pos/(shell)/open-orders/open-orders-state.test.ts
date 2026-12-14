@@ -12,6 +12,7 @@ function order(overrides: Partial<OpenOrderEntry> = {}): OpenOrderEntry {
     status: "open",
     openedAt: new Date().toISOString(),
     itemCount: 0,
+    unsentCount: 0,
     totalMinor: 0,
     ...overrides,
   };

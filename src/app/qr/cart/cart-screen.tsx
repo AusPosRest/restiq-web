@@ -19,6 +19,7 @@
 // STATUS_ROUTE below).
 import { Minus, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
+import { Dialog } from "radix-ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { GuestApiError } from "../api-client";
@@ -58,7 +59,8 @@ const STATUS_ROUTE = "/qr/status";
 // confirmation can link straight to its bill.
 const CHECKOUT_ROUTE = "/qr/checkout";
 
-export function CartScreen({ myGuestId }: Readonly<{ myGuestId: string }>) {
+// tablePin: issue #508 - the PIN is shown once at start, so late joiners need it here too.
+export function CartScreen({ myGuestId, tablePin }: Readonly<{ myGuestId: string; tablePin?: string }>) {
   const poll = useCartPoll();
   const [placedOrder, setPlacedOrder] = useState<PlacedOrderView | null>(null);
   // The cart's currency at the moment of placing - the emptied cart that
@@ -74,6 +76,16 @@ export function CartScreen({ myGuestId }: Readonly<{ myGuestId: string }>) {
   // and the tap) - the ongoing cart poll would eventually reach the same
   // state, but there's no reason to wait for the next tick.
   const [sessionEndedByPlacement, setSessionEndedByPlacement] = useState(false);
+  // Issue #531: a poll that empties a cart which held this guest's lines means another guest sent it -
+  // unless the empty cart is this phone's own remove/decrement response. Only this guest's own lines
+  // count: nobody else can remove them, while another guest removing their own last line also empties the cart.
+  const [prevData, setPrevData] = useState(poll.data);
+  const [ownUpdate, setOwnUpdate] = useState<TableCartView | null>(null);
+  if (poll.data !== prevData) {
+    setPrevData(poll.data);
+    const hadMine = prevData?.guests.some((guest) => guest.guestId === myGuestId && guest.lines.length > 0);
+    if (hadMine && poll.data && isCartEmpty(poll.data) && poll.data !== ownUpdate) setPlacedElsewhere(true);
+  }
 
   if (placedOrder) return <PlacedConfirmation order={placedOrder} currency={placedCurrency} />;
   if (placedElsewhere) return <OrderPlacedElsewhere />;
@@ -87,8 +99,12 @@ export function CartScreen({ myGuestId }: Readonly<{ myGuestId: string }>) {
     <CartLoaded
       cart={poll.data}
       myGuestId={myGuestId}
+      tablePin={tablePin}
       stale={poll.stale}
-      onUpdate={poll.applyUpdate}
+      onUpdate={(next) => {
+        setOwnUpdate(next);
+        poll.applyUpdate(next);
+      }}
       onPlaced={(order) => {
         setPlacedCurrency(poll.data?.currency ?? "INR");
         setPlacedOrder(order);
@@ -118,6 +134,7 @@ function useMenuCurrency(enabled: boolean): string | null {
 function CartLoaded({
   cart,
   myGuestId,
+  tablePin,
   stale,
   onUpdate,
   onPlaced,
@@ -126,6 +143,7 @@ function CartLoaded({
 }: Readonly<{
   cart: TableCartView;
   myGuestId: string;
+  tablePin?: string;
   stale: boolean;
   onUpdate: (next: TableCartView) => void;
   onPlaced: (order: PlacedOrderView) => void;
@@ -136,6 +154,8 @@ function CartLoaded({
   const [actionError, setActionError] = useState<string | null>(null);
   const [placing, setPlacing] = useState(false);
   const [placeError, setPlaceError] = useState<string | null>(null);
+  // Issue #530: "Place order" sends the whole table's cart, so ask first when it holds someone else's items.
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   function runMutation(lineId: string, request: Promise<TableCartView>) {
     setActionError(null);
@@ -159,6 +179,7 @@ function CartLoaded({
   }
 
   async function handlePlaceOrder() {
+    setConfirmOpen(false);
     setPlaceError(null);
     setPlacing(true);
     try {
@@ -206,14 +227,31 @@ function CartLoaded({
   // Issue #403: an empty cart's currency is the backend's INR fallback - the menu knows the tenant's.
   const menuCurrency = useMenuCurrency(empty);
   const currency = empty ? (menuCurrency ?? cart.currency) : cart.currency;
+  const guestsWithLines = cart.guests.filter((guest) => guest.lines.length > 0);
+  const otherNames = guestsWithLines.filter((guest) => guest.guestId !== myGuestId).map((guest) => guest.guestName);
+  const mineHasLines = guestsWithLines.some((guest) => guest.guestId === myGuestId);
+  const forWhom = [...otherNames, ...(mineHasLines ? ["you"] : [])];
+  const forWhomText = forWhom.length > 1 ? `${forWhom.slice(0, -1).join(", ")} and ${forWhom[forWhom.length - 1]}` : forWhom.join("");
+  const itemCount = guestsWithLines.reduce((sum, guest) => sum + guest.lines.reduce((n, line) => n + line.quantity, 0), 0);
 
   return (
     <main data-testid="cart-screen" className="flex min-h-screen flex-1 flex-col px-6 pb-40 pt-8">
       {/* CU-22: a way back to the menu without the phone's back button. */}
-      <Link href={MENU_ROUTE} data-testid="cart-add-more" className="mb-3 self-start text-sm font-medium text-primary underline-offset-2 hover:underline">
-        ← Add more items
-      </Link>
+      <div className="mb-3 flex items-center justify-between gap-4">
+        <Link href={MENU_ROUTE} data-testid="cart-add-more" className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+          ← Add more items
+        </Link>
+        {/* Issue #509: status and the bill stay reachable after the one-time confirmation. */}
+        <Link href={STATUS_ROUTE} data-testid="guest-my-orders-link" className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+          My orders
+        </Link>
+      </div>
       <h1 className="font-headline text-2xl font-semibold text-foreground">{isKioskTab() ? "Your order" : "Your table's order"}</h1>
+      {tablePin && !isKioskTab() ? (
+        <p data-testid="cart-table-pin" className="mt-1 text-sm text-muted-foreground">
+          Table PIN <span className="font-semibold tracking-widest text-foreground">{tablePin}</span> - share it so others at your table can join
+        </p>
+      ) : null}
 
       {stale ? (
         <p data-testid="cart-stale-note" className="mt-2 text-xs text-muted-foreground">
@@ -270,12 +308,47 @@ function CartLoaded({
           data-testid="cart-place-order"
           disabled={empty || placing}
           aria-disabled={empty || placing}
-          onClick={handlePlaceOrder}
+          onClick={() => (otherNames.length > 0 ? setConfirmOpen(true) : void handlePlaceOrder())}
           className="mt-3 w-full rounded-xl bg-primary px-4 py-4 text-base font-semibold text-primary-foreground transition-opacity disabled:opacity-50"
         >
           {placing ? "Placing order…" : "Place order"}
         </button>
       </div>
+
+      <Dialog.Root open={confirmOpen} onOpenChange={setConfirmOpen}>
+        {/* No Portal: a portal would render outside the .qr-theme wrapper and lose the guest theme. */}
+        <>
+          <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60" />
+          <Dialog.Content
+            data-testid="cart-place-confirm"
+            className="fixed inset-x-4 top-1/2 z-50 mx-auto max-w-sm -translate-y-1/2 rounded-xl border border-border bg-background p-6 text-foreground shadow-xl"
+          >
+            <Dialog.Title className="font-headline text-lg font-semibold">
+              Send {itemCount} {itemCount === 1 ? "item" : "items"} for {forWhomText} to the kitchen?
+            </Dialog.Title>
+            <Dialog.Description className="mt-2 text-sm text-muted-foreground">This sends everyone&apos;s items, not just yours.</Dialog.Description>
+            <div className="mt-5 flex gap-3">
+              <Dialog.Close asChild>
+                <button
+                  type="button"
+                  data-testid="cart-place-confirm-cancel"
+                  className="min-h-11 flex-1 rounded-lg border border-border px-4 py-2.5 text-sm font-medium text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  Not yet
+                </button>
+              </Dialog.Close>
+              <button
+                type="button"
+                data-testid="cart-place-confirm-send"
+                onClick={() => void handlePlaceOrder()}
+                className="min-h-11 flex-1 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                Send order
+              </button>
+            </div>
+          </Dialog.Content>
+        </>
+      </Dialog.Root>
     </main>
   );
 }
@@ -356,8 +429,9 @@ function CartLineRow({
   onRemove: () => void;
 }>) {
   return (
-    <li data-testid={`cart-line-${line.id}`} className="flex items-center gap-3">
-      <div className="flex-1">
+    // #507: with 44px buttons an editable row has no room for the name beside them on a phone, so the name gets its own line.
+    <li data-testid={`cart-line-${line.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+      <div className={editable ? "basis-full" : "flex-1"}>
         <p className="text-sm font-medium text-foreground">
           {line.itemName}
           {line.variantName ? <span className="text-muted-foreground"> · {line.variantName}</span> : null}
@@ -376,7 +450,7 @@ function CartLineRow({
           </p>
         ) : null}
       </div>
-      <span data-testid={`cart-line-total-${line.id}`} className="text-sm font-semibold tabular-nums text-foreground">
+      <span data-testid={`cart-line-total-${line.id}`} className={`text-sm font-semibold tabular-nums text-foreground ${editable ? "mr-auto" : ""}`}>
         {formatMinor(line.lineTotalMinor, currency)}
       </span>
       {editable ? (
@@ -387,7 +461,7 @@ function CartLineRow({
             aria-label={`Decrease quantity of ${line.itemName}`}
             disabled={busy}
             onClick={onDecrement}
-            className="flex size-7 items-center justify-center rounded-md border border-border text-foreground hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-40"
+            className="flex size-11 items-center justify-center rounded-md border border-border text-foreground hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-40"
           >
             <Minus className="size-3.5" aria-hidden="true" />
           </button>
@@ -400,7 +474,7 @@ function CartLineRow({
             aria-label={`Increase quantity of ${line.itemName}`}
             disabled={busy}
             onClick={onIncrement}
-            className="flex size-7 items-center justify-center rounded-md border border-border text-foreground hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-40"
+            className="flex size-11 items-center justify-center rounded-md border border-border text-foreground hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-40"
           >
             <Plus className="size-3.5" aria-hidden="true" />
           </button>
@@ -410,7 +484,7 @@ function CartLineRow({
             aria-label={`Remove ${line.itemName}`}
             disabled={busy}
             onClick={onRemove}
-            className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-error-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-40"
+            className="ml-1.5 flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-error-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-40"
           >
             <Trash2 className="size-3.5" aria-hidden="true" />
           </button>

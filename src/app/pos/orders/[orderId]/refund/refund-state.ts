@@ -40,6 +40,7 @@
 // "mirrors, never replaces, the server gate" posture as
 // `order-taking-state.ts`'s `canSendToKitchen`.
 import { computeUnitTotalMinor, type OrderLineView } from "../order-taking-state";
+import { hasUpi } from "@/lib/money";
 import { TENDER_METHOD_LABEL, type BillTenderMethod, type BillTenderView, type BillView } from "../settle/bill-state";
 
 /** How the money goes back to the guest - the four choices the refund screen offers (restiq-web#353). */
@@ -49,8 +50,13 @@ export const REFUND_CHOICES: { value: RefundChoice; label: string }[] = [
   { value: "cash", label: "Cash" },
   { value: "card", label: "Card" },
   { value: "upi", label: "UPI" },
-  { value: "external", label: "External" },
+  { value: "external", label: "Other" },
 ];
+
+/** UPI is offered as a refund choice only where UPI exists. */
+export function refundChoices(currency: string): typeof REFUND_CHOICES {
+  return hasUpi(currency) ? REFUND_CHOICES : REFUND_CHOICES.filter((c) => c.value !== "upi");
+}
 
 function choiceFor(method: BillTenderMethod): RefundChoice {
   if (method.startsWith("card_")) return "card";
@@ -166,6 +172,8 @@ export interface CreateRefundInput {
   reason: string;
   /** Omitted entirely to mean "refund every line's full remaining quantity" - a whole-bill refund, not a separate code path (matches `RefundBillDto.lines`'s own optionality). */
   lines?: RefundLineInput[];
+  /** restiq-web#474 (restiq-backend#330): a custom (goodwill) amount, tax included, sent instead of `lines` - never both. */
+  amountMinor?: number;
   /** How the money went back; the server defaults it to the bill's main tender when omitted. */
   method?: BillTenderMethod;
 }
@@ -191,7 +199,7 @@ export interface CreditNoteView {
   /** How the money went back; null on a note issued before this was recorded (restiq-backend#221). */
   method: BillTenderMethod | null;
   createdAt: string;
-  /** Each line's amount is net of its share of the bill discount, so they add up to subtotalMinor. */
+  /** Each line's amount is net of its share of the bill discount, so they add up to subtotalMinor. Empty for a custom-amount refund (restiq-web#474). */
   lines: CreditNoteLineView[];
 }
 

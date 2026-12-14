@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  safeReturnTo,
   appendDigit,
+  appendEntryKey,
   digitsToMinor,
+  entryToMinor,
   formatMinor,
   validateCountedCash,
   validateMovementForm,
@@ -65,4 +68,50 @@ describe("validateCountedCash", () => {
     expect(validateCountedCash("")).toMatch(/count the cash/i);
     expect(validateCountedCash("0")).toBeNull();
   });
+});
+
+// restiq-web#370: the shift keypads read digits as whole rupees / dollars, with a decimal point for cents.
+describe("appendEntryKey / entryToMinor", () => {
+  const type = (keys: string) => [...keys].reduce((entry, key) => appendEntryKey(entry, key), "");
+
+  it("reads plain digits as whole currency units", () => {
+    expect(entryToMinor(type("1000"))).toBe(100000);
+    expect(entryToMinor(type("20000"))).toBe(2000000);
+    expect(entryToMinor("")).toBe(0);
+  });
+
+  it("takes cents after a decimal point, at most two", () => {
+    expect(entryToMinor(type("523.45"))).toBe(52345);
+    expect(entryToMinor(type("523.4"))).toBe(52340);
+    expect(entryToMinor(type("523."))).toBe(52300);
+    expect(entryToMinor(type(".05"))).toBe(5);
+    expect(type("1.239")).toBe("1.23");
+  });
+
+  it("keeps one decimal point, drops leading zeros and caps the whole part", () => {
+    expect(type("1..5")).toBe("1.5");
+    expect(type(".")).toBe("0.");
+    expect(type("007")).toBe("7");
+    expect(type("12345678")).toBe("1234567");
+    expect(type("1234567.89")).toBe("1234567.89");
+  });
+
+  it("a movement of zero is still refused", () => {
+    expect(validateMovementForm(type("0.00"), "Float top-up").amount).toBeTruthy();
+    expect(validateMovementForm(type("0.50"), "Float top-up").amount).toBeUndefined();
+  });
+});
+
+describe("safeReturnTo (restiq-web#470)", () => {
+  it("accepts same-site /pos/ paths, with a query", () => {
+    expect(safeReturnTo("/pos/orders/o1/settle")).toBe("/pos/orders/o1/settle");
+    expect(safeReturnTo("/pos/counter?x=1")).toBe("/pos/counter?x=1");
+  });
+
+  it.each([undefined, "", "/pos", "//evil.com", "/\\evil.com", "/pos/\\evil", "https://evil.com", "javascript:alert(1)", "/admin", "/pos/a b", "/pos/a\nb", ["/pos/x"]])(
+    "rejects %j",
+    (value) => {
+      expect(safeReturnTo(value)).toBeNull();
+    },
+  );
 });

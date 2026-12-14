@@ -99,7 +99,7 @@ function OutletTopItems({ outlet }: Readonly<{ outlet: OutletView }>) {
         </Button>
       </div>
 
-      <DateRangeFilter idPrefix="top-items" range={range} onChange={setRange} />
+      <DateRangeFilter idPrefix="top-items" range={range} timeZone={outlet.timezone} onChange={setRange} />
 
       {current === null && <Skeleton className="h-64" />}
       {current && !data && <LoadErrorPanel testId="top-items-load-error" message="Top items couldn't be loaded." onRetry={() => setAttempt((n) => n + 1)} />}

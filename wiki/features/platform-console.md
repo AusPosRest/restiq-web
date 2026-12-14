@@ -116,6 +116,7 @@ first 12 characters of the SHA-256 evidence hash with the full hash in the
   - Standard is recommended for one outlet and Enterprise for more.
   - Fixed fields lose their errors as you type.
   - The owner step starts from the primary contact.
+  - The success screen's main button opens the new tenant ("Open <name>", `/ops/tenants/<id>`). If the backend sends no tenant id, only "Go to Tenants" and "Onboard another tenant" show (#504).
 
 ## Integration points for later stories
 
@@ -160,3 +161,26 @@ first 12 characters of the SHA-256 evidence hash with the full hash in the
 - **Not built (by design):** photo upload (https URL only, until the item
   photo upload from #142 lands and the same regex can be shared), bulk CSV
   import into the directory, "which tenants imported this" counts.
+
+## Tenant Payments tab - what Stripe still needs (issue #441)
+
+The Stripe account card (`tenants/[id]/stripe-account-card.tsx`) shows the outstanding Stripe requirements as one collapsible line: total, how many are overdue and who they wait on. Opening it lists one row per title with a count (`groupRequirements` in `payments-state.ts`); a list of three rows or fewer starts open. Anything Stripe rejected is shown above the list so it is never hidden. Grouping is done in the web from the `requirements` array the API already returns.
+
+## Open as store - service mode (issue #449)
+
+An operator can open one restaurant's owner console for support, without the owner's password.
+
+- **Where:** **Open as store** in the tenants list (Service column, outline amber) and in the tenant page header (before Activate/Deactivate/Reactivate). Disabled for an inactive tenant. In the list the button stops click and Enter from reaching the row.
+- **Flow:** the confirm dialog asks for a reason (audited). On confirm the console opens a blank tab straight away (so popup blockers allow it), calls `POST tenants/:id/service-session { reason }` for a 60-second code, then POSTs the code in a hidden form to `/admin/auth/service` in that tab. The code is never put in a URL. On failure the blank tab closes and a toast explains (409: "This tenant is inactive. Reactivate it first.").
+- **Where the form goes:** `serviceHandoffUrl` uses `https://<slug>.<NEXT_PUBLIC_BASE_DOMAIN>/admin/auth/service` only when the slug and base domain are valid and this console is itself served on the base domain; otherwise (localhost, a dev host, no slug) the same-origin path.
+- **Ends:** after 1 hour, when the operator exits service mode in the owner tab, or when they sign out of the Platform Console (enforced by the API).
+
+- **Address that does not answer (issue #451):** before posting the code, the console probes the restaurant's address (`fetch` in `no-cors` mode, 4 s). If it cannot be reached (no DNS or certificate, as on dev unless the address is set up by hand), the code is posted to the console's own `/admin/auth/service` instead.
+
+## Small fixes (issue #553, 2026-12-12)
+
+- A failed Switch to Live/Test keeps the dialog open with the reason kept; a cleared Business details field shows "Required"; Card readers says "Add an outlet first" when there are no outlets and offers a simulated reader only on the Stripe sandbox (`view.mode === "test"`); the Devices table names types in words (`DEVICE_TYPE_LABELS`); the Generate code drawer's labels are linked to their selects; Agreements and Mail inbox errors use `status-critical` (the only status red in `.ops-theme`).
+- **Issue #558:** the new-tenant wizard's "Start over" asks "Discard the saved draft?" (Keep draft / Discard draft, `ConfirmReasonDialog` with `reasonRequired={false}`) and keeps the resume prompt with a toast if the delete fails; the Generate code drawer shows "Tenants could not be loaded" / "Outlets could not be loaded" with Retry, a disabled "Loading outlets..." while outlets load, and "This tenant has no outlets".
+- **Issue #570 - Sync Health:** a background poll that changed no rows moves "Updated ... ago" silently (no chip); a failed poll shows "Updating paused" with `sync-health-retry` until a later poll works. The age reads "Ns ago", then "N min ago", then "N h ago" (`formatAge` in `sync-health/format.ts`).
+- **Issue #570 - Stripe account card:** the Payments tab reloads its view when the console tab becomes visible again (back from "Continue on Stripe"), unless a save is in flight (`payments-tab.tsx`).
+- **Issue #570 - Failed syncs:** the replay dialogs, error panel, empty state and device revoke warning say "Failed syncs" and "Changes that were already applied are skipped, never applied twice."; the rejection text shows as a second line in the Reason cell (`dlq-row-<id>-reason-text`) instead of a hover title.

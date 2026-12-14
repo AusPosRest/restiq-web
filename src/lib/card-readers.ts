@@ -17,6 +17,8 @@ export interface CardReaderView {
   serialNumber: string | null;
   status: "online" | "offline" | "unknown";
   simulated: boolean;
+  /** Already taking another payment (restiq-web#469) - the till can't pick it. Optional: older APIs don't send it. */
+  busy?: boolean;
 }
 
 export interface ReaderPriceView {

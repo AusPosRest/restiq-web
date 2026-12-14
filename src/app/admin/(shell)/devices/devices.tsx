@@ -234,6 +234,7 @@ function DevicesEditor({ outletId, outletName, initial }: Readonly<{ outletId: s
         title={removeTarget ? `Remove ${removeTarget.label}?` : ""}
         description="It won't be able to sign in, print or take payments any more, and stays listed as Revoked for the audit trail. Anything linked to it goes back to serving the whole outlet."
         verb="Remove device"
+        placeholder="e.g. Tablet replaced"
         busy={removeBusy}
         onCancel={() => !removeBusy && setRemoveTarget(null)}
         onConfirm={(reason) => void handleConfirmRemove(reason)}

@@ -1,8 +1,10 @@
 // Issue #214: the kiosk chrome only exists on an enrolled kiosk tab, resets
-// the session after IDLE_MS of no activity, and "Start over" does it at once.
+// the session after IDLE_MS of no activity, and "Start over" does it at once
+// on an empty cart. Issue #555: a countdown warns first, Start over asks first.
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { IDLE_MS, KioskChrome, KioskFrame } from "./kiosk-chrome";
+import { HEARTBEAT_MS } from "../pos/device-heartbeat";
+import { IDLE_MS, KioskChrome, KioskFrame, WARN_MS } from "./kiosk-chrome";
 
 const replace = vi.fn();
 let pathname = "/qr/menu";
@@ -41,7 +43,14 @@ describe("KioskChrome", () => {
     expect(screen.queryByTestId("kiosk-chrome")).toBeNull();
   });
 
-  it("Start over ends the session and returns to the attract screen", async () => {
+  function stubCart(count: number) {
+    const cart = { sessionId: "s1", totalMinor: 500 * count, currency: "INR", guests: count ? [{ guestId: "g1", guestName: "A", subtotalMinor: 500 * count, lines: [{ quantity: count }] }] : [] };
+    vi.stubGlobal("fetch", vi.fn((url: string) => Promise.resolve(new Response(url === "/qr/api/cart" ? JSON.stringify(cart) : "{}", { status: 200 }))));
+  }
+  const ended = () => vi.mocked(fetch).mock.calls.some((call) => call[0] === "/qr/auth/kiosk/end");
+
+  it("Start over with an empty cart ends the session and returns to the attract screen at once", async () => {
+    stubCart(0);
     sessionStorage.setItem("device:enrolled", JSON.stringify(KIOSK));
     render(<KioskChrome />);
     const button = await screen.findByTestId("kiosk-start-over");
@@ -49,7 +58,35 @@ describe("KioskChrome", () => {
       button.click();
     });
     await act(async () => undefined);
-    expect(String(vi.mocked(fetch).mock.calls[0]?.[0])).toBe("/qr/auth/kiosk/end");
+    expect(screen.queryByTestId("kiosk-start-over-confirm")).toBeNull();
+    expect(ended()).toBe(true);
+    expect(replace).toHaveBeenCalledWith(HOME);
+  });
+
+  it("Start over with items in the cart asks first; Keep my order keeps it (#555)", async () => {
+    stubCart(2);
+    sessionStorage.setItem("device:enrolled", JSON.stringify(KIOSK));
+    render(<KioskChrome />);
+    await act(async () => {
+      (await screen.findByTestId("kiosk-start-over")).click();
+    });
+    expect(screen.getByTestId("kiosk-start-over-confirm").textContent).toContain("This clears the order.");
+    expect(ended()).toBe(false);
+
+    await act(async () => {
+      screen.getByTestId("kiosk-start-over-cancel").click();
+    });
+    expect(screen.queryByTestId("kiosk-start-over-confirm")).toBeNull();
+    expect(replace).not.toHaveBeenCalled();
+
+    await act(async () => {
+      screen.getByTestId("kiosk-start-over").click();
+    });
+    await act(async () => {
+      screen.getByTestId("kiosk-start-over-confirm-yes").click();
+    });
+    await act(async () => undefined);
+    expect(ended()).toBe(true);
     expect(replace).toHaveBeenCalledWith(HOME);
   });
 
@@ -63,7 +100,9 @@ describe("KioskChrome", () => {
     await act(async () => {
       vi.advanceTimersByTime(IDLE_MS - 1_000);
     });
-    window.dispatchEvent(new Event("pointerdown"));
+    await act(async () => {
+      window.dispatchEvent(new Event("pointerdown"));
+    });
     await act(async () => {
       vi.advanceTimersByTime(IDLE_MS - 1_000);
     });
@@ -71,6 +110,60 @@ describe("KioskChrome", () => {
 
     await act(async () => {
       vi.advanceTimersByTime(2_000);
+    });
+    await act(async () => undefined);
+    expect(replace).toHaveBeenCalledWith(HOME);
+  });
+
+  it("warns 15 s before the reset; Keep ordering cancels it and restarts the idle time (#555)", async () => {
+    vi.useFakeTimers();
+    sessionStorage.setItem("device:enrolled", JSON.stringify(KIOSK));
+    render(<KioskChrome />);
+    await act(async () => undefined);
+
+    expect(WARN_MS).toBe(15_000);
+    await act(async () => {
+      vi.advanceTimersByTime(75_000 - 1);
+    });
+    expect(screen.queryByTestId("kiosk-idle-warning")).toBeNull();
+    await act(async () => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(screen.getByTestId("kiosk-idle-warning").textContent).toContain("Still ordering?");
+    expect(screen.getByTestId("kiosk-idle-seconds").textContent).toContain("15 seconds");
+    await act(async () => {
+      vi.advanceTimersByTime(5_000);
+    });
+    expect(screen.getByTestId("kiosk-idle-seconds").textContent).toContain("10 seconds");
+
+    await act(async () => {
+      screen.getByTestId("kiosk-idle-continue").click();
+    });
+    expect(screen.queryByTestId("kiosk-idle-warning")).toBeNull();
+    // The full idle time starts again: no reset at the old 90 s mark.
+    await act(async () => {
+      vi.advanceTimersByTime(IDLE_MS - 1_000);
+    });
+    await act(async () => undefined);
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.getByTestId("kiosk-idle-warning")).toBeTruthy();
+  });
+
+  it("with no touch the warning shows at 75 s and the kiosk resets at 90 s (#555)", async () => {
+    vi.useFakeTimers();
+    sessionStorage.setItem("device:enrolled", JSON.stringify(KIOSK));
+    render(<KioskChrome />);
+    await act(async () => undefined);
+    await act(async () => {
+      vi.advanceTimersByTime(IDLE_MS - WARN_MS);
+    });
+    expect(screen.getByTestId("kiosk-idle-warning")).toBeTruthy();
+    await act(async () => {
+      vi.advanceTimersByTime(WARN_MS - 1_000);
+    });
+    expect(replace).not.toHaveBeenCalled();
+    await act(async () => {
+      vi.advanceTimersByTime(1_000);
     });
     await act(async () => undefined);
     expect(replace).toHaveBeenCalledWith(HOME);
@@ -108,5 +201,48 @@ describe("KioskChrome", () => {
     expect(screen.getByTestId("page")).toBeTruthy();
     expect(screen.queryByTestId("kiosk-device")).toBeNull();
     expect(screen.queryByTestId("kiosk-hardware")).toBeNull();
+  });
+});
+
+// Issue #389: an ordering screen on a kiosk tab reports in with the stored
+// device's ids; a normal guest never does, and a failed beat changes nothing.
+describe("KioskChrome heartbeat", () => {
+  const heartbeats = () => vi.mocked(fetch).mock.calls.filter((call) => call[0] === "/qr/auth/kiosk/heartbeat");
+
+  it("beats with the stored kiosk's outlet and device on an ordering screen, then on the interval", async () => {
+    vi.useFakeTimers();
+    sessionStorage.setItem("device:enrolled", JSON.stringify(KIOSK));
+    render(<KioskChrome />);
+    await act(async () => undefined);
+    expect(heartbeats()).toHaveLength(1);
+    expect(JSON.parse(String((heartbeats()[0] as [string, RequestInit])[1].body))).toEqual({ outletId: "out-1", deviceId: "dev-1" });
+    await act(async () => {
+      vi.advanceTimersByTime(HEARTBEAT_MS);
+    });
+    expect(heartbeats()).toHaveLength(2);
+  });
+
+  it("ignores a 404 mid-order - the guest keeps the screen", async () => {
+    sessionStorage.setItem("device:enrolled", JSON.stringify(KIOSK));
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify({ error: { code: "not_found", message: "No such outlet or kiosk" } }), { status: 404 }))));
+    render(<KioskChrome />);
+    await act(async () => undefined);
+    expect(heartbeats()).toHaveLength(1);
+    expect(screen.getByTestId("kiosk-chrome")).toBeTruthy();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("never beats for a normal QR guest", async () => {
+    render(<KioskFrame><p>menu</p></KioskFrame>);
+    await act(async () => undefined);
+    expect(heartbeats()).toHaveLength(0);
+  });
+
+  it("does not beat from the chrome on the attract screen (KioskStart does)", async () => {
+    sessionStorage.setItem("device:enrolled", JSON.stringify(KIOSK));
+    pathname = "/qr/kiosk/out-1";
+    render(<KioskChrome />);
+    await act(async () => undefined);
+    expect(heartbeats()).toHaveLength(0);
   });
 });

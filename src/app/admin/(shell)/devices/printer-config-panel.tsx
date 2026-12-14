@@ -7,6 +7,7 @@
 // see devices-state.ts's stationForPrinter and this spec's Design Notes on
 // why "status" means assignment, not connectivity.
 import { Printer as PrinterIcon } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { updatePrinter, updateStation } from "../../api";
 import { useToast } from "../toast";
@@ -35,6 +36,14 @@ export function PrinterConfigPanel({ outletId, printers, stations, onPrinterUpda
         <div data-testid="printers-empty" className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border/60 bg-card/50 px-8 py-12 text-center">
           <PrinterIcon className="size-8 text-muted-foreground" aria-hidden="true" />
           <p className="text-sm text-muted-foreground">No printers set up for this outlet yet.</p>
+          <p className="text-sm text-muted-foreground">Printers are added in Floor plan, under Kitchen Routing.</p>
+          <Link
+            href="/admin/floor-plan"
+            data-testid="printers-empty-floor-plan-link"
+            className="text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Go to Floor plan
+          </Link>
         </div>
       ) : (
         <ul className="flex flex-col gap-4">

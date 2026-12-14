@@ -48,6 +48,8 @@ export interface RawOpenOrderLine {
   quantity: number;
   unitPriceMinor: number;
   modifiers: { priceMinor: number }[];
+  /** restiq-web#473: false until the kitchen has the line; optional for an older backend. */
+  sentToKitchen?: boolean;
 }
 
 /** The real, verified wire shape of one entry in `GET /pos/v1/outlets/:outletId/orders`'s array response. */
@@ -82,6 +84,8 @@ export interface OpenOrderEntry {
   /** ISO timestamp - mirrors table-map-state.ts's TableOrderSummary.openedAt naming. */
   openedAt: string;
   itemCount: number;
+  /** restiq-web#473: items the kitchen doesn't have yet (0 when the backend doesn't say). */
+  unsentCount: number;
   totalMinor: number;
 }
 
@@ -100,6 +104,7 @@ export function toOpenOrderEntry(raw: RawOpenOrder): OpenOrderEntry {
     status: raw.status,
     openedAt: raw.createdAt,
     itemCount: raw.lines.reduce((sum, line) => sum + line.quantity, 0),
+    unsentCount: raw.lines.reduce((sum, line) => sum + (line.sentToKitchen === false ? line.quantity : 0), 0),
     totalMinor: raw.lines.reduce((sum, line) => sum + lineTotalMinor(line), 0),
   };
 }

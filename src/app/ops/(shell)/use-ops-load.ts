@@ -3,6 +3,8 @@
 // GET-and-render loader for console views: loading is derived (a result for
 // the current path + attempt hasn't landed yet), so no state is set
 // synchronously inside effects and every view gets retry for free.
+// A retry with data already on screen keeps that data (and loading false)
+// until the new answer lands; a failed refresh keeps the old data (#511).
 import { useEffect, useState } from "react";
 import { opsApi, OpsApiError } from "./api";
 
@@ -34,7 +36,9 @@ export function useOpsLoad<T>(path: string): OpsLoad<T> {
         if (!cancelled) setLanded({ path, attempt, value, failed: false, status: null });
       })
       .catch((error: unknown) => {
-        if (!cancelled) setLanded({ path, attempt, value: null, failed: true, status: error instanceof OpsApiError ? error.status : null });
+        if (cancelled) return;
+        const failure = { path, attempt, value: null, failed: true, status: error instanceof OpsApiError ? error.status : null };
+        setLanded((prev) => (prev !== null && prev.path === path && !prev.failed ? prev : failure));
       });
     return () => {
       cancelled = true;
@@ -42,11 +46,12 @@ export function useOpsLoad<T>(path: string): OpsLoad<T> {
   }, [path, attempt]);
 
   const current = landed !== null && landed.path === path && landed.attempt === attempt ? landed : null;
+  const data = landed !== null && landed.path === path && !landed.failed ? landed.value : null;
   return {
-    loading: current === null,
+    loading: current === null && data === null,
     failed: current?.failed ?? false,
     status: current?.status ?? null,
-    data: current && !current.failed ? current.value : null,
+    data,
     retry: () => setAttempt((n) => n + 1),
   };
 }

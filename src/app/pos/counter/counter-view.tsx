@@ -35,7 +35,12 @@
 // progress is remembered for this tab (counter-session.ts) so a reload
 // resumes it instead of orphaning it. An order emptied again can be
 // discarded.
-import { useEffect, useMemo, useState } from "react";
+//
+// restiq-web#469: no "Charge" button - the bill closes itself once what is
+// recorded covers it, as the direct result of a tender added or a card
+// payment succeeding here (finalizeIfCovered); a failed close, or a bill
+// covered some other way (a line removed, a reload), shows "Close bill".
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -58,8 +63,11 @@ import {
   type BillView,
   type PendingTender,
 } from "../api";
+import type { PaymentIntentView } from "@/lib/payment-intent";
 import { LoadErrorPanel, Skeleton } from "../data-states";
 import { usePosLoad } from "../use-pos-load";
+import { useMenuRefresh } from "../use-menu-refresh";
+import { useQueuedTaps } from "../use-queued-taps";
 import { ModifierSheet, type ModifierSheetConfirmValue } from "../orders/[orderId]/modifier-sheet";
 import { PosComboTile } from "../orders/[orderId]/pos-combo-tile";
 import { PosItemTile } from "../orders/[orderId]/pos-item-tile";
@@ -93,6 +101,7 @@ export function CounterView({
   currentStaffName,
 }: Readonly<{ outletId: string; currentStaffId: string; currentStaffName: string }>) {
   const menuLoad = usePosLoad<PosMenuView>("menu");
+  useMenuRefresh(menuLoad.refresh);
   const shiftOpen = useShiftOpen(outletId);
   // undefined = still checking this tab for an order in progress; null = none (a fresh, not-yet-created order).
   const [resumed, setResumed] = useState<OrderView | null | undefined>(undefined);
@@ -100,6 +109,10 @@ export function CounterView({
   const [round, setRound] = useState(0);
 
   const menu = menuLoad.data;
+  // Look up the resumed order once per staff member, when the menu first
+  // lands - not on every quiet menu refresh (restiq-web#374), which would
+  // re-key CounterLoaded and drop the order on screen.
+  const menuReady = menu !== null;
   useEffect(() => {
     if (!menu) return;
     let cancelled = false;
@@ -118,7 +131,8 @@ export function CounterView({
     return () => {
       cancelled = true;
     };
-  }, [menu, currentStaffId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [menuReady, currentStaffId]);
 
   if (menuLoad.failed) {
     return <LoadErrorPanel testId="counter-menu-error" message="Couldn't load the menu." onRetry={menuLoad.retry} />;
@@ -141,6 +155,7 @@ export function CounterView({
       currentStaffName={currentStaffName}
       shiftOpen={shiftOpen}
       onStartNextOrder={startNextOrder}
+      onMenuStale={menuLoad.refresh}
     />
   );
 }
@@ -153,6 +168,7 @@ function CounterLoaded({
   currentStaffName,
   shiftOpen,
   onStartNextOrder,
+  onMenuStale,
 }: Readonly<{
   outletId: string;
   menu: PosMenuView;
@@ -161,11 +177,15 @@ function CounterLoaded({
   currentStaffName: string;
   shiftOpen: boolean | null;
   onStartNextOrder: () => void;
+  onMenuStale: () => void;
 }>) {
   // null until the first item is rung up - opening the screen creates nothing (PE-16).
   const [order, setOrder] = useState<OrderView | null>(initialOrder);
   const [bill, setBill] = useState<BillView | null>(null);
   const [billError, setBillError] = useState(false);
+  // restiq-web#548: the order changed and its bill is still being re-read - nothing is tendered against the old total.
+  const [billUpdating, setBillUpdating] = useState(false);
+  const billRequest = useRef(0);
 
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -179,14 +199,26 @@ function CounterLoaded({
   const [finalizeError, setFinalizeError] = useState<string | null>(null);
   const [changeGiven, setChangeGiven] = useState(0);
   const [discarding, setDiscarding] = useState(false);
+  // Guards the automatic close against a second fire while one is in flight (restiq-web#469).
+  const finalizing = useRef(false);
+  const tenderSection = useRef<HTMLDivElement>(null);
 
   // Refreshes after add / quantity / remove / tender keep the counter on
   // screen (#269) - no loading shell for a refresh.
+  // Only the latest request counts, so an older reply landing late can't bring back an old total.
   function loadBill(orderId: string) {
+    const request = ++billRequest.current;
     setBillError(false);
+    setBillUpdating(true);
     fetchOrCreateBill(orderId)
-      .then(setBill)
-      .catch(() => setBillError(true));
+      .then((fresh) => {
+        if (request !== billRequest.current) return;
+        setBill(fresh);
+        setBillUpdating(false);
+      })
+      .catch(() => {
+        if (request === billRequest.current) setBillError(true);
+      });
   }
 
   // Card terminal (issue #188): a quiet re-read once the terminal approves -
@@ -196,7 +228,10 @@ function CounterLoaded({
     () => {
       if (!bill) return;
       getBill(bill.id)
-        .then(setBill)
+        .then((fresh) => {
+          setBill(fresh);
+          finalizeIfCovered(fresh, pendingTenders, []);
+        })
         .catch(() => undefined);
     },
     outletId,
@@ -242,12 +277,25 @@ function CounterLoaded({
   const itemsById = useMemo(() => new Map(menu.items.map((item) => [item.id, item])), [menu.items]);
   const activeCategory = sortedCategories.find((category) => category.id === effectiveCategoryId) ?? null;
 
+  // restiq-web#374: an add refused after the order was created still shows
+  // that order's bill (token + Discard), so the cart never sticks on "Loading
+  // the bill…" and the next tap goes into the same order. A sold-out refusal
+  // also re-reads the menu so the tile turns Sold out at once.
+  function handleAddError(error: unknown, createdOrderId: string | null, fallback: string) {
+    if (createdOrderId) loadBill(createdOrderId);
+    if (error instanceof PosApiError && error.code === "item_unavailable") onMenuStale();
+    setActionError(errorMessage(error, fallback));
+  }
+
   function submitLine(itemId: string, value: ModifierSheetConfirmValue, onSettled: () => void) {
     setAddingLine(true);
     setActionError(null);
+    // The id ensureOrder() resolved with - `order` in this closure is still null on the first tap.
+    let orderId: string | null = null;
     ensureOrder()
-      .then((current) =>
-        addOrderLine(
+      .then((current) => {
+        orderId = current.id;
+        return addOrderLine(
           current.id,
           {
             itemId,
@@ -257,13 +305,13 @@ function CounterLoaded({
             note: value.specialInstructions || undefined,
           },
           menu,
-        ),
-      )
+        );
+      })
       .then((updated) => {
         applyUpdate(updated);
         onSettled();
       })
-      .catch((error: unknown) => setActionError(errorMessage(error, "Couldn't add that item to the order.")))
+      .catch((error: unknown) => handleAddError(error, orderId, "Couldn't add that item to the order."))
       .finally(() => setAddingLine(false));
   }
 
@@ -272,30 +320,48 @@ function CounterLoaded({
     setAddingLine(true);
     setActionError(null);
     const comboId = activeCombo.id;
+    let orderId: string | null = null;
     ensureOrder()
-      .then((current) => addComboLine(current.id, { comboId, ...value }, menu))
+      .then((current) => {
+        orderId = current.id;
+        return addComboLine(current.id, { comboId, ...value }, menu);
+      })
       .then((updated) => {
         applyUpdate(updated);
         setActiveCombo(null);
       })
-      .catch((error: unknown) => setActionError(errorMessage(error, "Couldn't add that combo to the order.")))
+      .catch((error: unknown) => handleAddError(error, orderId, "Couldn't add that combo to the order."))
       .finally(() => setAddingLine(false));
   }
 
+  // restiq-web#473: a tap during a "+1" on the same line used to send the same stale quantity again.
+  const busy = addingLine || busyLineId !== null;
+  const queueTap = useQueuedTaps<PosMenuItemView>(!busy, actionError !== null, addPlainItem);
+
   function handleTapItem(item: PosMenuItemView) {
-    if (addingLine) return;
     if (itemNeedsModifierSheet(item)) {
-      setActiveItem(item);
+      if (!busy) {
+        setActionError(null); // #546: an older add error must not show inside the new sheet
+        setActiveItem(item);
+      }
       return;
     }
+    if (busy) {
+      queueTap(item);
+      return;
+    }
+    addPlainItem(item, 1);
+  }
+
+  function addPlainItem(item: PosMenuItemView, count: number) {
     // Same rule as table mode (restiq-web#63/#129): a repeat tap on a plain
     // item bumps its existing line instead of adding a duplicate.
     const existingLine = order?.lines.find((line) => line.itemId === item.id && line.variantId === null && line.modifiers.length === 0 && !line.note);
     if (existingLine) {
-      handleIncrement(existingLine);
+      handleIncrement(existingLine, count);
       return;
     }
-    submitLine(item.id, { variantId: null, modifierIds: [], quantity: 1, specialInstructions: "" }, () => undefined);
+    submitLine(item.id, { variantId: null, modifierIds: [], quantity: count, specialInstructions: "" }, () => undefined);
   }
 
   function handleConfirmModifiers(value: ModifierSheetConfirmValue) {
@@ -303,11 +369,11 @@ function CounterLoaded({
     submitLine(activeItem.id, value, () => setActiveItem(null));
   }
 
-  function handleIncrement(line: OrderLineView) {
+  function handleIncrement(line: OrderLineView, by = 1) {
     if (!order) return;
     setBusyLineId(line.id);
     setActionError(null);
-    updateOrderLineQuantity(order.id, line.id, line.quantity + 1, menu)
+    updateOrderLineQuantity(order.id, line.id, line.quantity + by, menu)
       .then(applyUpdate)
       .catch((error: unknown) => setActionError(errorMessage(error, "Couldn't update that line.")))
       .finally(() => setBusyLineId(null));
@@ -335,7 +401,13 @@ function CounterLoaded({
   }
 
   function handleAddTender(method: PostableTenderMethod, amountMinor: number, reference?: string) {
-    setPendingTenders((current) => [...current, { method, amountMinor, ...(reference ? { reference } : {}) }]);
+    const next = [...pendingTenders, { method, amountMinor, ...(reference ? { reference } : {}) }];
+    setPendingTenders(next);
+    if (bill) finalizeIfCovered(bill, next, terminal.intent ? [terminal.intent] : []);
+  }
+
+  function finalizeIfCovered(current: BillView, tenders: PendingTender[], activeIntents: PaymentIntentView[]) {
+    if (canFinalizeWithElectronic(current, billTotalMinor(current), tenders, activeIntents, menu.currency)) handleFinalize(current, tenders);
   }
 
   function handleRemoveTender(index: number) {
@@ -354,25 +426,29 @@ function CounterLoaded({
       });
   }
 
-  function handleFinalize() {
-    if (!bill || !order) return;
-    const change = cashChangeMinor(billTotalMinor(bill), bill, pendingTenders, menu.currency);
+  function handleFinalize(current: BillView | null = bill, tenders: PendingTender[] = pendingTenders) {
+    if (!current || !order || finalizing.current) return;
+    finalizing.current = true;
+    const change = cashChangeMinor(billTotalMinor(current), current, tenders, menu.currency);
     setFinalizeBusy(true);
     setFinalizeError(null);
     // restiq-web#361: no web pre-send. A successful finalize fires the unsent
     // lines to the kitchen in the same transaction (restiq-backend#210), so a
     // failed payment (e.g. shift_not_open) never leaves a ticket for an
     // unpaid order on the KDS.
-    finalizeBill(bill.id, { tenders: tendersForFinalize(billTotalMinor(bill), bill, pendingTenders) })
+    finalizeBill(current.id, { tenders: tendersForFinalize(billTotalMinor(current), current, tenders, menu.currency) })
       .then((finalised) => {
         setBill(finalised);
         // Paid: a reload now starts a fresh order rather than resuming this one.
         clearCounterOrderId(currentStaffId);
         setChangeGiven(change);
-        openDrawerForTenders(pendingTenders);
+        openDrawerForTenders(tenders);
       })
-      .catch((error: unknown) => setFinalizeError(errorMessage(error, "Couldn't finalise this bill.")))
-      .finally(() => setFinalizeBusy(false));
+      .catch((error: unknown) => setFinalizeError(errorMessage(error, "Couldn't close this bill.")))
+      .finally(() => {
+        finalizing.current = false;
+        setFinalizeBusy(false);
+      });
   }
 
   if (billError && order) {
@@ -384,6 +460,7 @@ function CounterLoaded({
   const remainingMinor = bill ? remainingToTenderMinor(totalMinor, bill, pendingTenders) : 0;
   const empty = !order || order.lines.length === 0;
   const intents = terminal.intent ? [terminal.intent] : [];
+  const itemCount = order ? order.lines.reduce((sum, line) => sum + line.quantity, 0) : 0;
 
   return (
     <div data-testid="counter-view" className="flex h-dvh flex-col overflow-hidden">
@@ -397,7 +474,7 @@ function CounterLoaded({
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search menu"
-              className="w-full rounded-lg border border-border bg-input py-2 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="max-md:min-h-10 w-full rounded-lg border border-border bg-input py-2 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </div>
         )}
@@ -413,12 +490,20 @@ function CounterLoaded({
             </span>
           )}
         </div>
+        {/* restiq-web#470: same Payments entry as the table map header. */}
+        <Link
+          href="/pos/payments"
+          data-testid="counter-payments-link"
+          className="inline-flex max-md:min-h-10 items-center whitespace-nowrap rounded-md border border-border px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+        >
+          Payments
+        </Link>
       </PosHeader>
 
       {actionError && (
         <div role="alert" data-testid="counter-action-error" className="mx-6 mt-4 rounded-lg border border-status-alert/40 bg-card px-4 py-3 text-sm text-status-alert">
           {actionError}{" "}
-          <button type="button" className="underline" onClick={() => setActionError(null)}>
+          <button type="button" className="inline-flex min-h-10 min-w-10 items-center justify-center underline" onClick={() => setActionError(null)}>
             Dismiss
           </button>
         </div>
@@ -444,7 +529,7 @@ function CounterLoaded({
                     setQuery("");
                   }}
                   title={category.name}
-                  className={`shrink-0 max-w-48 truncate rounded-md px-3 py-2 text-left text-sm font-semibold transition-colors lg:max-w-none lg:whitespace-normal lg:line-clamp-2 lg:[overflow-wrap:anywhere] ${
+                  className={`max-md:min-h-10 shrink-0 max-w-48 truncate rounded-md px-3 py-2 text-left text-sm font-semibold transition-colors lg:max-w-none lg:whitespace-normal lg:line-clamp-2 lg:[overflow-wrap:anywhere] ${
                     category.id === effectiveCategoryId ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground"
                   }`}
                 >
@@ -464,7 +549,11 @@ function CounterLoaded({
               ) : (
                 <div data-testid="item-grid" className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
                   {visibleCombos.map((combo) => (
-                    <PosComboTile key={combo.id} combo={combo} itemsById={itemsById} currency={menu.currency} onTap={() => !addingLine && setActiveCombo(combo)} />
+                    <PosComboTile key={combo.id} combo={combo} itemsById={itemsById} currency={menu.currency} onTap={() => {
+                    if (!(!addingLine)) return;
+                    setActionError(null);
+                    setActiveCombo(combo);
+                  }} />
                   ))}
                   {visibleItems.map((item) => (
                     <PosItemTile key={item.id} item={item} currency={menu.currency} onTap={() => item.available && handleTapItem(item)} />
@@ -488,6 +577,7 @@ function CounterLoaded({
           originLabel={orderOriginLabel(order)}
           layoutClassName="w-full border-b lg:w-80 lg:border-b-0 lg:border-r"
           busyLineId={busyLineId}
+          updating={billUpdating}
           onIncrement={readOnly ? undefined : handleIncrement}
           onDecrement={readOnly ? undefined : handleDecrement}
           onRemove={readOnly ? undefined : handleRemove}
@@ -496,9 +586,9 @@ function CounterLoaded({
 
         {!bill ? null : readOnly ? (
           <section data-testid="counter-settled-panel" className="flex w-full shrink-0 flex-col items-center justify-center gap-3 p-6 text-center lg:w-80">
-            <p className="font-headline text-xl font-semibold text-status-available">Order settled</p>
-            <p className="text-sm text-muted-foreground">
-              {bill.tenders.length} tender{bill.tenders.length === 1 ? "" : "s"} captured · no further changes are possible.
+            <p className="font-headline text-xl font-semibold text-status-available">Paid</p>
+            <p data-testid="paid-total" className="font-headline text-3xl font-bold tabular-nums text-foreground">
+              {formatMinor(bill.totalMinor, menu.currency)}
             </p>
             {changeGiven > 0 && (
               <p data-testid="counter-change-due" className="font-headline text-2xl font-bold tabular-nums text-foreground">
@@ -510,12 +600,12 @@ function CounterLoaded({
                 Start next order
               </Button>
               <Button asChild size="lg" variant="outline" data-testid="print-invoice-link">
-                <Link href={`/pos/bills/${bill.id}/invoice`}>Print invoice</Link>
+                <Link href={`/pos/bills/${bill.id}/invoice`}>Print receipt</Link>
               </Button>
             </div>
           </section>
         ) : (
-          <div className="flex w-full shrink-0 flex-col lg:w-80">
+          <div ref={tenderSection} data-testid="counter-tender-section" className="flex w-full shrink-0 flex-col lg:w-80">
             <div className="flex flex-col lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
               {terminal.intent ? (
                 <TerminalIntentPanel
@@ -539,10 +629,12 @@ function CounterLoaded({
                   onSendToTerminal={terminal.available ? terminal.send : undefined}
                   terminalBusy={terminal.busy}
                   readers={terminal.readers}
+                  readersLoading={terminal.readersLoading}
                   readerId={terminal.readerId}
                   onSelectReader={terminal.selectReader}
                   changeMinor={cashChangeMinor(totalMinor, bill, pendingTenders, menu.currency)}
                   cashLocked={shiftOpen === false}
+                  updating={billUpdating}
                 />
               )}
             </div>
@@ -563,21 +655,43 @@ function CounterLoaded({
                 </Button>
               )}
               <div className="flex gap-2">
-                <Button
-                  size="lg"
-                  className="flex-1"
-                  data-testid="finalize-bill"
-                  disabled={!canFinalizeWithElectronic(bill, totalMinor, pendingTenders, intents, menu.currency) || finalizeBusy}
-                  onClick={handleFinalize}
-                >
-                  {finalizeBusy ? "Charging…" : "Charge"}
-                </Button>
+                {finalizeBusy ? (
+                  <p role="status" data-testid="finalize-busy" className="flex flex-1 items-center text-sm font-semibold text-foreground">
+                    Closing bill…
+                  </p>
+                ) : (
+                  canFinalizeWithElectronic(bill, totalMinor, pendingTenders, intents, menu.currency) && (
+                    <Button size="lg" className="flex-1" data-testid="finalize-bill" disabled={billUpdating} onClick={() => handleFinalize()}>
+                      Close bill
+                    </Button>
+                  )
+                )}
                 <PrintBillButton billId={bill.id} label="Print bill" testId="print-bill" size="lg" />
               </div>
             </footer>
           </div>
         )}
       </div>
+
+      {/* restiq-web#559: below lg the bill and keypad sit under the whole menu, so a bar
+          pinned under the scrolling column (outside it, so it never covers a control)
+          shows the total and takes the cashier straight to paying. */}
+      {bill && order && !readOnly && order.lines.length > 0 && (
+        <div data-testid="counter-pay-bar" className="flex shrink-0 items-center justify-between gap-3 border-t border-border/60 bg-card px-4 py-3 lg:hidden">
+          <p className="text-sm text-muted-foreground">
+            {itemCount} item{itemCount === 1 ? "" : "s"}
+            <span className="ml-2 font-semibold tabular-nums text-foreground">{billUpdating ? "Updating total..." : formatMinor(totalMinor, menu.currency)}</span>
+          </p>
+          <Button
+            size="lg"
+            data-testid="counter-pay-bar-pay"
+            className="min-h-11"
+            onClick={() => tenderSection.current?.scrollIntoView({ behavior: "smooth", block: "end" })}
+          >
+            {billUpdating ? "Pay" : `Pay ${formatMinor(totalMinor, menu.currency)}`}
+          </Button>
+        </div>
+      )}
 
       {activeCombo && (
         <ComboPicker
@@ -586,13 +700,27 @@ function CounterLoaded({
           formatPrice={(minor) => formatPriceMinor(minor, menu.currency)}
           themeClass="pos-theme"
           busy={addingLine}
-          onCancel={() => setActiveCombo(null)}
+          error={actionError}
+          onCancel={() => {
+            setActiveCombo(null);
+            setActionError(null);
+          }}
           onConfirm={handleConfirmCombo}
         />
       )}
 
       {activeItem && (
-        <ModifierSheet item={activeItem} currency={menu.currency} busy={addingLine} onCancel={() => setActiveItem(null)} onConfirm={handleConfirmModifiers} />
+        <ModifierSheet
+          item={activeItem}
+          currency={menu.currency}
+          busy={addingLine}
+          error={actionError}
+          onCancel={() => {
+            setActiveItem(null);
+            setActionError(null);
+          }}
+          onConfirm={handleConfirmModifiers}
+        />
       )}
     </div>
   );

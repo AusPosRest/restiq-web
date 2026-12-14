@@ -14,3 +14,10 @@ export function formatClockSkew(seconds: number): string {
   const sign = seconds > 0 ? "+" : seconds < 0 ? "-" : "";
   return `${sign}${Math.abs(seconds)}s`;
 }
+
+/** "Updated ... ago" age of the snapshot: "42s ago", "5 min ago", "2 h ago". */
+export function formatAge(seconds: number): string {
+  if (seconds < 60) return `${seconds}s ago`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
+  return `${Math.floor(seconds / 3600)} h ago`;
+}

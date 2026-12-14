@@ -33,6 +33,22 @@ describe("StaffTable", () => {
     expect(screen.getByTestId("staff-pin-status-s2").textContent).toBe("No PIN");
   });
 
+  it("on a phone hides Email and moves the PIN status under the name so the actions fit (#572)", () => {
+    const { rerender } = render(<StaffTable staff={STAFF} roles={ROLES} busyStaffId={null} issuedPin={null} onRoleSelected={noop} onIssuePin={noop} onRevokeRequested={noop} onDismissIssuedPin={noop} />);
+    const emailCell = Array.from(screen.getByTestId("staff-row-s1").querySelectorAll("td")).find((td) => td.textContent === "priya@example.com");
+    expect(emailCell?.className).toContain("hidden");
+    expect(emailCell?.className).toContain("sm:table-cell");
+    expect(screen.getByTestId("staff-pin-status-s1").closest("td")?.className).toContain("hidden");
+    expect(screen.getByTestId("staff-pin-status-phone-s1").textContent).toBe("Active");
+    expect(screen.getByTestId("staff-pin-status-phone-s1").className).toContain("sm:hidden");
+    expect(screen.queryByTestId("staff-scroll-hint")).toBeNull();
+
+    // The Outlets column can still overflow a phone - then say the table scrolls.
+    const outlets = [{ id: "o1", name: "MG Road" }, { id: "o2", name: "Indiranagar" }];
+    rerender(<StaffTable staff={STAFF} roles={ROLES} outlets={outlets} busyStaffId={null} issuedPin={null} onRoleSelected={noop} onIssuePin={noop} onRevokeRequested={noop} onDismissIssuedPin={noop} />);
+    expect(screen.getByTestId("staff-scroll-hint").className).toContain("sm:hidden");
+  });
+
   it("shows an empty state with no staff rows", () => {
     render(<StaffTable staff={[]} roles={ROLES} busyStaffId={null} issuedPin={null} onRoleSelected={noop} onIssuePin={noop} onRevokeRequested={noop} onDismissIssuedPin={noop} />);
     expect(screen.getByTestId("staff-empty")).toBeTruthy();

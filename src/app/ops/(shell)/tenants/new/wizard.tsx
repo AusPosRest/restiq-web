@@ -8,10 +8,13 @@ import { AlertTriangle, Check, MailCheck } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { ConfirmReasonDialog } from "../../confirm-reason-dialog";
+import { useToast } from "../../toast";
 import { InviteLinkChip } from "../invite-link";
 import { BusinessStep, OutletsStep, OwnerInviteStep, SubscriptionStep, TaxStep } from "./steps";
 import { STEP_COUNT, STEPS, StepErrors, StepKey, TaxData, WizardData, dataFromDraft, normalizedTaxNumber, emptyWizardData, firstIncompleteStep, toSubmitPayload, validateStep, keepUnfixedErrors, prefillOwner } from "./wizard-state";
 import { DATE_LOCALE, formatDate, formatDateTime } from "@/lib/datetime";
+import { fetchRetry } from "@/lib/fetch-retry";
 
 const AUTOSAVE_DEBOUNCE_MS = 800;
 
@@ -19,7 +22,7 @@ type Phase =
   | { name: "loading" }
   | { name: "resume-prompt"; draftUpdatedAt: string; draftData: WizardData }
   | { name: "editing" }
-  | { name: "success"; tenantName: string; inviteEmail: string; inviteExpiresAt: string; inviteToken: string };
+  | { name: "success"; tenantId?: string; tenantName: string; inviteEmail: string; inviteExpiresAt: string; inviteToken: string };
 
 type DraftStatus = { state: "idle" } | { state: "saved"; at: string } | { state: "error" };
 
@@ -28,7 +31,7 @@ interface ApiError {
 }
 
 async function api(path: string, init?: RequestInit): Promise<Response> {
-  return fetch(`/ops/api/${path}`, { ...init, headers: { "content-type": "application/json", ...init?.headers } });
+  return fetchRetry(`/ops/api/${path}`, { ...init, headers: { "content-type": "application/json", ...init?.headers } });
 }
 
 function stepPayload(data: WizardData, step: number): object {
@@ -53,6 +56,9 @@ function taxNumberTakenMessage(tax: TaxData): string {
 }
 
 export function OnboardingWizard() {
+  const toast = useToast();
+  const [confirmStartOver, setConfirmStartOver] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
   const [phase, setPhase] = useState<Phase>({ name: "loading" });
   const [data, setData] = useState<WizardData>(emptyWizardData);
   const [step, setStep] = useState(1);
@@ -184,8 +190,18 @@ export function OnboardingWizard() {
     setPhase({ name: "editing" });
   }
 
-  function onStartOver(): void {
-    void api("tenants/draft", { method: "DELETE" }).catch(() => undefined);
+  async function onStartOver(): Promise<void> {
+    setDiscarding(true);
+    try {
+      const res = await api("tenants/draft", { method: "DELETE" });
+      if (!res.ok) throw new Error(`draft delete ${res.status}`);
+    } catch {
+      toast({ kind: "error", message: "The saved draft could not be discarded. Try again." });
+      return;
+    } finally {
+      setDiscarding(false);
+      setConfirmStartOver(false);
+    }
     setData(emptyWizardData());
     setStep(1);
     setPhase({ name: "editing" });
@@ -202,11 +218,13 @@ export function OnboardingWizard() {
       const res = await api("tenants", { method: "POST", body: JSON.stringify(toSubmitPayload(data)) });
       if (res.ok) {
         const body = (await res.json()) as {
-          tenant: { id: string; name: string; status: string };
+          // id is optional: an older backend may not return it (#504).
+          tenant: { id?: string; name: string; status: string };
           invite: { email: string; expiresAt: string; inviteToken: string };
         };
         setPhase({
           name: "success",
+          tenantId: body.tenant.id || undefined,
           tenantName: body.tenant.name,
           inviteEmail: body.invite.email,
           inviteExpiresAt: body.invite.expiresAt,
@@ -258,7 +276,12 @@ export function OnboardingWizard() {
           </div>
         </div>
         <div className="mt-10 flex items-center justify-center gap-4">
-          <Button asChild data-testid="onb-success-tenants-link">
+          {phase.tenantId && (
+            <Button asChild data-testid="wizard-open-tenant">
+              <Link href={`/ops/tenants/${encodeURIComponent(phase.tenantId)}`}>Open {phase.tenantName}</Link>
+            </Button>
+          )}
+          <Button asChild variant={phase.tenantId ? "outline" : "default"} data-testid="onb-success-tenants-link">
             <Link href="/ops/tenants">Go to Tenants</Link>
           </Button>
           <Button
@@ -291,10 +314,22 @@ export function OnboardingWizard() {
           <Button data-testid="onb-resume" onClick={onResume}>
             Resume draft
           </Button>
-          <Button variant="outline" data-testid="onb-start-over" onClick={onStartOver}>
+          <Button variant="outline" data-testid="onb-start-over" onClick={() => setConfirmStartOver(true)}>
             Start over
           </Button>
         </div>
+        <ConfirmReasonDialog
+          open={confirmStartOver}
+          title="Discard the saved draft?"
+          description="Everything filled in so far is deleted and the wizard starts again from step 1."
+          verb="Discard draft"
+          cancelLabel="Keep draft"
+          destructive
+          reasonRequired={false}
+          busy={discarding}
+          onCancel={() => setConfirmStartOver(false)}
+          onConfirm={() => void onStartOver()}
+        />
       </section>
     );
   }

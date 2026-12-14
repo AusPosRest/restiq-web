@@ -117,7 +117,21 @@ describe("ExpoScreen", () => {
     expect(screen.getByTestId("kds-expo-order-order-1-station-tandoor")).toBeTruthy();
     expect(screen.getByTestId("kds-expo-order-order-1-station-curry")).toBeTruthy();
     expect(screen.getByTestId("kds-expo-order-order-1-item-naan:").textContent).toContain("Garlic Naan");
+    // #549: item lines read from 1-2 metres away.
+    expect(screen.getByTestId("kds-expo-order-order-1-item-naan:").className).toContain("text-base");
     expect(screen.getByTestId("kds-expo-order-order-1-progress").textContent).toBe("1 of 2 ready");
+  });
+
+  // restiq-web#372: one sideways-scrolling row put the 8th order (and a Ready one) off-screen.
+  // jsdom has no layout, so this pins the classes that make the rail wrap like the Cook rail.
+  it("wraps order cards onto new rows and scrolls down, never sideways", async () => {
+    vi.stubGlobal("fetch", mockFetch(() => [twoStationOrder()]));
+    renderScreen();
+
+    await vi.waitFor(() => expect(screen.getByTestId("kds-expo-rail")).toBeTruthy());
+    const classes = screen.getByTestId("kds-expo-rail").className.split(/\s+/);
+    expect(classes).toEqual(expect.arrayContaining(["flex-wrap", "content-start", "md:overflow-y-auto"]));
+    expect(classes).not.toContain("overflow-x-auto");
   });
 
   it("renders the Waiting-On panel with exactly the not-yet-bumped items", async () => {
@@ -206,6 +220,6 @@ describe("ExpoScreen", () => {
     renderScreen();
 
     await vi.waitFor(() => expect(screen.getByTestId("kds-expo-empty")).toBeTruthy());
-    expect(screen.getByTestId("kds-tab-subtitle").textContent).toBe("Expo — orders by table; send out when every station is ready");
+    expect(screen.getByTestId("kds-tab-subtitle").textContent).toBe("Serve - orders by table; send out when every station is ready");
   });
 });

@@ -121,6 +121,17 @@ story. Backend counterpart: `restiq-backend/wiki/features/tenant-admin.md`.
   confirm step) calls `DELETE /admin/api/menu/items/:id`. The backend archives
   (`menu_items.archived_at`), so past bills keep the item; menu, POS, QR and
   kiosk reads skip archived items, and the name can be reused.
+- **Unsaved edits (issue #543):** closing the item drawer (dark overlay, Esc
+  or the X) after changing a field the Save button sends (name, kitchen ticket name,
+  category, veg mark, description; on a new item also price, portions and tags) asks "Discard your
+  changes?" with "Keep editing" / "Discard changes"; no question when nothing
+  changed or after a save. Allergens and modifier groups on an existing item
+  save on their own and say "Saved automatically". The same question comes up
+  when switching a Settings tab or the outlet with unsaved Outlet, Branding or
+  Tax Registration edits, and the browser's own "leave site?" warning shows on
+  reload or tab close. All in `src/app/admin/(shell)/unsaved-changes.tsx`
+  (`useUnsavedChanges`, `useConfirmLeave`, `DiscardChangesDialog`).
+- **Small fixes (issue #552):** a cleared or invalid import price puts the stored price back with "Enter a price" (`menu-import-row-<id>-price-error`); a failed "Mark as done" on the setup checklist says so (`admin-checklist-step-error`, inline - that page has no toast); the Settings tab row scrolls sideways on a phone; the menu list lost its drag handle (rows cannot be reordered yet); the Enrol device "Device Type" label is linked to its select.
 - **Multipart uploads through the proxy:** `src/app/admin/api/[...path]/route.ts`
   previously forced every non-GET request to `application/json` and read the
   body as text, which would have silently corrupted a binary file upload. It
@@ -301,6 +312,7 @@ device" stays in the header for both. Default tab: Devices. Test:
   path. A required-registration-number validation error
   (`tax-registration-number-required-error`) is separate and purely
   client-side, shown live as the field is edited.
+- **Format and rate checks (issue #545).** `validateTaxRegistration` blocks Save and shows the error under the field (`tax-registration-number-error`, `tax-gst-rate-error`): the number is always required, and when GST registered a GSTIN must be 15 letters/digits, an ABN 11 digits (spaces ignored), and a typed GST rate 0 to 100 (blank is allowed: the backend uses the standard rate); a 4xx save refusal with a server message shows that message under the form (`tax-registration-save-error`) instead of the generic toast.
 - **data-testid** on every interactive element (`tax-registration-number`,
   `tax-registration-legal-entity-name`, `tax-registration-tax-profile`,
   `tax-registration-fssai-license`, `tax-registration-composition-scheme`,
@@ -411,6 +423,8 @@ device" stays in the header for both. Default tab: Devices. Test:
     canvas/list/view-toggle, matching EXPERIENCE.md's empty-state formula
     exactly (icon, one sentence, one primary action) and the same shape as
     the pre-existing "No outlets yet" state above it in this file.
+    The Kitchen Routing panel (`stations-panel`) renders below it too, so
+    stations and printers can be added before any floor exists (#505).
   - **Add floor / Add table:** a toolbar (`floor-plan-toolbar`) sits above
     the canvas-or-list split, not inside either view, so both the pointer
     canvas and the accessibility list fallback get identical add affordances
@@ -475,6 +489,11 @@ device" stays in the header for both. Default tab: Devices. Test:
   - **Delete a table:** a trash button per list row
     (`floor-plan-list-delete-*`), confirmed via the same `ConfirmReasonDialog`
     pattern as floor delete, `DELETE`s `.../tables/:tableId`.
+  - **No reason on floor/table delete (issue #561):** both confirms pass
+    `reasonRequired={false}`, so no reason field shows and Delete is enabled
+    at once (the endpoints never stored it). Where a reason is kept (staff
+    role change/revoke, device remove) the field shows "Type a reason to
+    continue" while empty and a caller-specific `placeholder`.
   - **api.ts:** added `updateFloor`, `deleteFloor`, `deleteTable`; widened
     `UpdateTableInput` with `label`/`shape` - all additive, next to the
     existing floor-plan helpers.
@@ -559,7 +578,7 @@ device" stays in the header for both. Default tab: Devices. Test:
     "<outlet> - QR codes" while printing so the browser's Save as PDF names
     the file after the outlet. `qrSheetHtml`, `qrZipPngFilename`, `slug` and
     `QR_CARD_SIZE_MM` were removed; the per-table Download PNG stays.
-    `jszip` is no longer imported (still listed in package.json - remove it).
+    `jszip` is no longer imported and was removed from package.json in #390.
 
 ## CAP-6 - Devices & printers
 
@@ -617,6 +636,9 @@ device" stays in the header for both. Default tab: Devices. Test:
     exactly one station (`devices-state.ts#stationForPrinter`); zero or
     multiple such stations disables the selector with an inline note
     pointing to Floor Plan instead of silently no-oping.
+    With no printers, the empty state (`printers-empty`) says "Printers are
+    added in Floor plan, under Kitchen Routing." and links there
+    (`printers-empty-floor-plan-link`, `/admin/floor-plan`) (#505).
 - **data-testid** on every interactive element (`devices-generate-code`,
   `generate-code-type/submit/done/close`, `device-code-chip-*`,
   `devices-row-*`, `printer-row-*`, `printer-render-mode-*`,
@@ -852,7 +874,7 @@ device" stays in the header for both. Default tab: Devices. Test:
 
 - **Intent:** an owner browses every finalized bill for an outlet over a date
   range, sees a totals strip (count/subtotal/discount/tax/total/tendered/
-  refunded), and can export the same filtered range as a CSV.
+  round-off (#377: the bills' stored cash round-offs)/refunded), and can export the same filtered range as a CSV.
 - **Built:** `/admin/reports/payments` (`src/app/admin/(shell)/reports/
   payments/page.tsx` wraps `payments.tsx`), linked from a "Payments" card at
   the top of `/admin/reports` (`reports-payments-link`, above the report card
@@ -1429,3 +1451,20 @@ mocked-fetch component tests (`reports.test.tsx`,
 - **Agreement banner.** It shows on every console page until the current agreement version is signed.
 - **Dashboard.** Only **Sales today** is shown, because margin, labour and waste have no data source. "As of" uses the viewer's clock.
 - **Branding.** The logo is saved as a URL; the backend stores no uploaded files.
+
+## Service mode - an operator inside the console (issue #449)
+
+- **Getting in:** `POST /admin/auth/service` (public, form body `code`) swaps the Platform Console's handoff code for a 1-hour admin token via `POST /admin/v1/auth/service-session`, sets `admin_session` (same flags as sign-in, max-age at most 3600) and redirects to `/admin`. Any failure goes to `/admin/login?service=expired` with no cookie.
+- **The bar:** `admin/service-mode.tsx`. `AdminTenantProvider` loads `GET tenant` once per page and shares it; `ServiceModeBar` shows when `service` is set: restaurant, operator email, "Ends in N min" (refreshed every minute) and **Exit service mode**. Mounted in the shell layout (above sidebar and top bar) and on the setup checklist (`onboarding/page.tsx`), not on the public login, invite or reset pages. Hidden in print. Not pinned on scroll, so the sticky sidebar is untouched.
+- **Owner-only actions:** the agreement can be read but not signed (`agreement-owner-only`), card readers can't be ordered (`reader-order-owner-only`), and the "please sign" strip is hidden. The API refuses these and logout with 403 `service_mode_forbidden` anyway.
+- **Leaving:** the bar's button and the sidebar's (relabelled) Sign out post to `/admin/auth/logout`. For an `svc: true` token it skips the API logout (that would end the owner's sessions), clears the cookie and shows "Service mode ended. You can close this tab."
+
+- **Finishing setup later (issue #557):** until the restaurant is live, the Dashboard shows "Finish setting up (N of 5 done)" with **Continue setup** (`dashboard-setup-banner`, `dashboard/setup-banner.tsx`, one extra `GET checklist`), and every checklist step link carries `?from=setup` so Outlet details, Floor plan, Devices and Staff show **Back to setup** (`back-to-setup-link`, `(shell)/back-to-setup-link.tsx`).
+
+## Phone tables, quick date ranges, switches, plain words (issue #572)
+
+- **Staff on a phone:** below 640px Email and the POS PIN column step aside; the PIN status shows under the name (`staff-pin-status-phone-<id>`) and Reset PIN / Revoke access stack, so the actions fit at 390px. The "Swipe the table sideways" hint (`staff-scroll-hint`) shows only when the Outlets column appears (more than one outlet).
+- **Devices on a phone:** below 640px App Version and Last Seen step aside, with the same scroll hint (`devices-scroll-hint`).
+- **Reports date range:** Payments and Top items have **Today**, **Yesterday**, **Last 7 days** (counts today) and **This month** buttons (`report-range-today`, `-yesterday`, `-7d`, `-month`) above the From/To inputs. They set both dates in the outlet's time zone (`quickRange` in `reports/date-range-filter.tsx`).
+- **Switches:** the menu "Available" switch and the Capabilities switch keep their small track but the button is at least 44px tall, and the state is in words: "Available" / "Sold out" under the menu switch (`item-86-state-<id>`), "On" / "Off" beside the capability switch (`capability-state-<key>`).
+- **Plain words:** a tax number already on file elsewhere says "Already registered to another business"; the checklist step reads "Add your staff"; the menu import button reads "Add to menu".

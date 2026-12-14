@@ -40,6 +40,10 @@
 // carries the (null) keys. closeShift()'s response is typed separately
 // (ClosedShift) precisely because that's the one call where those fields are
 // real, non-null values.
+import { leaveIfSessionEnded, SESSION_ENDED_MESSAGE } from "@/lib/session-ended";
+import { fetchRetry } from "@/lib/fetch-retry";
+import { API_FAILED_MESSAGE, API_UNREACHABLE_MESSAGE } from "@/lib/api-messages";
+
 export class PosApiError extends Error {
   constructor(
     message: string,
@@ -53,17 +57,18 @@ export class PosApiError extends Error {
 export async function posApi<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`/pos/api/${path}`, {
+    res = await fetchRetry(`/pos/api/${path}`, {
       ...init,
       headers: { "content-type": "application/json", ...init?.headers },
     });
   } catch {
-    throw new PosApiError("The API could not be reached", 0);
+    throw new PosApiError(API_UNREACHABLE_MESSAGE, 0);
   }
   const body: unknown = res.status === 204 ? null : await res.json().catch(() => null);
+  if (leaveIfSessionEnded(res, body, "/pos/login")) throw new PosApiError(SESSION_ENDED_MESSAGE, 401, "unauthorized");
   if (!res.ok) {
     const error = (body as { error?: { code?: string; message?: string } } | null)?.error;
-    throw new PosApiError(error?.message ?? "The request failed", res.status, error?.code);
+    throw new PosApiError(error?.message ?? API_FAILED_MESSAGE, res.status, error?.code);
   }
   return body as T;
 }
@@ -344,6 +349,19 @@ export interface PaymentMethodTotal {
   amountMinor: number;
 }
 
+/** A card payment that succeeded after its bill was already paid (restiq-web#386). */
+export interface RefundDueEntry {
+  id: string;
+  billId: string;
+  billNumber: number | null;
+  orderId: string;
+  tableLabel: string | null;
+  tokenNumber: number | null;
+  method: string;
+  amountMinor: number;
+  flaggedAt: string;
+}
+
 export interface PaymentHistoryView {
   outletId: string;
   /** YYYY-MM-DD in the outlet's timezone. */
@@ -354,6 +372,8 @@ export interface PaymentHistoryView {
   count: number;
   byMethod: PaymentMethodTotal[];
   payments: PaymentHistoryEntry[];
+  /** Last 7 days, newest first; absent on an older API. */
+  refundsDue?: RefundDueEntry[];
 }
 
 // --- CAP-7 Bill & Settle (story 8, issue #53 web / #59 backend). See
@@ -393,9 +413,11 @@ export function getBill(billId: string): Promise<BillView> {
 /**
  * Submits every pending discount + tender together (`FinalizeBillDto`) -
  * the real backend has no separate discount/tender endpoints, see
- * bill-state.ts's file header. Rejected (400 `tender_mismatch`) if the
- * tenders don't exactly sum to the total - `canFinalizeBill()` already keeps
- * the button disabled in that case, this is the server-side backstop.
+ * bill-state.ts's file header. Rejected (400 `tender_mismatch`) unless the
+ * tenders sum to the total, or to the total with the cash share rounded per
+ * market (restiq-backend#241, stored as `roundOffMinor`) -
+ * `canFinalizeWithElectronic()` already keeps the button disabled otherwise,
+ * this is the server-side backstop.
  */
 export function finalizeBill(billId: string, input: FinalizeBillInput): Promise<BillView> {
   return posApi<BillView>(`bills/${billId}/finalize`, { method: "POST", body: JSON.stringify(input) });
@@ -458,6 +480,9 @@ export interface InvoiceTenderView {
   amountMinor: number;
   /** An external tender's reference / bill number (restiq-backend#146). */
   reference?: string | null;
+  /** restiq-backend#241: cash handed over and the change given back - null unless recorded. Optional for older APIs and print-job snapshots. */
+  tenderedMinor?: number | null;
+  changeMinor?: number | null;
   createdAt: string;
 }
 
@@ -496,6 +521,8 @@ export interface InvoiceView {
   taxBreakdown: InvoiceTaxBreakdownView[];
   taxMinor: number;
   totalMinor: number;
+  /** restiq-backend#241: the cash round-off stored at finalize; amount paid is totalMinor + this. Null when none, absent from older APIs and print-job snapshots. */
+  roundOffMinor?: number | null;
   pricesIncludeTax: boolean;
   tenders: InvoiceTenderView[];
   creditNotes: InvoiceCreditNoteView[];
@@ -604,6 +631,15 @@ export function listPendingPaymentIntents(outletId: string): Promise<PaymentInte
   return posApi<PaymentIntentView[]>(`outlets/${encodeURIComponent(outletId)}/payment-intents${deviceQuery()}`);
 }
 
+/**
+ * POST payment-intents/:id/refund-due (restiq-web#468, restiq-backend#329) - gives a late-captured card payment
+ * (PaymentHistoryView.refundsDue) back to the guest. Same manager PIN + reason as a bill refund. 401
+ * invalid_credentials (wrong PIN), 403 forbidden, 404 not_found, 409 not_refund_due, 502 refund_failed.
+ */
+export function refundDuePayment(intentId: string, input: { managerPin: string; reason: string }): Promise<{ id: string; billId: string; amountMinor: number; refunded: true }> {
+  return posApi(`payment-intents/${encodeURIComponent(intentId)}/refund-due`, { method: "POST", body: JSON.stringify(input) });
+}
+
 /** `success`/`failure` drive the simulated terminal, and on a sandbox Stripe reader present an approving/declining test card (404 with a live key). */
 export function simulatePaymentIntent(intentId: string, outcome: "success" | "failure"): Promise<PaymentIntentView> {
   return posApi<PaymentIntentView>(`payment-intents/${encodeURIComponent(intentId)}/simulate`, { method: "POST", body: JSON.stringify({ outcome }) });
@@ -616,4 +652,40 @@ export type { CardReaderView };
 
 export function listCardReaders(outletId: string): Promise<{ readers: CardReaderView[] }> {
   return posApi<{ readers: CardReaderView[] }>(`outlets/${encodeURIComponent(outletId)}/card-readers`);
+}
+
+// --- Offline hub (HUB-BUILD-PLAN H6, restiq-web#437). Only the shop's local hub
+// serves these; the cloud answers 404, which callers read as "not on a hub".
+export interface HubStatus {
+  online: boolean;
+  lastSyncAt: string | null;
+  outboxDepth: number;
+  mustSyncBefore: string | null;
+  locked: boolean;
+  lockReason: "offline_limit" | "revoked" | null;
+  rejections: number;
+  orphans: number;
+}
+
+export interface HubRejection {
+  opId: string;
+  type: string;
+  code: string;
+  message: string;
+  at: string;
+  source: "cloud" | "orphan";
+}
+
+/** null = not on a hub: the web's API route answers 204 for the cloud's missing hub/status (restiq-web#466). */
+export function getHubStatus(): Promise<HubStatus | null> {
+  return posApi<HubStatus | null>("hub/status");
+}
+
+/** Gated on `settle_bills` by the hub (D-7): a 403 means this staff member may not see Sync issues. */
+export function listHubRejections(): Promise<{ items: HubRejection[] }> {
+  return posApi<{ items: HubRejection[] }>("hub/rejections");
+}
+
+export function acknowledgeHubRejection(opId: string): Promise<null> {
+  return posApi<null>(`hub/rejections/${encodeURIComponent(opId)}/acknowledge`, { method: "POST" });
 }

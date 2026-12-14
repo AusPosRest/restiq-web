@@ -206,3 +206,23 @@ the record even if a provider refund fails (exception filed).
 **Decision:** deploy the Next app as a Cloudflare Worker with `@opennextjs/cloudflare`, routed on `dailypos.shop/*` and `*.dailypos.shop/*`. Cloudflare's edge certificate covers the wildcard and DNS stays where it is. `api.dailypos.shop` is excluded with a script-less route. No incremental cache (R2/KV): every page reads live data.
 **Alternatives considered:** Vercel with Vercel nameservers (moves DNS); Vercel behind the Cloudflare proxy (Vercel can't issue the wildcard origin certificate that Full (strict) needs).
 **Consequences:** `src/proxy.ts` runs as OpenNext's Node.js middleware, which OpenNext flags as experimental. `NEXT_PUBLIC_*` values come from the committed `.env.production`; `PROXY_SHARED_SECRET` is a Wrangler secret. `vercel.json` stays for now.
+
+## ADR-016 - 2026-12-11 - Retry failed reads in the browser; stay on Workers Free until customers (#486)
+
+**Context:** On the Workers Free plan (10 ms CPU per request) Cloudflare kills some
+requests, which leaves a Worker instance broken; about 1 request in 5 then fails
+until the instance is recycled. No config or code change removes a plan limit:
+the `no_handle_cross_request_promise_resolution` flag only turned the fast error
+into a hang (tested on dev, not kept).
+**Decision:** The owner keeps the Free plan until real customers are onboarded.
+Until then every read (`GET`) made through the request helpers is sent again up to
+three times on a network failure or a 500/502/503/504 (`fetchRetry` in
+`src/lib/fetch-retry.ts`). Writes are sent once: a repeat could add a line or take a
+payment twice, and the web app cannot tell whether a failed write reached the API.
+The retry is in the browser, not in the proxy routes, because a retry inside the
+same broken Worker instance fails again.
+**Consequences:** Read failures drop from about 1 in 5 to almost none, at the cost
+of extra requests against the Free plan's 100,000 a day. Failed writes and failed
+full-page loads still surface. Moving to Workers Paid before go-live is required;
+the retry can stay as cover for ordinary network blips.
+

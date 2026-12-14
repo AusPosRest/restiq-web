@@ -9,6 +9,7 @@
 // picked - see menu-state.ts's canAddToCart for the exact gate.
 import { useEffect, useState } from "react";
 import { Textarea } from "@/components/ui/textarea";
+import { VegMarker } from "@/components/veg-marker";
 import { useRouter } from "next/navigation";
 import { CartPill } from "../../cart-pill";
 import { SessionEndedView } from "../../session-ended-view";
@@ -18,6 +19,7 @@ import {
   emptyModifierSelection,
   formatPriceMinor,
   initialLetterTile,
+  isGroupSatisfied,
   modifierGroupBadgeLabel,
   resolveSelectedModifiers,
   resolveUnitPriceMinor,
@@ -26,6 +28,7 @@ import {
   type ModifierSelection,
 } from "../menu-state";
 import { useCartSummary } from "../../cart-summary";
+import { fetchRetry } from "@/lib/fetch-retry";
 
 interface ApiErrorBody {
   error?: { code?: string; message?: string };
@@ -51,7 +54,7 @@ export function ItemDetailView({ itemId }: Readonly<{ itemId: string }>) {
     (async () => {
       let response: Response;
       try {
-        response = await fetch(`/qr/api/menu/items/${itemId}`, { cache: "no-store" });
+        response = await fetchRetry(`/qr/api/menu/items/${itemId}`, { cache: "no-store" });
       } catch {
         if (active) setState({ kind: "error", message: "Couldn't reach the restaurant - check your connection and try again" });
         return;
@@ -151,6 +154,12 @@ export function ItemDetailView({ itemId }: Readonly<{ itemId: string }>) {
   const modifiers = resolveSelectedModifiers(item, selection);
   const unitTotalMinor = price ? computeUnitTotalMinor(price.priceMinor, modifiers) : null;
   const canConfirm = !adding && canAddToCart(item, selection, variantId);
+  // Issue #571: say which required choice is still missing (first one only).
+  const missingChoice = !item.available
+    ? undefined
+    : item.variants.length > 0 && variantId === null
+      ? "Portion"
+      : item.modifierGroups.find((group) => !isGroupSatisfied(group, selection[group.id] ?? []))?.name;
 
   return (
     <main data-testid="qr-item-detail" className="relative flex min-h-screen flex-1 flex-col pb-36">
@@ -167,7 +176,7 @@ export function ItemDetailView({ itemId }: Readonly<{ itemId: string }>) {
         data-testid="qr-item-detail-close"
         aria-label="Close"
         onClick={() => router.push(menuHref)}
-        className="absolute right-4 top-4 flex size-9 items-center justify-center rounded-full bg-background/80 text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+        className="absolute right-4 top-4 flex size-11 items-center justify-center rounded-full bg-background/80 text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
       >
         ✕
       </button>
@@ -175,11 +184,19 @@ export function ItemDetailView({ itemId }: Readonly<{ itemId: string }>) {
       <div className="flex flex-col gap-6 px-5 pt-5">
         <div>
           <div className="flex items-start justify-between gap-3">
-            <h1 className="font-headline text-xl font-semibold text-foreground">{item.name}</h1>
+            <h1 className="flex items-center gap-2 font-headline text-xl font-semibold text-foreground">
+              <VegMarker marker={item.vegMarker} data-testid="qr-item-detail-veg" />
+              {item.name}
+            </h1>
             {price && (
               <span className="shrink-0 text-lg font-semibold tabular-nums text-foreground">{formatPriceMinor(price.priceMinor, price.currency)}</span>
             )}
           </div>
+          {item.description && (
+            <p data-testid="qr-item-detail-description" className="mt-2 text-sm text-muted-foreground">
+              {item.description}
+            </p>
+          )}
           {!item.available && (
             <p data-testid="qr-item-detail-unavailable" className="mt-2 text-sm font-medium text-muted-foreground">
               Unavailable today
@@ -281,6 +298,11 @@ export function ItemDetailView({ itemId }: Readonly<{ itemId: string }>) {
             {addError}
           </p>
         )}
+        {missingChoice && (
+          <p data-testid="qr-item-detail-missing-choice" className="mb-2 text-sm text-muted-foreground">
+            Choose {missingChoice} to continue
+          </p>
+        )}
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2 rounded-lg border border-border px-2 py-1">
             <button
@@ -289,7 +311,7 @@ export function ItemDetailView({ itemId }: Readonly<{ itemId: string }>) {
               aria-label="Decrease quantity"
               disabled={adding || quantity <= 1}
               onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-              className="size-9 rounded-md text-lg font-semibold text-foreground disabled:opacity-40"
+              className="size-11 rounded-md text-lg font-semibold text-foreground disabled:opacity-40"
             >
               −
             </button>
@@ -302,7 +324,7 @@ export function ItemDetailView({ itemId }: Readonly<{ itemId: string }>) {
               aria-label="Increase quantity"
               disabled={adding}
               onClick={() => setQuantity((q) => q + 1)}
-              className="size-9 rounded-md text-lg font-semibold text-foreground"
+              className="size-11 rounded-md text-lg font-semibold text-foreground"
             >
               +
             </button>

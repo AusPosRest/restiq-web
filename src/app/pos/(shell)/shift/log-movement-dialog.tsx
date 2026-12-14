@@ -11,7 +11,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { AmountKeypad } from "./amount-keypad";
 import type { CashMovementType } from "../../api";
-import { appendDigit, digitsToMinor, validateMovementForm } from "./shift-state";
+import { appendEntryKey, entryToMinor, validateMovementForm } from "./shift-state";
 
 export interface LogMovementDialogProps {
   open: boolean;
@@ -30,7 +30,14 @@ function DialogBody({ busy, error, onCancel, onSubmit, currency }: Readonly<LogM
   const [type, setType] = useState<CashMovementType>("paid_out");
   const [digits, setDigits] = useState("");
   const [reason, setReason] = useState("");
+  // restiq-web#551: no red errors on open - only after a field is touched or a submit is tried.
+  const [touched, setTouched] = useState({ amount: false, reason: false });
+  const [submitted, setSubmitted] = useState(false);
   const errors = validateMovementForm(digits, reason);
+  // The amount comes first: once the reason box has been left, a missing amount is said too, so the greyed-out button is explained.
+  const showAmountError = (touched.amount || touched.reason || submitted) && errors.amount;
+  const showReasonError = (touched.reason || submitted) && errors.reason;
+  const touchAmount = () => setTouched((current) => ({ ...current, amount: true }));
   const canSubmit = Object.keys(errors).length === 0 && !busy;
 
   return (
@@ -39,7 +46,7 @@ function DialogBody({ busy, error, onCancel, onSubmit, currency }: Readonly<LogM
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60" />
         <Dialog.Content
           data-testid="log-movement-dialog"
-          className="pos-theme fixed left-1/2 top-1/2 z-50 w-full max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border/60 bg-popover p-6 text-foreground shadow-xl"
+          className="pos-theme fixed left-1/2 top-1/2 z-50 w-full max-w-md -translate-x-1/2 -translate-y-1/2 max-h-[calc(100dvh-1rem)] overflow-y-auto rounded-lg border border-border/60 bg-popover p-6 text-foreground shadow-xl"
         >
           <Dialog.Title className="font-headline text-lg font-semibold">Log a cash movement</Dialog.Title>
           <Dialog.Description className="mt-1 text-sm text-muted-foreground">
@@ -50,7 +57,8 @@ function DialogBody({ busy, error, onCancel, onSubmit, currency }: Readonly<LogM
             className="mt-4 space-y-4"
             onSubmit={(event) => {
               event.preventDefault();
-              if (canSubmit) onSubmit(type, digitsToMinor(digits), reason.trim());
+              setSubmitted(true);
+              if (canSubmit) onSubmit(type, entryToMinor(digits), reason.trim());
             }}
           >
             <fieldset className="flex justify-center gap-4 text-sm" data-testid="movement-type">
@@ -75,12 +83,25 @@ function DialogBody({ busy, error, onCancel, onSubmit, currency }: Readonly<LogM
                 digits={digits}
                 currency={currency}
                 disabled={busy}
-                onDigit={(digit) => setDigits((current) => appendDigit(current, digit))}
-                onBackspace={() => setDigits((current) => current.slice(0, -1))}
-                onClear={() => setDigits("")}
+                onDigit={(digit) => {
+                  touchAmount();
+                  setDigits((current) => appendEntryKey(current, digit));
+                }}
+                onDecimal={() => {
+                  touchAmount();
+                  setDigits((current) => appendEntryKey(current, "."));
+                }}
+                onBackspace={() => {
+                  touchAmount();
+                  setDigits((current) => current.slice(0, -1));
+                }}
+                onClear={() => {
+                  touchAmount();
+                  setDigits("");
+                }}
               />
             </div>
-            {errors.amount && (
+            {showAmountError && (
               <p data-testid="movement-amount-error" className="text-center text-xs text-status-alert">
                 {errors.amount}
               </p>
@@ -98,9 +119,10 @@ function DialogBody({ busy, error, onCancel, onSubmit, currency }: Readonly<LogM
                 maxLength={500}
                 placeholder="e.g. Change for the bank"
                 onChange={(event) => setReason(event.target.value)}
+                onBlur={() => setTouched((current) => ({ ...current, reason: true }))}
                 className="w-full resize-none rounded-lg border border-border bg-input px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
-              {errors.reason && (
+              {showReasonError && (
                 <p data-testid="movement-reason-error" className="mt-1 text-xs text-status-alert">
                   {errors.reason}
                 </p>

@@ -5,12 +5,12 @@
 // reused components behaving as before) rather than re-testing modifier-
 // sheet/tender-keypad/bill-summary internals already covered by story 4/8's
 // own suites.
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CounterView } from "./counter-view";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/pos/counter", useSearchParams: () => new URLSearchParams() }));
 import type { BillView } from "../orders/[orderId]/settle/bill-state";
 import type { PaymentIntentView } from "@/lib/payment-intent";
 import type { PosMenuView, RawOrder } from "../orders/[orderId]/order-taking-state";
@@ -74,7 +74,7 @@ function bill(orderId: string, overrides: Partial<BillView> = {}): BillView {
   };
 }
 
-function stubFetch(handlers: Partial<Record<string, (init?: RequestInit) => Response>>) {
+function stubFetch(handlers: Partial<Record<string, (init?: RequestInit) => Response | Promise<Response>>>) {
   const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     const method = init?.method ?? "GET";
@@ -127,8 +127,9 @@ describe("CounterView - no shift open (restiq-web#341)", () => {
     });
     render(<CounterView outletId={OUTLET_ID} currentStaffId={CURRENT_STAFF_ID} currentStaffName="Priya" />);
 
+    await userEvent.click(await screen.findByTestId("tender-method-cash"));
     await screen.findByTestId("tender-shift-required");
-    expect(screen.getByTestId("tender-open-shift").getAttribute("href")).toBe("/pos/shift");
+    expect(screen.getByTestId("tender-open-shift").getAttribute("href")).toBe("/pos/shift?returnTo=%2Fpos%2Fcounter");
     expect(screen.getByTestId("tender-fill-remaining")).toHaveProperty("disabled", true);
   });
 });
@@ -141,6 +142,7 @@ describe("CounterView - starting a counter order (restiq-web#343)", () => {
     await screen.findByTestId("counter-view");
     expect(screen.getByTestId("counter-new-order").textContent).toBe("New order");
     expect(screen.getByTestId("counter-cashier").textContent).toContain("Priya");
+    expect(screen.getByTestId("counter-payments-link").getAttribute("href")).toBe("/pos/payments");
     expect(screen.getByTestId("counter-empty-cart")).toBeTruthy();
     expect(fetchMock.mock.calls.some(([url, init]) => String(url).includes("counter-orders") && init?.method === "POST")).toBe(false);
   });
@@ -226,7 +228,7 @@ describe("CounterView - starting a counter order (restiq-web#343)", () => {
 });
 
 describe("CounterView - ring up and settle in one continuous flow", () => {
-  it("rings up an item and settles the bill without navigating away from /pos/counter", async () => {
+  it("rings up an item, takes the exact cash, closes the bill by itself and starts the next order - all on /pos/counter", async () => {
     const user = userEvent.setup();
     let currentBill = bill("order-47");
 
@@ -280,20 +282,27 @@ describe("CounterView - ring up and settle in one continuous flow", () => {
     expect(screen.getByTestId("bill-line-line-1").textContent).toContain("Butter Naan");
     expect(screen.getByTestId("bill-line-line-1").textContent).not.toContain("item-naan");
 
-    // Print bill (issues #160, #224): next to Charge while the bill is still
+    // Print bill (issues #160, #224): in the pay column while the bill is still
     // open; a button that sends to the printer, not a link to the invoice page.
     const printBill = screen.getByTestId("print-bill");
     expect(printBill.textContent).toBe("Print bill");
     expect(printBill.getAttribute("href")).toBeNull();
 
-    // Settle right here, no navigation to a /settle route.
+    // Pay right here, no navigation to a /settle route. restiq-web#469: no
+    // method preselected, and the exact-cash tap closes the bill by itself.
+    expect(screen.queryByTestId("tender-fill-remaining")).toBeNull();
+    await user.click(screen.getByTestId("tender-method-cash"));
+    expect(screen.getByTestId("tender-fill-remaining").textContent).toBe("Take ₹63.00 cash");
     await user.click(screen.getByTestId("tender-fill-remaining"));
-    await waitFor(() => expect(screen.getByTestId("finalize-bill")).toHaveProperty("disabled", false));
 
-    await user.click(screen.getByTestId("finalize-bill"));
-
-    await screen.findByTestId("counter-settled-panel");
-    // restiq-web#361: the web never sends to the kitchen itself on Charge - a
+    const paid = await screen.findByTestId("counter-settled-panel");
+    expect(paid.textContent).toContain("Paid");
+    expect(screen.getByTestId("paid-total").textContent).toBe("₹63.00");
+    expect(fetchMock.mock.calls.filter(([input]) => String(input).endsWith("/bills/bill-order-47/finalize"))).toHaveLength(1);
+    // restiq-web#377: the cash goes up with what was handed over.
+    const finalizeCall = fetchMock.mock.calls.find(([input]) => String(input).endsWith("/bills/bill-order-47/finalize"));
+    expect(JSON.parse(String(finalizeCall![1]?.body)).tenders).toEqual([{ method: "cash", amountMinor: 6300, tenderedMinor: 6300 }]);
+    // restiq-web#361: the web never sends to the kitchen itself on closing the bill - a
     // successful finalize fires the ticket server-side.
     expect(sentToKitchen(fetchMock)).toBe(false);
     expect(screen.getByTestId("token-badge-number").textContent).toBe("#47");
@@ -301,9 +310,15 @@ describe("CounterView - ring up and settle in one continuous flow", () => {
     expect(screen.queryByTestId("tender-keypad")).toBeNull();
     expect(screen.queryByTestId("item-grid")).toBeNull();
     expect(screen.getByTestId("print-invoice-link").getAttribute("href")).toBe("/pos/bills/bill-order-47/invoice");
+    expect(screen.getByTestId("print-invoice-link").textContent).toBe("Print receipt");
+
+    // Paid -> Start next order: a fresh, empty counter (restiq-web#469).
+    await user.click(screen.getByTestId("counter-start-next-order"));
+    await screen.findByTestId("counter-new-order");
+    expect(screen.getByTestId("counter-empty-cart")).toBeTruthy();
   });
 
-  it("does not send to the kitchen when finalize fails; shows the error and keeps the cart (restiq-web#361)", async () => {
+  it("does not send to the kitchen when the automatic close fails; shows the error, Close bill and keeps the cart (restiq-web#361, #469)", async () => {
     const user = userEvent.setup();
     resumeOrder47();
     const fetchMock = stubFetch({
@@ -315,12 +330,13 @@ describe("CounterView - ring up and settle in one continuous flow", () => {
     });
     render(<CounterView outletId={OUTLET_ID} currentStaffId={CURRENT_STAFF_ID} currentStaffName="Priya" />);
 
-    await user.click(await screen.findByTestId("tender-fill-remaining"));
-    await waitFor(() => expect(screen.getByTestId("finalize-bill")).toHaveProperty("disabled", false));
-    await user.click(screen.getByTestId("finalize-bill"));
+    await user.click(await screen.findByTestId("tender-method-cash"));
+    await user.click(screen.getByTestId("tender-fill-remaining"));
 
     const error = await screen.findByTestId("finalize-error");
     expect(error.textContent).toContain("Open a shift");
+    expect(screen.getByTestId("finalize-bill").textContent).toBe("Close bill");
+    expect(fetchMock.mock.calls.filter(([input]) => String(input).endsWith("/finalize"))).toHaveLength(1);
     expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith("/finalize"))).toBe(true);
     expect(sentToKitchen(fetchMock)).toBe(false);
     // The cart survives so the cashier can fix the problem and charge again.
@@ -371,6 +387,40 @@ describe("CounterView - ring up and settle in one continuous flow", () => {
     expect(screen.getByTestId("bill-line-line-1")).toBeTruthy();
   });
 
+  it("can't take cash against the old total while the bill re-reads after an add (restiq-web#548)", async () => {
+    const user = userEvent.setup();
+    resumeOrder47();
+    let billRequests = 0;
+    let releaseBill: () => void = () => undefined;
+    stubFetch({
+      "GET menu": () => jsonResponse(MENU),
+      "GET orders/order-47": () => jsonResponse(counterOrder({ lines: [NAAN_LINE] })),
+      "POST orders/order-47/bill": () => {
+        billRequests += 1;
+        if (billRequests === 1) return jsonResponse(bill("order-47", { subtotalMinor: 6000, totalMinor: 6300 }), 201);
+        return new Promise<Response>((resolve) => {
+          releaseBill = () => resolve(jsonResponse(bill("order-47", { subtotalMinor: 12000, totalMinor: 12600 }), 201));
+        });
+      },
+      "PATCH orders/order-47/lines/line-1": () => jsonResponse(counterOrder({ lines: [{ ...NAAN_LINE, quantity: 2 }] })),
+    });
+
+    render(<CounterView outletId={OUTLET_ID} currentStaffId={CURRENT_STAFF_ID} currentStaffName="Priya" />);
+    await user.click(await screen.findByTestId("tender-method-cash"));
+    expect(screen.getByTestId("tender-fill-remaining").textContent).toBe("Take ₹63.00 cash");
+
+    await user.click(screen.getByTestId("item-tile-item-naan"));
+    await waitFor(() => expect(billRequests).toBe(2));
+    expect(screen.getByTestId("tender-fill-remaining")).toHaveProperty("disabled", true);
+    expect(screen.getByTestId("tender-fill-remaining").textContent).toBe("Updating total...");
+    expect(screen.getByTestId("tender-remaining").textContent).toBe("Updating total...");
+    expect(screen.getByTestId("bill-grand-total").textContent).toBe("Updating total...");
+
+    act(() => releaseBill());
+    await waitFor(() => expect(screen.getByTestId("tender-fill-remaining").textContent).toBe("Take ₹126.00 cash"));
+    expect(screen.getByTestId("tender-fill-remaining")).toHaveProperty("disabled", false);
+  });
+
   it("bumps the existing line's quantity on a repeat tap instead of adding a duplicate line (#129)", async () => {
     const user = userEvent.setup();
     let posts = 0;
@@ -416,6 +466,36 @@ describe("CounterView - ring up and settle in one continuous flow", () => {
     expect(screen.getByTestId("bill-line-line-1").textContent).toContain("2");
   });
 
+  it("keeps taps made during a quantity change and sends them once it lands - five fast taps make five (restiq-web#473)", async () => {
+    const user = userEvent.setup();
+    const quantities: number[] = [];
+    let releasePatch: () => void = () => undefined;
+    stubFetch({
+      "GET menu": () => jsonResponse(MENU),
+      [`POST outlets/${OUTLET_ID}/counter-orders`]: () => jsonResponse(counterOrder(), 201),
+      "POST orders/order-47/bill": () => jsonResponse(bill("order-47"), 201),
+      "POST orders/order-47/lines": () => jsonResponse(counterOrder({ lines: [NAAN_LINE] })),
+      "PATCH orders/order-47/lines/line-1": (init) => {
+        const { quantity } = JSON.parse(String(init?.body)) as { quantity: number };
+        quantities.push(quantity);
+        const response = jsonResponse(counterOrder({ lines: [{ ...NAAN_LINE, quantity }] }));
+        // The first quantity change hangs on the network while the cashier keeps tapping.
+        return quantities.length === 1 ? new Promise<Response>((resolve) => (releasePatch = () => resolve(response))) : response;
+      },
+    });
+
+    render(<CounterView outletId={OUTLET_ID} currentStaffId={CURRENT_STAFF_ID} currentStaffName="Priya" />);
+    await screen.findByTestId("counter-view");
+    await user.click(screen.getByTestId("item-tile-item-naan"));
+    await waitFor(() => expect(screen.getByTestId("bill-line-line-1")).toBeTruthy());
+
+    for (let i = 0; i < 4; i += 1) await user.click(screen.getByTestId("item-tile-item-naan"));
+    act(() => releasePatch());
+
+    await waitFor(() => expect(quantities).toEqual([2, 5]));
+    await waitFor(() => expect(screen.getByTestId("bill-line-line-1").textContent).toContain("5"));
+  });
+
   it("Start next order after settling goes back to a fresh screen; the next token comes with its first item", async () => {
     const user = userEvent.setup();
     resumeOrder47();
@@ -449,7 +529,7 @@ describe("CounterView - ring up and settle in one continuous flow", () => {
 });
 
 describe("CounterView - card terminal (issue #188)", () => {
-  it("charges through the terminal: approval lands the server-written tender and Charge finalises with no cashier tender", async () => {
+  it("takes the card through the terminal: approval lands the server-written tender and the bill closes itself with no cashier tender", async () => {
     const user = userEvent.setup();
     const rungUp = counterOrder({
       lines: [
@@ -507,21 +587,130 @@ describe("CounterView - card terminal (issue #188)", () => {
 
     await screen.findByTestId("tender-remaining");
     expect(screen.getByTestId("tender-remaining").textContent).toBe("₹63.00");
-    expect(screen.getByTestId("finalize-bill").hasAttribute("disabled")).toBe(true);
+    expect(screen.queryByTestId("finalize-bill")).toBeNull();
 
     await user.click(screen.getByTestId("tender-method-card_terminal"));
+    expect(screen.getByTestId("tender-fill-remaining").textContent).toBe("Send ₹63.00 to card terminal");
     await user.click(screen.getByTestId("tender-fill-remaining"));
 
-    const panel = await screen.findByTestId("intent-panel");
-    await waitFor(() => expect(panel.getAttribute("data-phase")).toBe("paid"));
-    await user.click(screen.getByTestId("intent-dismiss"));
+    const paid = await screen.findByTestId("counter-settled-panel");
+    expect(paid.textContent).toContain("Paid");
+  });
+});
 
-    expect(screen.getByTestId("tender-captured-server-tender-c1").textContent).toContain("Card terminal");
-    expect(screen.getByTestId("tender-remaining").textContent).toBe("₹0.00");
-    await waitFor(() => expect(screen.getByTestId("finalize-bill").hasAttribute("disabled")).toBe(false));
+describe("CounterView - a card payment still waiting on a reader (restiq-web#468)", () => {
+  it("shows the waiting panel with Cancel straight away when the order is reopened", async () => {
+    const openBill = bill("order-47", { subtotalMinor: 6000, taxMinor: 300, totalMinor: 6300 });
+    const onReader: PaymentIntentView = {
+      id: "pi-r1",
+      billId: openBill.id,
+      shareGuestId: null,
+      rail: "card_terminal",
+      provider: "stripe",
+      amountMinor: 6300,
+      currency: "INR",
+      status: "pending",
+      failureReason: null,
+      providerRef: "pi_123",
+      client: {},
+      createdAt: "2026-08-25T09:02:00.000Z",
+      expiresAt: "2099-01-01T00:00:00.000Z",
+      succeededAt: null,
+      tenderId: null,
+      readerId: "rdr-1",
+      readerLabel: "Counter 1",
+    };
+    stubFetch({
+      "GET menu": () => jsonResponse(MENU),
+      "GET orders/order-47": () => jsonResponse(counterOrder({ lines: [NAAN_LINE] })),
+      "POST orders/order-47/bill": () => jsonResponse(openBill, 201),
+      [`GET bills/${openBill.id}/intents/active`]: () => jsonResponse({ intent: onReader }),
+      "GET payment-intents/pi-r1": () => jsonResponse(onReader),
+    });
+    resumeOrder47();
+    render(<CounterView outletId={OUTLET_ID} currentStaffId={CURRENT_STAFF_ID} currentStaffName="Priya" />);
 
-    await user.click(screen.getByTestId("finalize-bill"));
-    await screen.findByTestId("counter-settled-panel");
-    expect(screen.getByTestId("counter-settled-panel").textContent).toContain("1 tender captured");
+    expect((await screen.findByTestId("intent-panel")).getAttribute("data-phase")).toBe("showing");
+    expect(screen.getByTestId("intent-reader-waiting").textContent).toBe("Tap, insert or swipe on Counter 1");
+    expect(screen.getByTestId("intent-cancel")).toBeTruthy();
+    expect(screen.queryByTestId("tender-keypad")).toBeNull();
+  });
+});
+
+describe("CounterView - an item sold out since the menu loaded (restiq-web#374)", () => {
+  const DAL = { ...MENU.items[0], id: "item-dal", name: "Dal Makhani", shortName: "Dal Makhani", priceMinor: 22000 };
+  const FRESH_MENU: PosMenuView = { ...MENU, items: [MENU.items[0], DAL] };
+  const NAAN_SOLD_OUT: PosMenuView = { ...MENU, items: [{ ...MENU.items[0], available: false }, DAL] };
+
+  it("shows the empty order with Discard instead of sticking on the bill, marks the tile sold out, and adds the next item to the same order", async () => {
+    const user = userEvent.setup();
+    let menuReads = 0;
+    const fetchMock = stubFetch({
+      "GET menu": () => jsonResponse(menuReads++ === 0 ? FRESH_MENU : NAAN_SOLD_OUT),
+      [`POST outlets/${OUTLET_ID}/counter-orders`]: () => jsonResponse(counterOrder(), 201),
+      "POST orders/order-47/bill": () => jsonResponse(bill("order-47"), 201),
+      "POST orders/order-47/lines": (init) => {
+        const body = JSON.parse(String(init?.body)) as { itemId: string };
+        if (body.itemId === "item-naan") {
+          return jsonResponse({ error: { code: "item_unavailable", message: "This item is currently unavailable" } }, 400);
+        }
+        return jsonResponse(counterOrder({ lines: [{ ...NAAN_LINE, id: "line-dal", itemId: "item-dal", unitPriceMinor: 22000 }] }), 201);
+      },
+    });
+    render(<CounterView outletId={OUTLET_ID} currentStaffId={CURRENT_STAFF_ID} currentStaffName="Priya" />);
+    await screen.findByTestId("counter-view");
+
+    await user.click(screen.getByTestId("item-tile-item-naan"));
+    await waitFor(() => expect(screen.getByTestId("counter-action-error").textContent).toContain("This item is currently unavailable"));
+    await screen.findByTestId("counter-discard-order");
+    expect(screen.queryByText("Loading the bill…")).toBeNull();
+    expect(screen.getByTestId("token-badge-number").textContent).toBe("#47");
+    await screen.findByTestId("item-tile-unavailable-item-naan");
+    expect(menuReads).toBe(2);
+
+    await user.click(screen.getByTestId("item-tile-item-dal"));
+    await waitFor(() => expect(screen.getByTestId("bill-line-line-dal")).toBeTruthy());
+    const counterOrderPosts = fetchMock.mock.calls.filter(([url, init]) => String(url).includes("counter-orders") && init?.method === "POST");
+    expect(counterOrderPosts).toHaveLength(1);
+    // A menu refresh must not re-run the resumed-order lookup (it would drop the order in progress).
+    expect(fetchMock.mock.calls.some(([url, init]) => (init?.method ?? "GET") === "GET" && String(url).endsWith("/orders/order-47"))).toBe(false);
+    expect(sessionStorage.getItem(`pos:counter-order:${CURRENT_STAFF_ID}`)).toBe("order-47");
+  });
+});
+
+describe("CounterView - pinned pay bar below lg (restiq-web#559)", () => {
+  it("shows the item count and total once the order has items, and Pay scrolls to the bill and tender section", async () => {
+    const user = userEvent.setup();
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    resumeOrder47();
+    stubFetch({
+      "GET menu": () => jsonResponse(MENU),
+      "GET orders/order-47": () => jsonResponse(counterOrder({ lines: [{ ...NAAN_LINE, quantity: 2 }] })),
+      "POST orders/order-47/bill": () => jsonResponse(bill("order-47", { subtotalMinor: 12000, taxMinor: 600, totalMinor: 12600 })),
+    });
+    render(<CounterView outletId={OUTLET_ID} currentStaffId={CURRENT_STAFF_ID} currentStaffName="Priya" />);
+
+    const bar = await screen.findByTestId("counter-pay-bar");
+    expect(bar.textContent).toContain("2 items");
+    const pay = screen.getByTestId("counter-pay-bar-pay");
+    expect(pay.textContent).toBe("Pay ₹126.00");
+    expect(pay.className).toContain("min-h-11");
+    await user.click(pay);
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView.mock.contexts[0]).toBe(screen.getByTestId("counter-tender-section"));
+  });
+
+  it("is not shown on an empty order", async () => {
+    resumeOrder47();
+    stubFetch({
+      "GET menu": () => jsonResponse(MENU),
+      "GET orders/order-47": () => jsonResponse(counterOrder()),
+      "POST orders/order-47/bill": () => jsonResponse(bill("order-47")),
+    });
+    render(<CounterView outletId={OUTLET_ID} currentStaffId={CURRENT_STAFF_ID} currentStaffName="Priya" />);
+
+    await screen.findByTestId("counter-discard-order");
+    expect(screen.queryByTestId("counter-pay-bar")).toBeNull();
   });
 });

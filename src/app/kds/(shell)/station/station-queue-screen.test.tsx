@@ -100,12 +100,20 @@ describe("StationQueueScreen", () => {
     expect(rail.className).not.toContain("overflow-x-auto");
   });
 
+  it("#549: does not repeat the station name on the cook's own station cards", async () => {
+    vi.stubGlobal("fetch", mockFetch(() => [ticket({})]));
+    renderScreen();
+
+    await vi.waitFor(() => expect(screen.getByTestId("kds-ticket-t1")).toBeTruthy());
+    expect(screen.queryByTestId("kds-ticket-t1-station")).toBeNull();
+  });
+
   it("shows the Station-tab explainer", async () => {
     vi.stubGlobal("fetch", mockFetch(() => []));
     renderScreen();
 
     await vi.waitFor(() => expect(screen.getByTestId("kds-station-empty")).toBeTruthy());
-    expect(screen.getByTestId("kds-tab-subtitle").textContent).toBe("Station queue — tickets for this station, oldest first; bump when plated");
+    expect(screen.getByTestId("kds-tab-subtitle").textContent).toBe("Cook - tickets for this station, oldest first; bump when plated");
   });
 
   it("separates ADD-ON batches and strikes through voided lines, from a real-shaped response", async () => {
@@ -173,6 +181,62 @@ describe("StationQueueScreen", () => {
 
     fireEvent.click(screen.getByTestId("kds-ticket-t1-refire"));
     await vi.waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/tickets/t1/refire"))).toBe(true));
+  });
+
+  describe("issue #512: a bump can be undone for 5 seconds", () => {
+    async function bumpT1(recallOk = true) {
+      const base = mockFetch(() => [ticket({})]);
+      const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+        !recallOk && String(input).includes("/recall")
+          ? Promise.resolve(jsonResponse({ error: { code: "error", message: "boom" } }, 500))
+          : base(input, init),
+      );
+      vi.stubGlobal("fetch", fetchMock);
+      renderScreen();
+      await vi.waitFor(() => expect(screen.getByTestId("kds-ticket-t1-bump")).toBeTruthy());
+      fireEvent.click(screen.getByTestId("kds-ticket-t1-bump"));
+      await vi.waitFor(() => expect(screen.getByTestId("kds-bump-undo-bar").textContent).toContain("Bumped #1035"));
+      return fetchMock;
+    }
+
+    it("shows the Undo bar with the ticket label after a bump, and hides it after 5 s", async () => {
+      await bumpT1();
+      expect(screen.getByTestId("kds-bump-undo-bar").getAttribute("role")).toBe("status");
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(screen.queryByTestId("kds-bump-undo-bar")).toBeNull();
+    });
+
+    it("Undo recalls that ticket", async () => {
+      const fetchMock = await bumpT1();
+      fireEvent.click(screen.getByTestId("kds-bump-undo"));
+      await vi.waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/tickets/t1/recall"))).toBe(true));
+    });
+
+    it("says to use the Done tab when the undo fails", async () => {
+      await bumpT1(false);
+      fireEvent.click(screen.getByTestId("kds-bump-undo"));
+      await vi.waitFor(() =>
+        expect(screen.getByTestId("kds-bump-undo-bar").textContent).toBe("Couldn't undo. Use the Done tab to recall it."),
+      );
+    });
+  });
+
+  it("marks a ticket NEW for 10 s only when it arrives after the first read (issue #533)", async () => {
+    let tickets = [ticket({ id: "a" })];
+    vi.stubGlobal("fetch", mockFetch(() => tickets));
+    renderScreen();
+
+    await vi.waitFor(() => expect(screen.getByTestId("kds-ticket-a")).toBeTruthy());
+    expect(screen.queryByTestId("kds-ticket-a-new")).toBeNull();
+
+    tickets = [ticket({ id: "a" }), ticket({ id: "b" })];
+    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.waitFor(() => expect(screen.getByTestId("kds-ticket-b-new").textContent).toBe("NEW"));
+    expect(screen.queryByTestId("kds-ticket-a-new")).toBeNull();
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    await vi.waitFor(() => expect(screen.queryByTestId("kds-ticket-b-new")).toBeNull());
+    expect(screen.getByTestId("kds-ticket-b")).toBeTruthy();
   });
 
   it("keeps the stale board on screen and shows the reconnecting notice when a poll fails", async () => {

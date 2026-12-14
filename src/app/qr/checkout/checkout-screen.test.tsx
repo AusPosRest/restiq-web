@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CheckoutScreen } from "./checkout-screen";
@@ -238,6 +238,7 @@ describe("CheckoutScreen", () => {
     expect(summary.textContent).toContain("₹500.00"); // subtotal
     expect(summary.textContent).toContain("₹25.00"); // tax
     expect(screen.getByTestId("checkout-total").textContent).toBe("₹525.00");
+    expect(screen.getByTestId("checkout-back-to-menu").getAttribute("href")).toBe("/qr/menu"); // #509
   });
 
   it("shows an error state with retry when the initial load fails outright", async () => {
@@ -246,6 +247,7 @@ describe("CheckoutScreen", () => {
 
     render(<CheckoutScreen orderId="o1" myGuestId="g1" />);
     const retry = await screen.findByTestId("checkout-retry");
+    expect(screen.getByTestId("checkout-back-to-menu").getAttribute("href")).toBe("/qr/menu"); // #509
     await userEvent.click(retry);
 
     await waitFor(() => expect(screen.getByTestId("checkout-bill-summary")).toBeTruthy());
@@ -264,6 +266,46 @@ describe("CheckoutScreen", () => {
 
     expect((await screen.findByTestId("checkout-total")).textContent).toBe("A$31.00");
     expect(screen.getByTestId("checkout-bill-summary").textContent).not.toContain("₹");
+  });
+
+  it("issue #494: while a card payment is being confirmed, both pay buttons are locked and open no sheet", async () => {
+    // Back from a Stripe redirect that reported success, but the sync call fails - the pending notice.
+    window.history.replaceState(null, "", "/qr/checkout?card_intent=pi_1&redirect_status=succeeded");
+    vi.stubGlobal(
+      "fetch",
+      routedFetch({
+        "POST /qr/api/orders/o1/bill": () => jsonResponse(201, TWO_GUEST_BILL),
+        "POST /qr/api/card-payments/pi_1/sync": () => jsonResponse(500, { error: { code: "internal", message: "boom" } }),
+      }),
+    );
+    render(<CheckoutScreen orderId="o1" myGuestId="g1" />);
+    expect(await screen.findByTestId("checkout-card-pending")).toBeTruthy();
+
+    const own = screen.getByTestId("checkout-pay-own") as HTMLButtonElement;
+    expect(own.disabled).toBe(true);
+    expect(own.textContent).toBe("Checking your payment...");
+    await userEvent.click(own);
+    expect(screen.queryByTestId("checkout-payment-sheet")).toBeNull();
+
+    await userEvent.click(screen.getByTestId("checkout-mode-all"));
+    const all = screen.getByTestId("checkout-pay-all") as HTMLButtonElement;
+    expect(all.disabled).toBe(true);
+    expect(all.textContent).toBe("Checking your payment...");
+    await userEvent.click(all);
+    expect(screen.queryByTestId("checkout-payment-sheet")).toBeNull();
+  });
+
+  it("issue #494: with no card notice, both pay buttons are enabled as before", async () => {
+    vi.stubGlobal("fetch", routedFetch({ "POST /qr/api/orders/o1/bill": () => jsonResponse(201, TWO_GUEST_BILL) }));
+    render(<CheckoutScreen orderId="o1" myGuestId="g1" />);
+
+    const own = (await screen.findByTestId("checkout-pay-own")) as HTMLButtonElement;
+    expect(own.disabled).toBe(false);
+    expect(own.textContent).toBe("Pay your share");
+    await userEvent.click(screen.getByTestId("checkout-mode-all"));
+    const all = screen.getByTestId("checkout-pay-all") as HTMLButtonElement;
+    expect(all.disabled).toBe(false);
+    expect(all.textContent).toContain("Pay full bill");
   });
 
   it("issue #404: no pay sheet when the bill says payments aren't available - pay at the counter instead", async () => {
@@ -292,5 +334,57 @@ describe("CheckoutScreen", () => {
     expect((await screen.findByTestId("checkout-pay-at-counter")).textContent).toContain("Please pay at the counter");
     expect(screen.queryByTestId("checkout-payment-sheet")).toBeNull();
     expect(screen.queryByTestId("checkout-pay-own")).toBeNull();
+  });
+  describe("issue #510: keeps the bill up to date while others pay", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const billReads = (fetchMock: ReturnType<typeof vi.fn>) => fetchMock.mock.calls.filter(([url]) => url === "/qr/api/orders/o1/bill").length;
+
+    it("re-reads the bill every 5 s and shows another guest's share as paid", async () => {
+      const rohanPaid: GuestBillView = { ...TWO_GUEST_BILL, shares: [TWO_GUEST_BILL.shares[0], { ...TWO_GUEST_BILL.shares[1], status: "paid", paidAt: "2026-08-29T10:05:00.000Z" }] };
+      const bills = [TWO_GUEST_BILL, rohanPaid];
+      const fetchMock = routedFetch({ "POST /qr/api/orders/o1/bill": () => jsonResponse(200, bills.shift() ?? rohanPaid) });
+      vi.stubGlobal("fetch", fetchMock);
+      render(<CheckoutScreen orderId="o1" myGuestId="g1" />);
+      expect(await screen.findByTestId("checkout-share-outstanding-g2")).toBeTruthy();
+      expect(billReads(fetchMock)).toBe(1);
+
+      await act(() => vi.advanceTimersByTimeAsync(5_000));
+      expect(billReads(fetchMock)).toBe(2);
+      expect(await screen.findByTestId("checkout-share-paid-g2")).toBeTruthy();
+    });
+
+    it("stops reading once the bill is settled", async () => {
+      const settled: GuestBillView = { ...TWO_GUEST_BILL, status: "finalized", billNumber: 7 };
+      const fetchMock = routedFetch({
+        "POST /qr/api/orders/o1/bill": () => jsonResponse(200, settled),
+        "GET /qr/api/menu": () => jsonResponse(200, menuIn("INR")),
+      });
+      vi.stubGlobal("fetch", fetchMock);
+      render(<CheckoutScreen orderId="o1" myGuestId="g1" />);
+      expect(await screen.findByTestId("checkout-settled")).toBeTruthy();
+
+      await act(() => vi.advanceTimersByTimeAsync(15_000));
+      expect(billReads(fetchMock)).toBe(1);
+    });
+
+    it("a failed poll leaves the bill on screen", async () => {
+      const responses = [jsonResponse(200, TWO_GUEST_BILL), jsonResponse(500, { error: { code: "internal", message: "boom" } })];
+      const fetchMock = routedFetch({ "POST /qr/api/orders/o1/bill": () => responses.shift() ?? jsonResponse(500, { error: { code: "internal", message: "boom" } }) });
+      vi.stubGlobal("fetch", fetchMock);
+      render(<CheckoutScreen orderId="o1" myGuestId="g1" />);
+      expect(await screen.findByTestId("checkout-bill-summary")).toBeTruthy();
+
+      await act(() => vi.advanceTimersByTimeAsync(5_000));
+      expect(billReads(fetchMock)).toBe(2);
+      expect(screen.getByTestId("checkout-total").textContent).toBe("₹525.00");
+      expect(screen.getByTestId("checkout-share-outstanding-g2")).toBeTruthy();
+      expect(screen.queryByTestId("checkout-error")).toBeNull();
+    });
   });
 });

@@ -54,7 +54,10 @@ actually built here, story by story. Backend counterpart:
     the `pos_staff` cookie server-side and passes the staff/outlet display down as a prop,
     so a page reload keeps showing the right name with no client fetch and no invented
     `/pos/v1/auth/me` endpoint. Shows the staff name, the outlet name, a single "Clock Out"
-    control (`POST /pos/api/clock/out`, then signs out and returns to `/pos/login`), and a
+    control (`POST /pos/api/clock/out`, then signs out and returns to `/pos/login`; since
+    restiq-web#501 it first asks "Clock out?" in a dialog - `clock-out-cancel` "Stay signed in",
+    `clock-out-confirm` "Clock out" - and a failure shows `clock-out-error` inside the dialog
+    while the link row stays), and a
     separate Sign out action - the real backend has no clock-in toggle (clock-in is
     automatic on login, once per local calendar day), so there is no "Clock In" state to
     render here. A mocked "Online" status pill (green, `title="... (demo)"`) appears here
@@ -66,6 +69,12 @@ actually built here, story by story. Backend counterpart:
     CAP-2's table map already exists as its own route tree, see below), so this story lands
     on a `ComingSoon` placeholder *inside* the real shell (shift bar included) rather than a
     route that 404s.
+    **Removed device (#389):** a 401 `device_revoked` on any POS or KDS request sends the
+    browser to `/pos/login?removed=1` (`src/lib/session-ended.ts`), where
+    `pos-login-removed-banner` says the device was removed and links to `/device`.
+    **Now (#388):** `/pos` redirects by the outlet's `type` from the `pos_staff` cookie
+    (`posLandingPath()` in `src/lib/pos-session.ts`): `qsr` and `food_court` open
+    `/pos/counter`, everything else (and an older backend that sends no type) `/pos/table-map`.
   - **Theme:** `.pos-theme` added to `src/app/globals.css`, same charcoal+amber ground as
     Console Dark/Tenant Admin with POS's own fixed status vocabulary
     (`--status-available/occupied/warning/alert/reserved` - DESIGN.md: never repurposed for
@@ -218,6 +227,7 @@ actually built here, story by story. Backend counterpart:
     of line totals and a one-line note ("Tax and discounts apply at Bill & Settle")
     instead of fabricating a GST rate the P3 mock shows but no tenant setting backs yet -
     same no-fake-data discipline as the owner dashboard and CAP-1's mocked-status chips.
+  - **Last added in the pinned bar (restiq-web#567):** below `lg`, where the lines start folded away, the bar under the total shows `order-panel-last-added` ("Added: <item>"), the newest line not yet sent to the kitchen, so a wrong tap is noticed. Hidden from `lg` up.
   - **`POSItemTile`'s veg/non-veg dot (DESIGN.md) is omitted** - the real `MenuItem` model
     has no dietary-type field (only free-form tenant-defined `Allergen` tags), so nothing
     reliable exists to derive it from; guessing from an allergen tag's name would be
@@ -533,7 +543,11 @@ tests and pure-logic unit tests stubbed against the real DTOs read directly from
     `BlindCountKeypad`: counted-amount entry only, via the same shared
     `AmountKeypad` component (EXPERIENCE.md: numeric entry never uses the
     OS's native keyboard) - there is no expected-amount field anywhere in its
-    props, state, or render output. Step 2, `CloseShiftResult`: an immutable
+    props, state, or render output. "Submit count" opens a confirm
+    (`blind-count-confirm`, issue #495) that repeats the keyed amount -
+    "Go back" (`blind-count-confirm-cancel`) keeps the digits, only
+    "Submit <amount>" (`blind-count-confirm-submit`) closes the shift; a
+    failed close shows `blind-count-error` inside it. Step 2, `CloseShiftResult`: an immutable
     reveal (counted/expected/over-short, green for over-or-exact, red for
     short) shown only once `POST /pos/api/shifts/:id/close`'s response
     arrives; no edit or recount action (AD-14: a closed shift's over/short
@@ -635,8 +649,9 @@ done now, this is what actually happened:
 ## Key decisions (CAP-10)
 
 - **Money entry never uses the OS numeric keyboard.** `AmountKeypad`
+- **Whole units on the shift keypads (issue #370):** the opening float, cash movement and drawer count pass `onDecimal`, so an entry is whole rupees / dollars with an optional decimal part (`1000` = 1,000.00, `523.45` = 523.45); the bottom-left key is `.` and Clear sits under the readout. The discount keypad stays a percent. The tender keypad's **Different amount** passes `onDecimal` too (issue #542), so a split such as A$18.75 on card can be keyed (`tender-keypad-amount-decimal`); `18` still means 18.00.
   (`src/app/pos/shift/amount-keypad.tsx`) is a shared calculator-style digit
-  grid (press digits to build up minor units, cents-first) used for the
+  grid (digits build up the amount - whole units on the shift keypads, see above) used for the
   opening float, a movement's amount, and the blind count - reused rather
   than three separate `<input type="number">` fields, per EXPERIENCE.md's
   "numeric entry always via a large on-screen keypad component" rule.
@@ -754,6 +769,7 @@ done now, this is what actually happened:
   (`../../table-map/transfer-ownership-dialog.tsx`) and calls its real `transferOrder()`
   action (`../../api.ts`) on confirm - no second dialog, no second transfer endpoint, exactly
   stories.yaml's instruction.
+  - **Phones (restiq-web#567):** the Resume / Take over / Discard column is the first column of the table, so it is on screen at 390px without scrolling sideways, and those buttons are `min-h-11` (44px).
   - **Reachable from anywhere**, per EXPERIENCE.md's IA: a persistent "Open orders" nav
     link was added to the shell's `shift-bar.tsx` (same plain-link-not-a-fetch pattern as
     the existing "Shift" link) so every `(shell)`-nested `/pos` screen can reach it. The
@@ -884,6 +900,21 @@ done now, this is what actually happened:
     direct "Open orders" link on the table map, a reciprocal "Switch to Counter Mode" /
     "Switch to Table Mode" link pair was added between `/pos/table-map` and `/pos/counter` so
     both entry points are actually reachable today.
+- **Menu kept current (restiq-web#374).** The counter and order screens re-read the menu
+  every 30 s while the tab is visible and when it comes back into view (`use-menu-refresh.ts`,
+  `usePosLoad`'s quiet `refresh()`), and at once after an `item_unavailable` refusal, so
+  sold-out tiles update without a reload or a loading flash. The counter's resumed-order
+  lookup runs once per staff member, not per refresh. If the first item of a new counter
+  order is refused, the order's bill is loaded anyway: the cart shows the token and
+  **Discard empty order** instead of "Loading the bill…".
+- **A failed add shows in the item sheet (restiq-web#546).** When an add from the modifier sheet or the combo picker fails (for example the item just sold out), the message shows inside the sheet above the Add button (`item-sheet-error`, `role="alert"`) on both the order and counter screens, since the page banner sits behind the dark overlay. Closing the sheet or the next add clears it; adds made without a sheet still use the page banner.
+- **No tender against an old total (restiq-web#548).** After an add, quantity change or removal on the counter, the bill total, Amount due and the tender button read "Updating total..." and the tender buttons and Close bill stay greyed out until the re-read bill lands; if that read fails, the existing "Couldn't load the bill." retry panel shows. Only the latest bill read is applied, so an older reply landing late can't bring back an old total.
+- **Small till fixes (restiq-web#551).** The PIN pad shows plain muted help text "Signing in clocks you in." instead of a bold "Clock In / Out" that looked like a button.
+- **Pinned pay bar on phones and portrait tablets (restiq-web#559).** Below `lg`, once the order has an item, a bar pinned under the scrolling column (`counter-pay-bar`) shows the item count and total with a "Pay A$X" button (`counter-pay-bar-pay`, 44px) that scrolls the bill and tender keypad (`counter-tender-section`) into view; the bar sits outside the scroll area so it never covers a control. Nothing changes from `lg` up.
+- **Readable bill rows with full-size buttons (restiq-web#521).** On the counter bill, each row with quantity controls puts the item name on its own full-width line and the 44px minus/plus, line amount and remove button on the line below, in every layout (same as the guest cart, #507). Bills without controls (the pay step) keep the Qty/Item/Amount table.
+- The cash movement dialog opens with no red errors; each field's error shows once it is touched (keypad tap, reason blur) or a submit is tried, and Log movement stays greyed out while invalid.
+- The close-shift result shows "Exact" (label "Over / short") when the count matches, not "Over +A$0.00".
+- Reset table on the table map asks in the page (`table-reset-confirm-panel`, `table-reset-confirm`, `table-reset-cancel`) instead of a browser pop-up; the reset buttons are at least 44px tall.
 - **Backend not available at build time.** `restiq-backend#62` ("QSR counter and token mode")
   had no branch and no commits when this was built (`gh issue view 62`/`gh api
   repos/AusPosRest/restiq-backend/branches` both confirming only `dev`/`main`/
@@ -957,8 +988,21 @@ done now, this is what actually happened:
 
 ## CAP-7 - Bill & Settle (story 8)
 
+> **Update 2026-12-10 (restiq-web#469) - the pay step.** Supersedes the Finalise / Charge buttons and "Exact remaining" described below.
+> - The order panel's button reads **Pay** (was "Settle"). No payment method is preselected: Card (when a terminal/reader exists), Cash, UPI (INR only), Other (External, needs its reference).
+> - After a method is picked, one button names the action with the exact amount: "Take A$37.50 cash" (cash-rounded), "Send A$37.50 to Counter 1" / "to card terminal", "Record A$37.50 UPI", "Record A$37.50 paid elsewhere" (`tender-fill-remaining`). **Different amount** (`tender-different-amount`) shows the keypad (with a `.` key for cents / paise, issue #542), quick notes and the part-payment button. After each part payment the method is picked again.
+> - The bill closes itself (finalize) when a tender just added, or a card payment that just succeeded, covers the total. Opening an already-covered bill, or a failed close, shows **Close bill** (`finalize-bill`) instead of closing automatically.
+> - Paid panel: "Paid" + total + change due; table screen adds Back to tables, Print receipt and a Refund link (reverses #226, per #277). Counter keeps Start next order.
+> - Add discount only shows while no money has been taken. A reader marked `busy` shows "In use" and can't be picked.
+> - restiq-web#529 (2026-12-11): the discount's manager PIN is only checked when the bill closes (there is no separate PIN check), and the PIN dialog's summary says so. If the close is refused with `invalid_credentials` or `manager_pin_required`, the footer shows `discount-pin-rejected` ("The manager PIN for the discount was not accepted. The bill is not closed.") in place of the error line, with **Re-enter manager PIN** (`discount-pin-reenter`: the same `ManagerPinDialog` for the same amount and reason, then closes again at once with the new PIN) and **Remove discount** (`discount-pin-remove`: drops the discount, so the total goes back up and the keypad shows what is still to collect). Choosing a different discount stays blocked once money is taken.
+> - restiq-web#544 (2026-12-12): reopening the discount dialog ("Change discount") on a bill that already has a discount shows **Remove discount** (`discount-remove`), which drops the discount and any manager PIN held for it (no PIN needed) and closes the dialog, so the totals go back to the undiscounted amounts. It uses the same `removeDiscount` in `bill-settle-view.tsx` as `discount-pin-remove`.
+> - restiq-web#568 (2026-12-12): one name per thing on the till. Reopening the discount dialog with a discount already pending titles it "Change discount" and prefills the percent (worked back from the held amount, the only type the dialog has) and the reason (`existingDiscount` prop). The bill status line (`bill-status`) says "Open" for an open bill and "Paid" for a finalized one (a bill is only finalized once fully paid). After payment both the settle screen and the counter say "Print receipt" (`print-invoice-link` on the counter); "Print bill" before paying is unchanged. The Payments list and the refund screen's "Refund to" choice say "Other" for `external`, same as the tender button.
+> - restiq-web#498 (2026-12-11): after the card reader approves, the pay column shows "Card approved" (`card-approved-refresh`, `role="status"`) while the bill re-reads. If that read fails it says the card went through and not to charge it again, with **Retry** (`card-approved-refresh-retry`); no pay controls or Close bill show until the bill is up to date.
+> - restiq-web#569 (2026-12-12): after a card reader times out or the cashier cancels it, the status line (`intent-status`) reads "Timed out. The card was not charged - you can try again." / "Cancelled. The card was not charged - you can try again." (both stop the payment, on a Stripe reader at Stripe first). A decline keeps "Payment failed - the card was declined" with no such promise, and a lost connection while waiting keeps polling with no outcome shown. The refund screen's "Refund to" still asks for card refunds: the bill's tenders do not say whether a card payment went through Stripe (the server refunds only those by itself), so the screen cannot show an automatic line yet.
+
 > **Update 2026-10-08 (#306).**
-> - Cash can go over the total. The screen shows "Change due" and posts the cash net of change, because the backend still needs the tenders to equal the total.
+> - Cash can go over the total. The screen shows "Change due" and posts the cash net of change.
+> - #377 (2026-11-23), CU-11: cash is settled to the nearest rupee (INR) or 5 cents (AUD), half up; only the cash share of a split is rounded, card / UPI stay exact. Finalize posts the cash that went into the drawer (₹890 on a ₹890.40 bill, not ₹890.40) with `tenderedMinor` (what was handed over; the last cash tender carries the change), and restiq-backend#241 stores the difference as the bill's `roundOffMinor`. The invoice page and thermal receipt print the stored round-off and, when change was given, "Cash tendered" and "Change"; bills settled before #377 still get the INR guess on reprint.
 > - The payment keypad takes whole currency units.
 > - The bill lists `taxBreakdown` lines (CGST/SGST, GST).
 > - #369 (2026-10-19): with a discount pending, those lines are recomputed on the discounted value (`billFigures` in `bill-state.ts`: GST rounded once, CGST = floor(half), SGST = remainder), so Discount + tax lines add up to TOTAL before finalize. The split follows the bill's `gstSplitRounding` (restiq-backend#244): `exact_total` or null rounds once (CGST = floor(half), SGST = remainder); `equal_half_up` / `equal_half_even` round each half on its own.
@@ -1019,7 +1063,7 @@ done now, this is what actually happened:
     without closing, exactly its existing contract. See "How to use this component" in
     story 9's original wiki entry for the general pattern - this is that pattern's first
     real caller.
-  - **Finalize** - disabled until `tenderedMinor` exactly equals `grandTotalMinor`
+  - **Finalize** - disabled until `tenderedMinor` exactly equals `grandTotalMinor` (superseded: cash may go over for change, and since #377 may cover the market-rounded cash share instead)
     (`canFinalizeBill`, never allows over-tendering to silently pass either). Once the bill
     comes back `status: "finalised"`, the whole mutation half of the screen (discount
     button, `TenderKeypad`, Finalize button) stops rendering outright and is replaced by a
@@ -1112,7 +1156,10 @@ done now, this is what actually happened:
       lists it as always one of the six gated actions), so unlike CAP-7's discount dialog
       there is no plain-reason fallback at all; the mandatory reason code always comes from
       the dialog's own `reasonCodeOptions` (Customer complaint / Order entry error / Quality
-      issue / Duplicate charge / Other).
+      issue / Duplicate charge / Other). restiq-web#500: the dialog's optional `summary` prop
+      (`manager-pin-summary`, the dialog's description) shows what is being approved under the
+      title - "Refund <amount> to <method>" here and on the Payments screen's refunds owed,
+      "Discount <percent>% (<amount>)" from the discount dialog.
   - **`RefundConfigPanel`** (new) - a checkbox + qty-stepper row per original bill line
     (stepper reuses the same Minus/Plus icon-button convention as `order-panel.tsx`'s line
     quantity controls, bounded to the line's original quantity), a live refund
@@ -1121,6 +1168,7 @@ done now, this is what actually happened:
     pattern as `TenderKeypad`'s method selector). "Process refund" only opens
     `ManagerPinDialog` - `createRefund()` is called exclusively from its `onApprove`, so
     there is no code path that issues a refund without a valid PIN + reason.
+  - **Earlier refunds under "By item" (restiq-web#560):** the invoice's credit notes carry only amounts, not per-line quantities, so when the bill was already partly refunded "By item" shows "Part of this bill was already refunded (A$X). Left to refund: A$Y." (`refund-items-already-refunded`) and blocks "Process refund" with "This is more than is left to refund." (`refund-items-over`) when the picked items total more than what is left.
   - **`CreditNoteResult`** (new) - the success state: credit note number, refunded lines,
     subtotal/tax-reversal/total, reason, notes, and refund method. `refund-view.tsx` swaps
     this in wholesale in place of the two-pane refund UI once `createRefund()` resolves -
@@ -1613,6 +1661,12 @@ exactly this gap:
   the screen never computes dates.
 - **Tests:** `payments-screen.test.tsx` (totals + rows as served, empty
   state, retry) and the link assertion in `shift-bar.test.tsx`.
+- **Refunds owed (issue #386):** when `refundsDue` (last 7 days, newest first) is
+  non-empty, a `role="status"` alert panel (`pos-payments-refunds-due`) sits above
+  the totals: one stacked row per card payment that succeeded after its bill was
+  already paid (date and time, bill, table/token, method, amount) and a note to
+  refund it in the card provider's dashboard. Read-only; hidden when empty or
+  when an older API omits the field.
 - **Not built (by design):** refunds in the list, a date picker, per-cashier
   filter, drill-down into a bill.
 ## Windows app: receipt printer and cash drawer (issue #292)
@@ -1627,3 +1681,45 @@ Inside the RESTIQ Windows app (AusPosRest/restiq-desktop) the page gets
 - `openDrawerForTenders(tenders)` - after a successful finalise on the counter
   or table settle screen, opens the drawer when any tender is `cash`. The bill
   is already final, so a drawer failure is only logged.
+
+## Offline hub: LAN sign-in, hub status, Sync issues (issue #437)
+
+HUB-BUILD-PLAN W1-W3, built against the H6 contract (backend not built yet).
+
+- **LAN cookies (W1):** POS (and so KDS, which rides `pos_session`) and QR/kiosk
+  session cookies are `secure` only when the request came over https
+  (`src/lib/secure-cookie.ts#isHttpsRequest`: URL protocol or
+  `x-forwarded-proto: https`), not by `NODE_ENV`. A till on the shop hub over
+  plain `http://192.168.x.x` can sign in. Admin/ops cookies are unchanged.
+- **Hub status (W2):** one poller for every signed-in /pos page:
+  `HubStatusProvider` (`src/app/pos/hub-status.tsx`, mounted in
+  `src/app/pos/layout.tsx`, off on `/pos/login`) runs `useHubStatus()`
+  (`(shell)/status/use-hub-status.ts`), polling `GET pos/v1/hub/status` every
+  10 s. `HubStatusStrip` (pill + Sync issues link) sits in the shift bar
+  (`pos-status-online`) and the table-map/counter `PosHeader`
+  (`pos-header-status`); the lock banner renders at the top of every page,
+  order taking, settle and bills included. "Not on a hub" stops polling and the pill keeps the
+  browser online/offline signal: since #466 the till's API route (`pos/api/[...path]/route.ts`)
+  answers 204 for the cloud's missing `hub/status` (it was a 404 the browser logged on every page
+  load), `getHubStatus()` returns `null`, and a 404 is still read the same way. On a hub the pill (`pos-status-online`,
+  `data-hub="true"`) reads "Online" or "Offline · N sales waiting to sync"
+  (`outboxDepth`), and `HubLockBanner` (`pos-hub-lock-banner`,
+  `data-reason`) shows under the bar while `locked`: offline-limit says new
+  sales are paused since `mustSyncBefore` and open bills can still be closed
+  and printed (D-8); revoked says the owner removed the till. A 423
+  `offline_locked` on a new sale shows its message through the existing
+  `PosApiError` error displays (e.g. `table-map-action-error`).
+- **Sync issues (W3):** `/pos/sync-issues` lists `GET pos/v1/hub/rejections`
+  (time, source "Rejected by cloud" / "Never synced", type, code, message) with
+  an Acknowledge button per row (`POST .../:opId/acknowledge`, row removed on
+  204, hub message shown on failure). The shift-bar link
+  (`pos-shift-bar-sync-issues-link`, count badge = rejections + orphans) shows
+  only on a hub and only after `hub/rejections` answers 200 - the POS has no
+  permission list, so the hub's `settle_bills` check (D-7) decides.
+  restiq-web#567: each row keeps the message visible and folds Type and Code into a native `<details>` ("Details", `pos-sync-issue-details-<opId>`); Acknowledge is `min-h-11`.
+- **Tests:** `pos/auth/session-cookies.test.ts`, `qr/auth/session-cookies.test.ts`,
+  `status/offline-indicator-pill.test.tsx`, `status/use-hub-status.test.tsx`,
+  `sync-issues/sync-issues-screen.test.tsx`, hub cases in `shift-bar.test.tsx`,
+  423, hub pill + lock banner and 404 cases in `table-map.test.tsx`.
+- **Backend dependency:** H6 must put `settle_bills` on `hub/rejections` (and
+  acknowledge), or every staff member will see the link.

@@ -3,7 +3,7 @@
 // RawOrderLine, orders.dtos.ts) - order-taking-state.ts's `toOrderView`/
 // `toOrderLineView` do the item/variant-name join against the loaded menu,
 // same as the production code path.
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { OrderTakingView } from "./order-taking-view";
@@ -242,6 +242,76 @@ describe("OrderTakingView", () => {
     void fetchMock;
   });
 
+  it("keeps taps made while a request is in flight and sends them as one quantity change (restiq-web#473)", async () => {
+    const user = userEvent.setup();
+    const line = { id: "line-1", orderId: ORDER_ID, itemId: "item-naan", variantId: null, quantity: 1, unitPriceMinor: 14000, seatNumber: null, addedByStaffId: CURRENT_STAFF_ID, createdAt: new Date().toISOString(), modifiers: [] };
+    let releaseAdd: () => void = () => undefined;
+    const patches: unknown[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string, init?: RequestInit) => {
+        if (url.includes("/menu")) return Promise.resolve(jsonResponse(MENU));
+        if (url.endsWith("/lines")) return new Promise<Response>((resolve) => (releaseAdd = () => resolve(jsonResponse(order({ lines: [line] })))));
+        if (url.endsWith("/lines/line-1") && init?.method === "PATCH") {
+          const body = JSON.parse(String(init.body)) as { quantity: number };
+          patches.push(body);
+          return Promise.resolve(jsonResponse(order({ lines: [{ ...line, quantity: body.quantity }] })));
+        }
+        return Promise.resolve(jsonResponse(order()));
+      }),
+    );
+    renderView();
+    await waitFor(() => expect(screen.getByTestId("order-taking-view")).toBeTruthy());
+    await user.click(screen.getByTestId("category-tab-cat-breads"));
+
+    for (let i = 0; i < 5; i += 1) await user.click(screen.getByTestId("item-tile-item-naan"));
+    act(() => releaseAdd());
+
+    await waitFor(() => expect(screen.getByTestId("order-line-qty-line-1").textContent).toBe("5"));
+    expect(patches).toEqual([expect.objectContaining({ quantity: 5 })]);
+  });
+
+  it("tapping a plain item whose only line is already in the kitchen adds a new line instead of patching the sent one (regression for #442)", async () => {
+    const user = userEvent.setup();
+    const sentNaan = {
+      id: "line-sent-naan",
+      orderId: ORDER_ID,
+      itemId: "item-naan",
+      variantId: null,
+      quantity: 1,
+      unitPriceMinor: 14000,
+      seatNumber: null,
+      addedByStaffId: CURRENT_STAFF_ID,
+      sentToKitchen: true,
+      createdAt: new Date().toISOString(),
+      modifiers: [],
+    };
+    const afterAdd = order({ status: "sent", lines: [sentNaan, { ...sentNaan, id: "line-new-naan", sentToKitchen: false }] });
+    let addCalls = 0;
+    let patchCalls = 0;
+    stubFetch((url, init) => {
+      if (url.includes("/menu")) return jsonResponse(MENU);
+      if (url.endsWith("/lines") && init?.method === "POST") {
+        addCalls += 1;
+        return jsonResponse(afterAdd);
+      }
+      if (init?.method === "PATCH") {
+        patchCalls += 1;
+        return jsonResponse({ code: "line_sent" }, 409);
+      }
+      return jsonResponse(order({ status: "sent", lines: [sentNaan] }));
+    });
+    renderView();
+    await waitFor(() => expect(screen.getByTestId("order-line-line-sent-naan")).toBeTruthy());
+
+    await user.click(screen.getByTestId("category-tab-cat-breads"));
+    await user.click(screen.getByTestId("item-tile-item-naan"));
+    await waitFor(() => expect(addCalls).toBe(1));
+
+    expect(patchCalls).toBe(0);
+    await waitFor(() => expect(screen.getByTestId("order-line-line-new-naan")).toBeTruthy());
+  });
+
   it("an item with a required modifier group blocks add until it's satisfied", async () => {
     const user = userEvent.setup();
     stubFetch((url) => (url.includes("/menu") ? jsonResponse(MENU) : jsonResponse(order())));
@@ -285,6 +355,8 @@ describe("OrderTakingView", () => {
     renderView();
     await waitFor(() => expect(screen.getByTestId("order-taking-view")).toBeTruthy());
     expect(screen.getByTestId("order-panel-total").textContent).toBe("₹0");
+    expect(screen.getByTestId("order-panel-item-count").textContent).toBe("· 0 items");
+    expect(screen.queryByTestId("order-panel-last-added")).toBeNull();
 
     await user.click(screen.getByTestId("item-tile-item-paneer"));
     await user.click(screen.getByTestId("variant-chip-v-half"));
@@ -292,6 +364,10 @@ describe("OrderTakingView", () => {
     await user.click(screen.getByTestId("modifier-sheet-confirm"));
 
     await waitFor(() => expect(screen.getByTestId("order-panel-total").textContent).toBe("₹340"));
+    // restiq-web#471: the pinned bar's item count is the add feedback on a small screen.
+    expect(screen.getByTestId("order-panel-item-count").textContent).toBe("· 1 item");
+    // restiq-web#567: the pinned bar names the line just added so a wrong tap is noticed.
+    expect(screen.getByTestId("order-panel-last-added").textContent).toBe("Added: Paneer Tikka");
     expect(screen.queryByTestId("modifier-sheet")).toBeNull();
     expect(screen.queryByTestId("order-panel-empty")).toBeNull();
     expect(screen.getByText("Half", { exact: false })).toBeTruthy();
@@ -488,6 +564,27 @@ describe("OrderTakingView - long category names (CU-16)", () => {
   });
 });
 
+describe("OrderTakingView - fits the screen (restiq-web#471)", () => {
+  it("keeps the view one screen tall with the menu and the order lines scrolling on their own", async () => {
+    stubFetch((url) => (url.includes("/menu") ? jsonResponse(MENU) : jsonResponse(order())));
+    renderView();
+    const view = await screen.findByTestId("order-taking-view");
+    expect(view.className).toContain("h-dvh");
+    expect(view.className).toContain("overflow-hidden");
+    expect(screen.getByTestId("item-grid").closest("main")?.className).toContain("overflow-y-auto");
+    expect(screen.getByTestId("order-panel").className).toContain("max-h-[55dvh]");
+    // Below lg the lines start folded away (the menu keeps the screen) and the pinned bar opens them.
+    const lines = screen.getByTestId("order-panel-lines");
+    expect(lines.className).toContain("overflow-y-auto");
+    expect(lines.className).toContain("hidden");
+    const toggle = screen.getByTestId("order-panel-toggle-lines");
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByTestId("order-panel-lines").className).not.toContain("hidden");
+  });
+});
+
 describe("OrderTakingView - mistakes on a sent order (CU-15, CU-27)", () => {
   const sentLine = {
     id: "line-sent",
@@ -554,4 +651,129 @@ describe("OrderTakingView - mistakes on a sent order (CU-15, CU-27)", () => {
     expect(deleted).toBe(true);
   });
 });
+});
+
+describe("OrderTakingView - an item sold out since the menu loaded (restiq-web#374)", () => {
+  it("re-reads the menu so the tile turns Sold out, keeping the order on screen", async () => {
+    const user = userEvent.setup();
+    const soldOut: PosMenuView = { ...MENU, items: MENU.items.map((item) => (item.id === "item-naan" ? { ...item, available: false } : item)) };
+    let menuReads = 0;
+    stubFetch((url) => {
+      if (url.includes("/menu")) return jsonResponse(menuReads++ === 0 ? MENU : soldOut);
+      if (url.endsWith("/lines")) return jsonResponse({ error: { code: "item_unavailable", message: "This item is currently unavailable" } }, 400);
+      return jsonResponse(order());
+    });
+    renderView();
+    await waitFor(() => expect(screen.getByTestId("order-taking-view")).toBeTruthy());
+
+    await user.click(screen.getByTestId("category-tab-cat-breads"));
+    await user.click(screen.getByTestId("item-tile-item-naan"));
+    await waitFor(() => expect(screen.getByTestId("order-taking-action-error").textContent).toContain("This item is currently unavailable"));
+    await screen.findByTestId("item-tile-unavailable-item-naan");
+    expect(menuReads).toBe(2);
+    expect(screen.getByTestId("order-taking-view")).toBeTruthy();
+    // Still on the Breads tab: the inner screen kept its state through the refresh.
+    expect(screen.getByTestId("category-tab-cat-breads").getAttribute("aria-pressed")).toBe("true");
+  });
+});
+
+describe("OrderTakingView - a failed add from the item sheet (restiq-web#546)", () => {
+  it("shows the message inside the open sheet, not only behind it, and clears it when the sheet closes", async () => {
+    const user = userEvent.setup();
+    stubFetch((url) => {
+      if (url.includes("/menu")) return jsonResponse(MENU);
+      if (url.endsWith("/lines")) return jsonResponse({ error: { code: "item_unavailable", message: "Paneer Tikka is sold out." } }, 409);
+      return jsonResponse(order());
+    });
+    renderView();
+    await waitFor(() => expect(screen.getByTestId("order-taking-view")).toBeTruthy());
+
+    await user.click(screen.getByTestId("item-tile-item-paneer"));
+    await user.click(screen.getByTestId("variant-chip-v-half"));
+    await user.click(screen.getByTestId("modifier-chip-m-medium"));
+    await user.click(screen.getByTestId("modifier-sheet-confirm"));
+
+    const sheetError = await screen.findByTestId("item-sheet-error");
+    expect(sheetError.textContent).toContain("Paneer Tikka is sold out.");
+    expect(screen.getByTestId("modifier-sheet").contains(sheetError)).toBe(true);
+
+    await user.click(screen.getByTestId("modifier-sheet-cancel"));
+    expect(screen.queryByTestId("modifier-sheet")).toBeNull();
+    expect(screen.queryByTestId("order-taking-action-error")).toBeNull();
+  });
+});
+
+describe("OrderTakingView - leaving with unsent items (restiq-web#473)", () => {
+  const line = (id: string, sentToKitchen: boolean) => ({
+    id,
+    orderId: ORDER_ID,
+    seatNumber: null,
+    addedByStaffId: CURRENT_STAFF_ID,
+    createdAt: "2026-12-10T10:00:00.000Z",
+    itemId: "item-naan",
+    variantId: null,
+    quantity: 1,
+    unitPriceMinor: 14000,
+    modifiers: [],
+    note: null,
+    sentToKitchen,
+  });
+
+  async function open(sent: boolean, send: () => Response = () => jsonResponse(order({ status: "sent", lines: [line("l1", true), line("l2", true)] }))) {
+    routerPush.mockClear();
+    const fetchMock = stubFetch((url, init) => {
+      if (url.includes("/menu")) return jsonResponse(MENU);
+      if (init?.method === "PATCH") return send();
+      return jsonResponse(order({ lines: [line("l1", sent), line("l2", sent)] }));
+    });
+    renderView();
+    return { fetchMock, back: await screen.findByTestId("back-to-table-map") };
+  }
+
+  const sends = (fetchMock: ReturnType<typeof stubFetch>) => fetchMock.mock.calls.filter(([, init]) => init?.method === "PATCH");
+
+  it("asks first, and Leave anyway navigates without sending", async () => {
+    const user = userEvent.setup();
+    const { fetchMock, back } = await open(false);
+
+    // fireEvent returns false when the link's default navigation was prevented.
+    let navigated = true;
+    act(() => void (navigated = fireEvent.click(back)));
+    expect(navigated).toBe(false);
+    expect(screen.getByRole("alert").textContent).toContain("2 items not sent to the kitchen");
+
+    await user.click(screen.getByTestId("leave-unsent-leave"));
+    expect(routerPush).toHaveBeenCalledWith("/pos/table-map");
+    expect(sends(fetchMock)).toHaveLength(0);
+  });
+
+  it("Send to kitchen sends, then leaves", async () => {
+    const user = userEvent.setup();
+    const { fetchMock, back } = await open(false);
+
+    await user.click(back);
+    await user.click(screen.getByTestId("leave-unsent-send"));
+
+    await waitFor(() => expect(routerPush).toHaveBeenCalledWith("/pos/table-map"));
+    expect(sends(fetchMock)).toHaveLength(1);
+  });
+
+  it("stays on the order when the send fails", async () => {
+    const user = userEvent.setup();
+    const { back } = await open(false, () => jsonResponse({ error: { message: "Kitchen is offline" } }, 500));
+
+    await user.click(back);
+    await user.click(screen.getByTestId("leave-unsent-send"));
+
+    expect((await screen.findByTestId("order-taking-action-error")).textContent).toContain("Kitchen is offline");
+    expect(routerPush).not.toHaveBeenCalled();
+  });
+
+  it("leaves straight away when everything is sent", async () => {
+    const { back } = await open(true);
+    let navigated = false;
+    act(() => void (navigated = fireEvent.click(back)));
+    expect(navigated).toBe(true);
+    expect(screen.queryByTestId("leave-unsent-send")).toBeNull();
+  });
 });

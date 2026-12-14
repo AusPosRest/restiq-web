@@ -8,7 +8,8 @@ import { formatMinor } from "../shift-state";
 import { DATE_LOCALE } from "@/lib/datetime";
 
 export function CloseShiftResult({ result, currency }: Readonly<{ result: ClosedShift; currency: string }>) {
-  const isOverOrExact = result.overShortMinor >= 0;
+  const isExact = result.overShortMinor === 0;
+  const isOver = result.overShortMinor > 0;
 
   return (
     <div data-testid="close-shift-result" className="mx-auto flex max-w-md flex-1 flex-col items-center justify-center gap-6 text-center">
@@ -33,13 +34,13 @@ export function CloseShiftResult({ result, currency }: Readonly<{ result: Closed
           </dd>
         </div>
         <div className="flex items-center justify-between border-t border-border/40 pt-3">
-          <dt className="text-sm font-medium">{isOverOrExact ? "Over" : "Short"}</dt>
+          <dt className="text-sm font-medium">{isExact ? "Over / short" : isOver ? "Over" : "Short"}</dt>
           <dd
             data-testid="result-over-short"
-            className={`tabular-nums text-lg font-bold ${isOverOrExact ? "text-status-available" : "text-status-alert"}`}
+            className={`tabular-nums text-lg font-bold ${isExact || isOver ? "text-status-available" : "text-status-alert"}`}
           >
-            {isOverOrExact ? "+" : "-"}
-            {formatMinor(Math.abs(result.overShortMinor), currency)}
+            {/* restiq-web#551: an exact count is not "Over +A$0.00". */}
+            {isExact ? "Exact" : `${isOver ? "+" : "-"}${formatMinor(Math.abs(result.overShortMinor), currency)}`}
           </dd>
         </div>
       </dl>

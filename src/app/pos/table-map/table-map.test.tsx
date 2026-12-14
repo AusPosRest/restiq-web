@@ -1,6 +1,7 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { HubStatusProvider } from "../hub-status";
 import { TableMap } from "./table-map";
 import type { RawTableMapEntry } from "./table-map-state";
 
@@ -8,6 +9,7 @@ const push = vi.fn();
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push }),
+  usePathname: () => "/pos/table-map",
 }));
 
 const OUTLET_ID = "outlet-1";
@@ -109,6 +111,13 @@ describe("TableMap", () => {
     );
   });
 
+  it("links to Payments from the header (#470)", async () => {
+    stubFetch(() => jsonResponse(tables()));
+    renderTableMap();
+    await waitFor(() => expect(screen.getByTestId("table-map")).toBeTruthy());
+    expect(screen.getByTestId("table-map-payments-link")).toHaveProperty("href", expect.stringContaining("/pos/payments"));
+  });
+
   it("starts a new order when an empty table is tapped, posting to the real outlet/table-scoped route", async () => {
     const user = userEvent.setup();
     const startedOrder = { id: "order-new", tenantId: "t", outletId: OUTLET_ID, tableId: "t1", ownerId: CURRENT_STAFF_ID, status: "open", tokenNumber: null, createdAt: "now", updatedAt: "now", lines: [] };
@@ -125,6 +134,51 @@ describe("TableMap", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith("/pos/orders/order-new"));
     const startCall = fetchMock.mock.calls.find(([url]) => (url as string).endsWith(`/tables/t1/order`));
     expect((startCall?.[1] as RequestInit | undefined)?.method).toBe("POST");
+  });
+
+  it("shows the hub's 423 offline_locked message when new sales are locked (restiq-web#437)", async () => {
+    const user = userEvent.setup();
+    const message = "New sales are paused until this till syncs. You can still close open bills.";
+    stubFetch((url) => {
+      if (url.endsWith(`/pos/api/outlets/${OUTLET_ID}/table-map`)) return jsonResponse(tables());
+      if (url.endsWith(`/tables/t1/order`)) return jsonResponse({ error: { code: "offline_locked", message } }, 423);
+      throw new Error(`unexpected fetch ${url}`);
+    });
+    renderTableMap();
+    await user.click(await screen.findByTestId("table-tile-t1"));
+    expect((await screen.findByTestId("table-map-action-error")).textContent).toContain(message);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("on a shop hub, the table map header shows the offline pill and the /pos layout shows the lock banner (restiq-web#437)", async () => {
+    const hub = { online: false, lastSyncAt: "2026-11-13T10:00:00.000Z", outboxDepth: 7, mustSyncBefore: "2026-11-14T10:00:00.000Z", locked: true, lockReason: "offline_limit", rejections: 0, orphans: 0 };
+    stubFetch((url) => {
+      if (url.endsWith(`/pos/api/outlets/${OUTLET_ID}/table-map`)) return jsonResponse(tables());
+      if (url === "/pos/api/hub/status") return jsonResponse(hub);
+      return jsonResponse({ error: { code: "forbidden", message: "no" } }, 403);
+    });
+    render(
+      <HubStatusProvider>
+        <TableMap outletId={OUTLET_ID} currentStaffId={CURRENT_STAFF_ID} currentStaffName={CURRENT_STAFF_NAME} />
+      </HubStatusProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId("pos-header-status").textContent).toBe("Offline · 7 sales waiting to sync"));
+    expect(screen.getByTestId("pos-hub-lock-banner").getAttribute("data-reason")).toBe("offline_limit");
+  });
+
+  it("off a hub (404), the table map header keeps the browser connectivity pill and no banner", async () => {
+    stubFetch((url) => {
+      if (url.endsWith(`/pos/api/outlets/${OUTLET_ID}/table-map`)) return jsonResponse(tables());
+      return jsonResponse({ error: { code: "not_found", message: "Cannot GET" } }, 404);
+    });
+    render(
+      <HubStatusProvider>
+        <TableMap outletId={OUTLET_ID} currentStaffId={CURRENT_STAFF_ID} currentStaffName={CURRENT_STAFF_NAME} />
+      </HubStatusProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId("table-map")).toBeTruthy());
+    expect(screen.getByTestId("pos-header-status").getAttribute("data-hub")).toBeNull();
+    expect(screen.queryByTestId("pos-hub-lock-banner")).toBeNull();
   });
 
   it("reflects the server's real owner after a get-or-claim race (openOrClaimTable can return a pre-existing order owned by someone else), requiring transfer on a second tap instead of a silent open", async () => {
@@ -235,12 +289,105 @@ describe("TableMap - abandoned QR sessions (CU-26)", () => {
     const reset = await screen.findByTestId("table-reset-t1");
     expect(reset.textContent).toBe("Reset table T1");
 
-    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+    // restiq-web#551: asks in the page, not with the browser's confirm pop-up.
+    const confirm = vi.spyOn(window, "confirm");
     await user.click(reset);
+    expect(screen.getByTestId("table-reset-confirm-panel").textContent).toContain("Reset table T1?");
+    await user.click(screen.getByTestId("table-reset-cancel"));
     expect(closed).toBe(0);
-    await user.click(reset);
+    expect(screen.queryByTestId("table-reset-confirm-panel")).toBeNull();
+    await user.click(screen.getByTestId("table-reset-t1"));
+    await user.click(screen.getByTestId("table-reset-confirm"));
     await waitFor(() => expect(screen.queryByTestId("table-reset-t1")).toBeNull());
     expect(closed).toBe(1);
+    expect(confirm).not.toHaveBeenCalled();
     confirm.mockRestore();
+  });
+});
+
+describe("TableMap - keeps itself fresh (restiq-web#472)", () => {
+  const tableCalls = (fetchMock: ReturnType<typeof stubFetch>) => fetchMock.mock.calls.filter(([url]) => url.endsWith("/table-map")).length;
+  const tick = (ms = 10_000) => act(() => vi.advanceTimersByTimeAsync(ms));
+  const status = (id: string) => screen.getByTestId(`table-tile-status-${id}`).textContent;
+
+  function setVisibility(state: DocumentVisibilityState) {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
+  }
+
+  async function renderWithFakeTimers() {
+    vi.useFakeTimers();
+    renderTableMap();
+    await tick(0);
+  }
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    setVisibility("visible");
+  });
+
+  it("picks up a table opened elsewhere every 10 s without a skeleton, and keeps the last data if a refresh fails", async () => {
+    let response = () => jsonResponse(tables());
+    stubFetch(() => response());
+    await renderWithFakeTimers();
+    expect(status("t1")).toBe("Available");
+
+    response = () => jsonResponse(tables([{ status: "occupied", orderId: "order-t1", ownerId: "staff-priya" }]));
+    await tick();
+    expect(status("t1")).toBe("Occupied");
+    expect(screen.queryByTestId("table-map-loading")).toBeNull();
+
+    response = () => jsonResponse({ error: { message: "down" } }, 500);
+    await tick();
+    expect(status("t1")).toBe("Occupied");
+    expect(screen.queryByTestId("table-map-error")).toBeNull();
+  });
+
+  it("does not poll while hidden, refetches on becoming visible, and stops on unmount", async () => {
+    const fetchMock = stubFetch(() => jsonResponse(tables()));
+    await renderWithFakeTimers();
+
+    setVisibility("hidden");
+    await tick(30_000);
+    expect(tableCalls(fetchMock)).toBe(1);
+
+    setVisibility("visible");
+    await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+    expect(tableCalls(fetchMock)).toBe(2);
+
+    cleanup();
+    await tick(30_000);
+    expect(tableCalls(fetchMock)).toBe(2);
+  });
+
+  it("does not stack requests while the previous one is still running", async () => {
+    let calls = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) => {
+        if (!url.endsWith("/table-map")) return Promise.resolve(jsonResponse({}, 404));
+        calls += 1;
+        return calls === 1 ? Promise.resolve(jsonResponse(tables())) : new Promise<Response>(() => undefined);
+      }),
+    );
+    await renderWithFakeTimers();
+    await tick(40_000);
+    expect(calls).toBe(2);
+  });
+
+  it("holds off while the transfer dialog is open, which offers payment without a transfer", async () => {
+    const fetchMock = stubFetch(() => jsonResponse(tables()));
+    await renderWithFakeTimers();
+
+    fireEvent.click(screen.getByTestId("table-tile-t9"));
+    const link = screen.getByTestId("transfer-take-payment");
+    expect(link.getAttribute("href")).toBe("/pos/orders/order-t9/settle");
+    await tick(30_000);
+    expect(tableCalls(fetchMock)).toBe(1);
+    expect(fetchMock.mock.calls.some(([url]) => url.endsWith("/transfer"))).toBe(false);
+
+    fireEvent.click(screen.getByTestId("transfer-cancel"));
+    await tick();
+    expect(tableCalls(fetchMock)).toBe(2);
   });
 });

@@ -3,6 +3,7 @@
 // the right - so nothing jumps when switching modes.
 import Link from "next/link";
 import { LockTillButton } from "./lock-till-button";
+import { HubStatusStrip } from "../hub-status";
 import { TenantTestBadge } from "@/components/tenant-test-badge";
 
 const HREF = { counter: "/pos/counter", tables: "/pos/table-map" } as const;
@@ -26,7 +27,7 @@ export function ModeToggle({ current }: Readonly<{ current: "counter" | "tables"
       href={HREF[other]}
       data-testid="pos-mode-toggle"
       aria-label={`Switch to ${other === "tables" ? "Tables" : "Counter"} mode`}
-      className="inline-flex items-center gap-2 rounded-full px-2 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="inline-flex max-md:min-h-10 items-center gap-2 rounded-full px-2 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       {label("counter", "Counter")}
       <span aria-hidden="true" className="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full bg-primary/25 ring-1 ring-primary/50">
@@ -53,12 +54,13 @@ export function PosHeader({
       </div>
       <ModeToggle current={mode} />
       <div className="ml-auto flex flex-wrap items-center gap-3">
+        <HubStatusStrip pillTestId="pos-header-status" />
         {children}
         {/* PE-19: shift, payments, status and clock-out live in the /pos shell; Lock signs out to the PIN pad. */}
         <Link
           href="/pos/shift"
           data-testid="pos-header-more"
-          className="rounded-lg px-2 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex max-md:min-h-10 items-center rounded-lg px-2 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           Shift &amp; more
         </Link>

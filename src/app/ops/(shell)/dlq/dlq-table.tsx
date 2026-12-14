@@ -107,7 +107,7 @@ function DlqResults({ view, onBack }: Readonly<{ view: ResultsView; onBack: () =
           <p className="mt-1 text-sm text-muted-foreground">Replay results</p>
         </div>
         <Button variant="secondary" data-testid="dlq-results-back" onClick={onBack}>
-          <RotateCcw aria-hidden="true" /> Back to queue
+          <RotateCcw aria-hidden="true" /> Back to Failed syncs
         </Button>
       </div>
 
@@ -333,7 +333,7 @@ export function DlqTable() {
       <div className="mt-4 overflow-x-auto rounded-lg border border-border/40 bg-card">
         {failed ? (
           <div className="p-4">
-            <LoadErrorPanel message="The dead-letter queue could not be loaded." onRetry={retry} testId="dlq-error" />
+            <LoadErrorPanel message="Failed syncs could not be loaded." onRetry={retry} testId="dlq-error" />
           </div>
         ) : (
           <table className="w-full text-sm" data-testid="dlq-table">
@@ -367,14 +367,18 @@ export function DlqTable() {
                     </td>
                     <td className="px-4 text-muted-foreground">{row.tenantName}</td>
                     <td className="px-4 text-muted-foreground">{row.deviceLabel}</td>
-                    <td className="px-4">
+                    <td className="px-4 py-2">
                       <span
                         data-testid={`dlq-row-${row.id}-reason`}
                         className="font-label inline-flex items-center rounded-[6px] border border-status-warning/50 bg-status-warning/10 px-2 py-0.5 text-xs font-semibold uppercase tracking-wider text-status-warning"
-                        title={row.reasonText}
                       >
                         {REASON_CODE_LABELS[row.reasonCode] ?? row.reasonCode}
                       </span>
+                      {row.reasonText && (
+                        <span data-testid={`dlq-row-${row.id}-reason-text`} className="mt-1 block text-xs text-muted-foreground">
+                          {row.reasonText}
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 text-muted-foreground">
                       <AgeCell createdAt={row.createdAt} />
@@ -404,7 +408,7 @@ export function DlqTable() {
               </div>
             ) : (
               <div data-testid="dlq-empty">
-                <p className="font-headline text-lg font-medium">The queue is empty</p>
+                <p className="font-headline text-lg font-medium">No failed syncs</p>
                 <p className="mt-1 text-sm text-muted-foreground">Rejected ops that need a human look will show up here.</p>
               </div>
             )}
@@ -430,7 +434,7 @@ export function DlqTable() {
       <ConfirmReasonDialog
         open={replayTarget !== null}
         title={`Replay ${operationLabel(replayTarget ?? placeholderRow("", query))} on ${replayTarget?.deviceLabel ?? ""}?`}
-        description="Replaying checks the idempotency ledger first: an already-applied op returns duplicate with no second effect."
+        description="Changes that were already applied are skipped, never applied twice."
         verb="Replay operation"
         busy={actionBusy}
         onCancel={() => setReplayTarget(null)}
@@ -440,7 +444,7 @@ export function DlqTable() {
       <ConfirmReasonDialog
         open={bulkConfirmOpen}
         title={`Replay ${data?.total ?? 0} operation${data?.total === 1 ? "" : "s"} matching the current filters?`}
-        description="Each op is checked against the idempotency ledger individually - already-applied ops come back duplicate, nothing is double-applied."
+        description="Changes that were already applied are skipped, never applied twice."
         verb="Replay all"
         busy={actionBusy}
         onCancel={() => setBulkConfirmOpen(false)}

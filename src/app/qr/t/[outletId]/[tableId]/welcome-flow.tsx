@@ -28,7 +28,6 @@ import {
   backspacePin,
   initialFlowState,
   isValidName,
-  isValidPhone,
   PIN_LENGTH,
   type WelcomeFlowState,
 } from "./welcome-flow-state";
@@ -43,17 +42,21 @@ function errorMessage(body: ApiErrorBody, fallback: string): string {
 }
 
 const JOIN_INVITE_NOTICE = "Someone at this table started ordering in the last 30 minutes - join them with their PIN below.";
+const WRONG_PIN_HELP = "That PIN didn't match - ask someone at your table for the 4-digit PIN. It is shown on their Cart screen.";
 const START_INVITE_NOTICE = "This table doesn't have an order started yet - you can start one below.";
 
 export function WelcomeFlow({
   outletId,
   tableId,
   welcome = null,
+  canContinue = false,
 }: Readonly<{
   outletId: string;
   tableId: string;
   /** Who and where the guest scanned (CU-22/PE-24); null leaves the names out. */
   welcome?: TableWelcome | null;
+  /** This phone already has a live session for this same table (issue #571). */
+  canContinue?: boolean;
 }>) {
   const menuHref = "/qr/menu";
   const [state, setState] = useState<WelcomeFlowState>(initialFlowState);
@@ -62,20 +65,19 @@ export function WelcomeFlow({
   // simpler than threading digit-entry state back up through WelcomeFlowState).
   const [joinAttempt, setJoinAttempt] = useState(0);
 
-  async function startSession(name: string, phone: string) {
+  async function startSession(name: string) {
     setState((s) => (s.step === "start-form" ? { ...s, pending: true, error: null } : s));
     let res: Response;
     try {
       res = await fetch("/qr/auth/start", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ outletId, tableId, name, phone }),
+        body: JSON.stringify({ outletId, tableId, name }),
       });
     } catch {
       setState({
         step: "start-form",
         name,
-        phone,
         error: "Couldn't reach the restaurant - check your connection and try again",
         notice: null,
         pending: false,
@@ -95,7 +97,6 @@ export function WelcomeFlow({
       setState({
         step: "start-form",
         name,
-        phone,
         error: errorMessage(body, "Couldn't start your table session - please try again"),
         notice: null,
         pending: false,
@@ -133,16 +134,13 @@ export function WelcomeFlow({
       if (body.error?.code === "no_open_session") {
         // The truth was "start", not "join" - flip modes with a friendly
         // line, same discipline as the start->join flip above.
-        setState({ step: "start-form", name, phone: "", error: null, notice: START_INVITE_NOTICE, pending: false });
+        setState({ step: "start-form", name, error: null, notice: START_INVITE_NOTICE, pending: false });
         return;
       }
-      const fallback =
-        res.status === 429
-          ? "Too many incorrect attempts - try again shortly"
-          : body.error?.code === "invalid_pin"
-            ? "That PIN didn't match - ask your table for the 4-digit code"
-            : "Couldn't join the table - please try again";
-      setState({ step: "join-form", name, pin: "", error: errorMessage(body, fallback), notice: null, pending: false });
+      const fallback = res.status === 429 ? "Too many incorrect attempts - try again shortly" : "Couldn't join the table - please try again";
+      // Issue #508: always say where the PIN lives - the backend's own wording doesn't.
+      const error = body.error?.code === "invalid_pin" ? WRONG_PIN_HELP : errorMessage(body, fallback);
+      setState({ step: "join-form", name, pin: "", error, notice: null, pending: false });
       setJoinAttempt((n) => n + 1);
       return;
     }
@@ -158,7 +156,7 @@ export function WelcomeFlow({
 
   function switchToStart() {
     setState((s) =>
-      s.step === "join-form" ? { step: "start-form", name: s.name, phone: "", error: null, notice: null, pending: false } : s,
+      s.step === "join-form" ? { step: "start-form", name: s.name, error: null, notice: null, pending: false } : s,
     );
   }
 
@@ -172,6 +170,15 @@ export function WelcomeFlow({
           </p>
         </header>
       )}
+      {canContinue && (state.step === "start-form" || state.step === "join-form") ? (
+        <Link
+          href={menuHref}
+          data-testid="qr-entry-continue"
+          className="mt-8 flex min-h-12 w-full items-center justify-center rounded-xl bg-primary px-4 py-3 text-base font-semibold text-primary-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          Continue your order
+        </Link>
+      ) : null}
       <div className="mt-8" role="region" aria-live="polite" aria-label="Table session status">
         {state.step === "start-form" ? (
           <StartForm state={state} onSubmit={startSession} onSwitchToJoin={switchToJoin} />
@@ -193,19 +200,18 @@ function StartForm({
   onSwitchToJoin,
 }: Readonly<{
   state: Extract<WelcomeFlowState, { step: "start-form" }>;
-  onSubmit: (name: string, phone: string) => void;
+  onSubmit: (name: string) => void;
   onSwitchToJoin: () => void;
 }>) {
   const [name, setName] = useState(state.name);
-  const [phone, setPhone] = useState(state.phone);
-  const canSubmit = isValidName(name) && isValidPhone(phone) && !state.pending;
+  const canSubmit = isValidName(name) && !state.pending;
 
   return (
     <form
       data-testid="qr-start-form"
       onSubmit={(e) => {
         e.preventDefault();
-        if (canSubmit) onSubmit(name.trim(), phone);
+        if (canSubmit) onSubmit(name.trim());
       }}
     >
       <h2 className="font-headline text-2xl font-semibold text-foreground">Welcome, order together with your table.</h2>
@@ -222,29 +228,12 @@ function StartForm({
             onChange={(e) => setName(e.target.value)}
             placeholder="E.g. Rahul"
             autoComplete="name"
+            aria-describedby={name.trim() ? undefined : "qr-name-hint"}
             className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-3 text-base text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
-        </div>
-        <div className="mt-4">
-          <label htmlFor="qr-phone" className="text-xs font-medium text-muted-foreground">
-            Phone number
-          </label>
-          <input
-            id="qr-phone"
-            data-testid="qr-phone-input"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
-            placeholder="10-digit number"
-            inputMode="numeric"
-            autoComplete="tel"
-            aria-describedby={phone !== "" && !isValidPhone(phone) ? "qr-phone-hint" : undefined}
-            aria-invalid={phone !== "" && !isValidPhone(phone)}
-            className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-3 text-base tabular-nums text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
-          {/* PE-24/CU-22: say why Start Session is still greyed out. */}
-          {phone !== "" && !isValidPhone(phone) && (
-            <p id="qr-phone-hint" data-testid="qr-phone-hint" className="mt-1 text-xs text-error-soft">
-              Enter your 10-digit mobile number.
+          {name.trim() ? null : (
+            <p id="qr-name-hint" data-testid="qr-name-hint" className="mt-1 text-xs text-muted-foreground">
+              Enter your name to start
             </p>
           )}
         </div>
@@ -385,7 +374,7 @@ function JoinForm({
       <h2 className="font-headline text-2xl font-semibold text-foreground">Join your table.</h2>
       {/* CU-26: a stranger's abandoned start must not read as "ask your friend" forever - it frees up after 30 idle minutes. */}
       <p className="mt-1 text-sm text-muted-foreground">
-        Someone at this table already started ordering. If you&apos;re with them, ask for the 4-digit table PIN. If they left without ordering, the table frees up
+        Someone at this table already started ordering. If you&apos;re with them, ask for the 4-digit table PIN - it is shown on their Cart screen. If they left without ordering, the table frees up
         after 30 minutes - or ask our staff.
       </p>
 

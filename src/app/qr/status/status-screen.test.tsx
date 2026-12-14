@@ -53,6 +53,39 @@ describe("StatusScreen", () => {
     expect(orderNodes[1].getAttribute("data-testid")).toBe(`status-order-${READY_ORDER.orderId}`);
   });
 
+  it("numbers table orders 1, 2 by when placed and never shows the internal id", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(200, TWO_ORDERS)));
+    render(<StatusScreen />);
+    await screen.findByTestId(`status-order-${PREPARING_ORDER.orderId}`);
+
+    expect(screen.getByTestId(`status-order-id-${READY_ORDER.orderId}`).textContent).toBe("Order 1");
+    expect(screen.getByTestId(`status-order-id-${PREPARING_ORDER.orderId}`).textContent).toBe("Order 2");
+    expect(document.body.textContent).not.toContain("D4E5");
+  });
+
+  it("shows a kiosk order's pickup number as its order number", async () => {
+    const kiosk = { ...PREPARING_ORDER, tokenNumber: 42 };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(200, { sessionId: "s1", orders: [kiosk] })));
+    render(<StatusScreen />);
+    await screen.findByTestId(`status-order-${kiosk.orderId}`);
+
+    expect(screen.getByTestId(`status-order-id-${kiosk.orderId}`).textContent).toBe("Order 42");
+    expect(screen.getByTestId(`status-order-token-${kiosk.orderId}`).textContent).toBe("42");
+    // #547: true whether the guest paid by card at the kiosk or not - never a bare "Pay at the counter".
+    expect(screen.getByTestId(`status-order-collect-${kiosk.orderId}`).textContent).toBe(
+      "Collect when your number is called. If you have not paid yet, pay at the counter.",
+    );
+    expect(screen.queryByText("Pay at the counter")).toBeNull();
+  });
+
+  it("does not show the kiosk collect line on a table order", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(200, { sessionId: "s1", orders: [PREPARING_ORDER] })));
+    render(<StatusScreen />);
+    await screen.findByTestId(`status-order-${PREPARING_ORDER.orderId}`);
+
+    expect(screen.queryByTestId(`status-order-collect-${PREPARING_ORDER.orderId}`)).toBeNull();
+  });
+
   it("links each order's Request bill to its own checkout bill (CAP-5)", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(200, TWO_ORDERS)));
     render(<StatusScreen />);
@@ -60,6 +93,7 @@ describe("StatusScreen", () => {
 
     const link = screen.getByTestId(`status-request-bill-${PREPARING_ORDER.orderId}`) as HTMLAnchorElement;
     expect(link.getAttribute("href")).toBe(`/qr/checkout?orderId=${PREPARING_ORDER.orderId}`);
+    expect(screen.getByTestId("status-back-to-menu").getAttribute("href")).toBe("/qr/menu"); // #509
   });
 
   it("highlights the order's furthest reached step as active, marks earlier steps done, and leaves later steps upcoming", async () => {

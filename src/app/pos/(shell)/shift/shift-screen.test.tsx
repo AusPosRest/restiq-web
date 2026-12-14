@@ -68,7 +68,7 @@ describe("ShiftScreen - open shift", () => {
     await userEvent.click(screen.getByTestId("open-shift-keypad-digit-5"));
     await userEvent.click(screen.getByTestId("open-shift-keypad-digit-0"));
     await userEvent.click(screen.getByTestId("open-shift-keypad-digit-0"));
-    expect(screen.getByTestId("open-shift-keypad-display").textContent).toBe("₹5.00");
+    expect(screen.getByTestId("open-shift-keypad-display").textContent).toBe("₹500.00");
     expect(screen.getByTestId("open-shift-submit")).toHaveProperty("disabled", false);
   });
 
@@ -78,7 +78,14 @@ describe("ShiftScreen - open shift", () => {
     render(<ShiftScreen outletId="outlet-1" />);
     await screen.findByTestId("open-shift-form");
     await userEvent.click(screen.getByTestId("open-shift-keypad-digit-5"));
-    await waitFor(() => expect(screen.getByTestId("open-shift-keypad-display").textContent).toBe("A$0.05"));
+    await waitFor(() => expect(screen.getByTestId("open-shift-keypad-display").textContent).toBe("A$5.00"));
+    // restiq-web#370: cents go after the decimal point.
+    await userEvent.click(screen.getByTestId("open-shift-keypad-decimal"));
+    await userEvent.click(screen.getByTestId("open-shift-keypad-digit-0"));
+    await userEvent.click(screen.getByTestId("open-shift-keypad-digit-5"));
+    expect(screen.getByTestId("open-shift-keypad-display").textContent).toBe("A$5.05");
+    await userEvent.click(screen.getByTestId("open-shift-keypad-clear"));
+    expect(screen.getByTestId("open-shift-keypad-display").textContent).toBe("A$0.00");
   });
 
   it("opens a shift with the entered float and shows the dashboard", async () => {
@@ -93,8 +100,21 @@ describe("ShiftScreen - open shift", () => {
     await userEvent.click(screen.getByTestId("open-shift-submit"));
 
     expect(await screen.findByTestId("shift-dashboard")).toBeTruthy();
-    expect(screen.getByTestId("shift-opening-float").textContent).toBe("₹20.00");
+    expect(screen.getByTestId("shift-opening-float").textContent).toBe("₹2,000.00");
     expect(screen.getByTestId("movement-log-empty")).toBeTruthy();
+  });
+});
+
+describe("ShiftScreen - back to bill (restiq-web#470)", () => {
+  it("offers Back to bill once a shift is open, and not without returnTo", async () => {
+    currentShift = { id: "shift-1", outletId: OUTLET_ID, openedAt: "2026-08-25T09:00:00.000Z", floatMinor: 100, cashMovements: [] };
+    stubFetch();
+    const { unmount } = render(<ShiftScreen outletId={OUTLET_ID} returnTo="/pos/orders/o1/settle" />);
+    expect((await screen.findByTestId("shift-return")).getAttribute("href")).toBe("/pos/orders/o1/settle");
+    unmount();
+    render(<ShiftScreen outletId={OUTLET_ID} />);
+    await screen.findByTestId("shift-dashboard");
+    expect(screen.queryByTestId("shift-return")).toBeNull();
   });
 });
 
@@ -121,6 +141,21 @@ describe("ShiftScreen - cash movements", () => {
     expect(screen.getByTestId("movement-submit")).toHaveProperty("disabled", false);
   });
 
+  it("shows no red errors when the dialog opens, only once a field is touched (restiq-web#551)", async () => {
+    stubFetch();
+    await openAShift();
+
+    await userEvent.click(screen.getByTestId("log-movement-open"));
+    expect(screen.queryByTestId("movement-amount-error")).toBeNull();
+    expect(screen.queryByTestId("movement-reason-error")).toBeNull();
+
+    await userEvent.click(screen.getByTestId("movement-reason"));
+    await userEvent.tab();
+    // Leaving the reason box also explains the missing amount (it comes first), so the greyed-out button is never a mystery.
+    expect(screen.getByTestId("movement-reason-error")).toBeTruthy();
+    expect(screen.getByTestId("movement-amount-error")).toBeTruthy();
+  });
+
   it("logs a cash movement and appends it to the log with its reason", async () => {
     stubFetch();
     await openAShift();
@@ -134,7 +169,7 @@ describe("ShiftScreen - cash movements", () => {
 
     expect(await screen.findByTestId("movement-row-movement-1")).toBeTruthy();
     expect(screen.getByTestId("movement-row-movement-1").textContent).toContain("Petty cash for supplies");
-    expect(screen.getByTestId("movement-row-movement-1").textContent).toContain("₹5.00");
+    expect(screen.getByTestId("movement-row-movement-1").textContent).toContain("₹500.00");
     expect(screen.queryByTestId("log-movement-dialog")).toBeNull();
   });
 });

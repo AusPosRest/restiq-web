@@ -36,9 +36,25 @@ describe("ManagerPinDialog", () => {
     expect(screen.queryByTestId("manager-pin-dialog")).toBeNull();
   });
 
+  it("carries the POS dark theme even though it is portalled outside the /pos wrapper (restiq-web#474)", () => {
+    renderDialog();
+    const dialog = screen.getByTestId("manager-pin-dialog");
+    expect(dialog.closest(".pos-theme")).toBe(dialog);
+  });
+
   it("shows a title naming the specific action being gated", () => {
     renderDialog({ actionTitle: "Refund" });
     expect(screen.getByTestId("manager-pin-dialog-title").textContent).toBe("Manager approval — Refund");
+  });
+
+  it("shows what is being approved when given a summary, and nothing extra when not (restiq-web#500)", () => {
+    const { unmount } = renderDialog({ summary: "Refund ₹120.00 to Cash" });
+    expect(screen.getByTestId("manager-pin-summary").textContent).toBe("Refund ₹120.00 to Cash");
+    expect(screen.getByTestId("manager-pin-dialog").getAttribute("aria-describedby")).toBe(screen.getByTestId("manager-pin-summary").id);
+    unmount();
+
+    renderDialog();
+    expect(screen.queryByTestId("manager-pin-summary")).toBeNull();
   });
 
   it("renders a distinct title per action type", () => {

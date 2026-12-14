@@ -4,6 +4,8 @@
 // src/platform/pos-jwt.ts) plus the chosen outlet for the real pos session.
 // Mirrors ../login/route.ts's cookie-issuing shape via session-cookies.ts.
 import { NextResponse } from "next/server";
+import { apiUrl } from "@/lib/api-url";
+import { API_FAILED_MESSAGE } from "@/lib/api-messages";
 import { posLoginResponse } from "../session-cookies";
 import type { PosLoginResult } from "../types";
 
@@ -21,21 +23,21 @@ export async function POST(request: Request): Promise<NextResponse> {
     return errorResponse(400, { error: { code: "validation_failed", message: "outletId is required" } });
   }
 
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL;
-  if (!apiUrl) {
+  const url = apiUrl();
+  if (!url) {
     return errorResponse(500, { error: { code: "misconfigured", message: "NEXT_PUBLIC_API_URL is not set" } });
   }
 
   let upstream: Response;
   try {
-    upstream = await fetch(`${apiUrl}/pos/v1/auth/select-outlet`, {
+    upstream = await fetch(`${url}/pos/v1/auth/select-outlet`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ pendingToken, outletId }),
       cache: "no-store",
     });
   } catch {
-    return errorResponse(502, { error: { code: "upstream_unreachable", message: "The API could not be reached" } });
+    return errorResponse(502, { error: { code: "upstream_unreachable", message: API_FAILED_MESSAGE } });
   }
 
   if (!upstream.ok) {
@@ -44,5 +46,5 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   const data = (await upstream.json()) as PosLoginResult;
-  return posLoginResponse(data);
+  return posLoginResponse(data, request);
 }

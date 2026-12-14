@@ -27,10 +27,32 @@ describe("Marketing landing page (issue #262)", () => {
     expect(screen.getByTestId("landing-footer-privacy").getAttribute("href")).toBe("/privacy");
   });
 
+  it("#538: the header Sign in link is not hidden on phones", () => {
+    render(<Home />);
+    const classes = screen.getByTestId("landing-sign-in").className.split(/\s+/);
+    expect(classes).not.toContain("hidden");
+  });
+
   it("anchors the nav to real sections", () => {
     const { container } = render(<Home />);
     for (const id of ["product", "offline", "payments", "faq"]) {
       expect(container.querySelector(`#${id}`)).not.toBeNull();
+    }
+  });
+
+  it("shows the demo links only where /demo exists (production needs DEMO_PAGES=on)", () => {
+    const ids = ["landing-nav-demo", "landing-hero-demo", "landing-faq-demo", "landing-cta-demo", "landing-footer-demo"];
+    vi.stubEnv("NODE_ENV", "production");
+    try {
+      const off = render(<Home />);
+      for (const id of ids) expect(screen.queryByTestId(id)).toBeNull();
+      expect(off.container.textContent).not.toMatch(/demo/i);
+      off.unmount();
+      vi.stubEnv("DEMO_PAGES", "on");
+      render(<Home />);
+      for (const id of ids) expect(screen.getByTestId(id).getAttribute("href")).toBe("/demo");
+    } finally {
+      vi.unstubAllEnvs();
     }
   });
 });
