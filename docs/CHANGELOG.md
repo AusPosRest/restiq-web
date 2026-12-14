@@ -5,6 +5,10 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Google Play signing key in app links (#602)
+
+- `public/.well-known/assetlinks.json` now lists Google Play's app signing key for `com.niftypos.app` (SHA-256 `9E:09:96:41…9E:25`), so the Play-installed app opens full screen without Chrome's address bar.
+
 ## Unreleased - Windows download link (#600)
 
 - The landing footer's Windows app link now downloads `NiftyPOS-Setup.exe` (installer 0.2.1 onwards); the old `RESTIQ-POS-Setup.exe` name is gone from the latest release.
