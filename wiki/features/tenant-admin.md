@@ -701,9 +701,9 @@ story. Backend counterpart: `restiq-backend/wiki/features/tenant-admin.md`.
 - **Intent:** an owner browses and exports Sales, Financial (GST/BAS-ready),
   Menu Engineering, Operations, Inventory, and Labour reports, and can send
   summarised journals to an accounting tool.
-- **Reality constraint:** no Order/Bill/Payment model or Z-report/Document
-  immutable model exists anywhere in the schema yet - POS Core Loop hasn't
-  been built. `GET /admin/v1/reports` (`restiq-backend#42`) returns one entry
+- **Reality constraint (superseded by #243 below):** no Order/Bill/Payment
+  model or Z-report/Document immutable model exists anywhere in the schema
+  yet - POS Core Loop hasn't been built. `GET /admin/v1/reports` (`restiq-backend#42`) returns one entry
   per named report type; six of the eight are honestly `hasData: false` with
   an explanatory message (`"Available once POS Core Loop is live"`) and no
   export formats. Two are real, backed by tables that already exist: a menu
@@ -758,6 +758,40 @@ story. Backend counterpart: `restiq-backend/wiki/features/tenant-admin.md`.
   (`test/reports-catalogue.e2e-spec.ts`, 13 tests) was run directly against
   real Postgres to confirm the read contract, independent of this
   reconciliation.
+
+### Reports → analytics pages (issue #243)
+
+- **Intent:** the POS Core Loop has shipped, so five catalogue entries that
+  said "Available once POS Core Loop is live" now have real data
+  (`restiq-backend#152`): Sales Summary, GST/BAS, End-of-day (Z) Report (new),
+  Menu Engineering and Operations Summary. Inventory and Labour Cost stay
+  honestly pending ("Needs stock tracking / staff pay rates").
+- **Built:** `/admin/reports/<key>` for each key (`sales-summary`, `gst-bas`,
+  `z-report`, `menu-engineering`, `operations-summary`). `report-page.tsx` is
+  the shared shell: outlet-scoped via `useOutlets` with the same
+  `key={outlet.id}` remount as Payments, outlet-local From/To dates
+  (`payments-state.ts`'s helpers) plus Today / 7 days / 30 days quick ranges
+  (`analytics-state.ts#lastDaysRange`), load/error/retry, and Export CSV.
+  `analytics-reports.tsx` holds each report's body - KPI tiles
+  (`KpiStatCard`), one recharts bar chart, plain tables - and the five page
+  components the route `page.tsx` files render. Wire shapes and display
+  helpers live in `analytics-state.ts`.
+- **API:** `api.ts#fetchRangeReport(key, { outletId, from, to })` ->
+  `GET /admin/v1/reports/:key`; `exportRangeReport` -> `.../:key/export`
+  with the same range and `format=csv`. Every response carries its own
+  `currency`, so these pages don't use the local INR constant.
+- **Catalogue:** a live analytics card (`hasData` and a key in
+  `ANALYTICS_REPORTS`) shows "Open report" (`report-card-<key>-open`)
+  instead of Export - its export needs an outlet and range, which only the
+  page has.
+- **Figures to know:** GST/BAS uses exact two-decimal money
+  (`formatMoneyExact`); every other page uses the whole-unit
+  `formatPriceMinor`. Refunds count in the period their credit note was
+  issued. Menu Engineering is volume only (no item cost yet). Z report
+  takings are the bills finalised while each shift was open (bills carry no
+  shift id).
+- **Dashboard:** the Sales tile is now live, because the backend returns `hasData:
+  true` with net sales since outlet-local midnight - no web change needed.
 
 ### Reports → Payments (issue #137)
 

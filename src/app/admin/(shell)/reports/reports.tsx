@@ -11,6 +11,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { AdminApiError, exportReport } from "../../api";
 import { LoadErrorPanel, Skeleton } from "../data-states";
+import { useOutlets } from "../outlet-context";
 import { useToast } from "../toast";
 import { useAdminLoad } from "../use-admin-load";
 import { ExportDestinationsDialog } from "./export-destinations-dialog";
@@ -41,6 +42,8 @@ export function Reports() {
 }
 
 function ReportsCatalogue({ reports }: Readonly<{ reports: ReportDefinition[] }>) {
+  const { outlets, selectedOutletId } = useOutlets();
+  const selectedOutlet = outlets.find((outlet) => outlet.id === selectedOutletId);
   const toast = useToast();
   const [exportingKey, setExportingKey] = useState<string | null>(null);
   const [destinationsOpen, setDestinationsOpen] = useState(false);
@@ -91,7 +94,7 @@ function ReportsCatalogue({ reports }: Readonly<{ reports: ReportDefinition[] }>
           <h2 className="font-headline text-lg font-semibold">{categoryLabel(group.category)}</h2>
           <div className="mt-3 grid grid-cols-2 gap-4 xl:grid-cols-3">
             {group.reports.map((report) => (
-              <ReportCard key={report.key} report={report} exporting={exportingKey === report.key} onExport={(key, format) => void handleExport(key, format)} />
+              <ReportCard key={report.key} report={report} outlet={selectedOutlet} exporting={exportingKey === report.key} onExport={(key, format) => void handleExport(key, format)} />
             ))}
           </div>
         </section>

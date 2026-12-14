@@ -1,6 +1,7 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { OutletProvider } from "../outlet-context";
 import { ToastProvider } from "../toast";
 import { Reports } from "./reports";
 import type { ExportDestinationView, ReportDefinition } from "./reports-state";
@@ -62,7 +63,9 @@ function stubFetch() {
 function renderReports() {
   return render(
     <ToastProvider>
-      <Reports />
+      <OutletProvider>
+        <Reports />
+      </OutletProvider>
     </ToastProvider>,
   );
 }
@@ -82,7 +85,7 @@ describe("Reports", () => {
 
     await screen.findByTestId("reports-load-error");
     await userEvent.click(screen.getByTestId("reports-load-error-retry"));
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls.filter(([input]) => String(input).endsWith("/reports"))).toHaveLength(2);
   });
 
   it("groups report cards by category and shows the backend's honest message for reports with no data source yet", async () => {
@@ -93,6 +96,41 @@ describe("Reports", () => {
     expect(screen.getByTestId("report-card-sales-summary-message").textContent).toBe("Available once POS Core Loop is live");
     expect(screen.getByTestId("report-card-sales-summary-pending")).toBeTruthy();
     expect(screen.queryByTestId("report-card-sales-summary-export")).toBeNull();
+  });
+
+  it("links a live analytics report to its own page instead of a bare export", async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/reports")) return Promise.resolve(jsonResponse([{ ...PENDING_REPORT, hasData: true, message: "Net sales", exportFormats: ["csv"] }]));
+      return Promise.resolve(jsonResponse({ error: { code: "not_found", message: "unexpected path" } }, 404));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderReports();
+
+    const open = await screen.findByTestId("report-card-sales-summary-open");
+    expect(open.getAttribute("href")).toBe("/admin/reports/sales-summary");
+    expect(screen.queryByTestId("report-card-sales-summary-export")).toBeNull();
+  });
+
+  it("previews a live analytics report's last-7-day figures on the card when an outlet is selected", async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/reports")) return Promise.resolve(jsonResponse([{ ...PENDING_REPORT, hasData: true, message: "Net sales", exportFormats: ["csv"] }]));
+      if (url.includes("/admin/api/outlets")) return Promise.resolve(jsonResponse([{ id: "o1", name: "Indiranagar", address: "", type: "dine_in", timezone: "Asia/Kolkata" }]));
+      if (url.includes("/admin/api/reports/sales-summary?")) {
+        expect(url).toContain("outletId=o1");
+        return Promise.resolve(
+          jsonResponse({ currency: "INR", billCount: 6, grossMinor: 400000, discountMinor: 0, taxMinor: 0, refundCount: 0, refundMinor: 0, netMinor: 397600, averageBillMinor: 66266, byMethod: [], bySource: [], granularity: "day", series: [{ key: "2026-09-15", billCount: 6, grossMinor: 400000 }] }),
+        );
+      }
+      return Promise.resolve(jsonResponse({ error: { code: "not_found", message: "unexpected path" } }, 404));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderReports();
+
+    expect((await screen.findByTestId("report-card-sales-summary-preview-stat-net-sales")).textContent).toBe("₹3976");
+    expect(screen.getByTestId("report-card-sales-summary-preview-stat-bills").textContent).toBe("6");
+    expect(screen.getByTestId("report-card-sales-summary-open").textContent).toContain("Open report");
   });
 
   it("shows a working Export CSV action for a real report", async () => {

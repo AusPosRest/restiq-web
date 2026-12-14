@@ -616,6 +616,38 @@ export async function exportPayments(params: Omit<FetchPaymentsParams, "cursor" 
   return { filename, blob };
 }
 
+// --- Analytics reports (issue #243, web half of restiq-backend#152): Sales
+// Summary, GST/BAS, Z report, Menu Engineering, Operations. Each is GET
+// .../reports/:key?outletId&from&to (JSON) plus .../reports/:key/export
+// with the same range and format=csv - see analytics-state.ts for shapes.
+
+export interface ReportRangeParams {
+  outletId: string;
+  from: string;
+  to: string;
+}
+
+export function fetchRangeReport<T>(reportKey: string, params: ReportRangeParams): Promise<T> {
+  return adminApi<T>(`reports/${reportKey}?${new URLSearchParams({ ...params }).toString()}`);
+}
+
+export async function exportRangeReport(reportKey: string, params: ReportRangeParams): Promise<ReportExport> {
+  let res: Response;
+  try {
+    res = await fetch(`/admin/api/reports/${reportKey}/export?${new URLSearchParams({ ...params, format: "csv" }).toString()}`);
+  } catch {
+    throw new AdminApiError("The API could not be reached", 0);
+  }
+  if (!res.ok) {
+    const body: unknown = await res.json().catch(() => null);
+    const error = (body as { error?: { code?: string; message?: string } } | null)?.error;
+    throw new AdminApiError(error?.message ?? "The export failed", res.status, error?.code);
+  }
+  const blob = await res.blob();
+  const filename = filenameFromContentDisposition(res.headers.get("content-disposition")) ?? `${reportKey}.csv`;
+  return { filename, blob };
+}
+
 // --- Tax registration (issue #140, web half; restiq-backend#108, landing in
 // parallel). GET/PUT admin/v1/tax-registration - country/registrationType are
 // set at provisioning and never sent in the PUT body; PUT merges the given
