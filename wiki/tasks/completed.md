@@ -1,5 +1,6 @@
 # Completed
 
+- **2026-12-14** - Account deletion page (issue #604): new `src/app/delete-account/page.tsx` (static, public) with `delete-account-email`, `-privacy`, `-home`; `privacy-delete-account` link in the privacy page. Test: `delete-account/page.test.tsx`.
 - **2026-12-14** - Google Play signing key in app links (issue #602): added Play's app signing fingerprint to `public/.well-known/assetlinks.json`.
 - **2026-12-14** - Windows download link (issue #600): `landing-footer-windows` in `src/app/page.tsx` points at `NiftyPOS-Setup.exe`.
 - **2026-12-14** - Rebrand to NiftyPOS, visible text only (issue #598): titles, metadata, manifest, landing, /admin, /ops, /pos, /kds, device, demo and guide pages, contact email info@niftypos.com.au, logo letter R to N (`brand-icon.tsx`, landing header); env vars, headers, storage keys, route paths, test ids and the Windows installer URL kept. Demo video and poster still show the old name.

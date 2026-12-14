@@ -107,6 +107,10 @@ export default function PrivacyPage() {
             guest or staff records, we may refer you to that restaurant. We respond within a reasonable time, and you can complain to us first. If unsatisfied, you may contact the Office of the Australian
             Information Commissioner (Australia) or the Data Protection Board of India.
           </p>
+          <p className="mt-3">
+            Steps to delete an account are on the{" "}
+            <Link href="/delete-account" data-testid="privacy-delete-account" className="text-amber-400 underline underline-offset-2">account deletion page</Link>.
+          </p>
         </section>
 
         <section aria-labelledby="children">

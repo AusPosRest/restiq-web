@@ -5,6 +5,10 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Account deletion page (#604)
+
+- New public page `/delete-account` explains how to ask for an account and its data to be deleted (email info@niftypos.com.au, what is deleted and kept, 30 days). Linked from the "Your rights" section of `/privacy`.
+
 ## Unreleased - Google Play signing key in app links (#602)
 
 - `public/.well-known/assetlinks.json` now lists Google Play's app signing key for `com.niftypos.app` (SHA-256 `9E:09:96:41…9E:25`), so the Play-installed app opens full screen without Chrome's address bar.
