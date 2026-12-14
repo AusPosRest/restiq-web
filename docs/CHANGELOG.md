@@ -5,6 +5,9 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - public privacy policy (#435)
+
+- New public `/privacy` page (no sign-in, also reachable on tenant subdomains) linked from the landing footer. It names NiftyPOS as the business with info@niftypos.com.au as the contact (set in `ENTITY` at the top of `src/app/privacy/page.tsx`).
 ## Unreleased - Owner console: phone tables, quick date ranges, clearer switches (#572)
 
 - Fixed: on a phone the Reset PIN, Revoke access and Remove buttons on the Staff and Devices pages were off the edge of the screen. Less important columns now step aside on a phone so the buttons fit.
