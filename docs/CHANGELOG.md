@@ -5,6 +5,10 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Windows download link (#600)
+
+- The landing footer's Windows app link now downloads `NiftyPOS-Setup.exe` (installer 0.2.1 onwards); the old `RESTIQ-POS-Setup.exe` name is gone from the latest release.
+
 ## Unreleased - Rebrand to NiftyPOS, visible text only (#598)
 
 - Every screen, page title, manifest name, placeholder and contact address now says NiftyPOS (contact: info@niftypos.com.au; input placeholders use you@example.com). The logo tile shows N instead of R (landing header, home-screen icon, demo-video guide). `assetlinks.json` package name is now `com.niftypos.app`.
