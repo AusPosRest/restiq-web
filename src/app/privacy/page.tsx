@@ -5,16 +5,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "Privacy policy · RESTIQ",
-  description: "How RESTIQ collects, uses, shares and protects personal information.",
+  title: "Privacy policy · NiftyPOS",
+  description: "How NiftyPOS collects, uses, shares and protects personal information.",
 };
 
-// Fill these in one place before publishing.
 const ENTITY = {
-  name: "[BUSINESS LEGAL NAME]",
-  email: "[CONTACT EMAIL]",
+  name: "NiftyPOS",
+  email: "info@niftypos.com.au",
 };
-const LAST_UPDATED = "13 November 2026";
+const LAST_UPDATED = "14 December 2026";
 
 const H2 = "mt-10 text-xl font-semibold text-white";
 const UL = "mt-3 list-disc space-y-2 pl-5";
@@ -25,7 +24,7 @@ export default function PrivacyPage() {
       <header className="border-b border-white/10">
         <div className="mx-auto flex h-16 max-w-3xl items-center px-4 sm:px-6">
           <Link href="/" data-testid="privacy-home" className="rounded-md text-lg font-extrabold tracking-tight text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500">
-            RESTIQ
+            NiftyPOS
           </Link>
         </div>
       </header>
@@ -36,7 +35,7 @@ export default function PrivacyPage() {
         <section aria-labelledby="who">
           <h2 id="who" className={H2}>Who we are</h2>
           <p className="mt-3">
-            RESTIQ is a restaurant point-of-sale platform for Australia and India, operated by {ENTITY.name}. This policy explains how we handle personal
+            NiftyPOS is a restaurant point-of-sale platform for Australia and India, operated by {ENTITY.name}. This policy explains how we handle personal
             information under the Australian Privacy Act 1988 (including the Australian Privacy Principles) and India&apos;s Digital Personal Data Protection Act 2023.
           </p>
           <p className="mt-3">
@@ -51,7 +50,7 @@ export default function PrivacyPage() {
             <li>Restaurant data: menus, orders, bills, refunds, shift reports and tax invoices, including tax registration details such as GSTIN or ABN, and menu photos and branding you upload.</li>
             <li>Devices: POS, kitchen display, printer and kiosk devices are enrolled with one-time codes; we store the identifiers needed to recognise those devices.</li>
             <li>Audit records: changes such as voids, discounts and manager approvals are logged against the staff member who made them.</li>
-            <li>Guest orders: guests ordering by QR code or kiosk do not create an account. Orders may include a name the guest chooses to enter. Card details are entered with Stripe and never reach or get stored by RESTIQ; we keep only the payment status and a reference.</li>
+            <li>Guest orders: guests ordering by QR code or kiosk do not create an account. Orders may include a name the guest chooses to enter. Card details are entered with Stripe and never reach or get stored by NiftyPOS; we keep only the payment status and a reference.</li>
           </ul>
         </section>
 
@@ -112,7 +111,7 @@ export default function PrivacyPage() {
 
         <section aria-labelledby="children">
           <h2 id="children" className={H2}>Children</h2>
-          <p className="mt-3">RESTIQ is a business tool and is not directed at children. Accounts are created by restaurant owners and operators for adults.</p>
+          <p className="mt-3">NiftyPOS is a business tool and is not directed at children. Accounts are created by restaurant owners and operators for adults.</p>
         </section>
 
         <section aria-labelledby="changes">
