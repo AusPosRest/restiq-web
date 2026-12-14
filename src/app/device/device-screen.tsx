@@ -125,7 +125,7 @@ export function DeviceScreen() {
   return (
     <main className="flex min-h-screen flex-1">
       <section className="hidden flex-1 flex-col justify-between p-12 lg:flex" aria-hidden="true">
-        <p className="font-headline text-5xl font-bold tracking-tight text-primary">RESTIQ</p>
+        <p className="font-headline text-5xl font-bold tracking-tight text-primary">NiftyPOS</p>
         <p className="max-w-sm text-sm text-muted-foreground">
           Set this device up as a till, kitchen screen, kiosk or customer display with the one-time code from the owner
           console&apos;s Devices page.

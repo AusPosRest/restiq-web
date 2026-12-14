@@ -74,7 +74,7 @@ export function InstallBanner() {
     >
       {mode === "prompt" ? (
         <>
-          <p className="flex-1">Install RESTIQ as an app on this device.</p>
+          <p className="flex-1">Install NiftyPOS as an app on this device.</p>
           <Button size="sm" data-testid="install-banner-install" onClick={() => void prompt?.prompt().finally(() => setPrompt(null))}>
             Install
           </Button>

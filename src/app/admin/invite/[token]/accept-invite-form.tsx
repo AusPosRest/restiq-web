@@ -69,10 +69,10 @@ export function AcceptInviteForm({ token }: { token: string }) {
     return (
       <div data-testid="admin-accept-invite-invalid" className="mt-10 space-y-6 text-center">
         <p className="text-sm text-foreground">
-          This invite link is invalid or has expired. Ask your RESTIQ contact to send a fresh one, or reach out below.
+          This invite link is invalid or has expired. Ask your NiftyPOS contact to send a fresh one, or reach out below.
         </p>
         <a
-          href="mailto:support@restiq.example"
+          href="mailto:info@niftypos.com.au"
           data-testid="admin-accept-invite-support-link"
           className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-3 text-sm font-medium text-foreground transition-colors hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
         >

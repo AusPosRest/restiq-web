@@ -109,7 +109,7 @@ export function GoLiveChecklist() {
       >
         <PartyPopper className="size-8 text-status-active" aria-hidden="true" />
         <h2 className="font-headline text-xl font-semibold">You&apos;re live!</h2>
-        <p className="text-sm text-muted-foreground">RESTIQ is ready to take orders for your outlet.</p>
+        <p className="text-sm text-muted-foreground">NiftyPOS is ready to take orders for your outlet.</p>
         <Button asChild size="sm" data-testid="admin-checklist-to-dashboard">
           <Link href="/admin">Go to your dashboard</Link>
         </Button>

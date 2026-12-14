@@ -47,7 +47,7 @@ export function PosHeader({
     <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border/60 px-4 py-3 sm:px-6">
       <div className="shrink-0">
         <p className="font-headline flex items-center gap-2 whitespace-nowrap text-lg font-bold text-primary">
-          RESTIQ POS
+          NiftyPOS
           <TenantTestBadge endpoint="/pos/api/tenant" testId="pos-test-badge" />
         </p>
         <p className="font-label text-xs font-semibold uppercase tracking-wider text-muted-foreground">{subtitle}</p>

@@ -58,7 +58,7 @@ export function LoginForm({ nextPath, sessionExpired }: { nextPath: string; sess
           type="email"
           autoComplete="email"
           required
-          placeholder="you@restiq.example"
+          placeholder="you@example.com"
           aria-invalid={error === GENERIC_ERROR || undefined}
           className="w-full rounded-lg border border-border bg-input px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
         />

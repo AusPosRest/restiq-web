@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>How we make RESTIQ's demo videos</title>
-<meta name="description" content="How RESTIQ's demo videos are made: scripted browser recordings with on-screen captions, a JSON script, an ElevenLabs voice and ffmpeg. And how to make your own.">
-<meta property="og:title" content="How we make RESTIQ's demo videos">
+<title>How we make NiftyPOS's demo videos</title>
+<meta name="description" content="How NiftyPOS's demo videos are made: scripted browser recordings with on-screen captions, a JSON script, an ElevenLabs voice and ffmpeg. And how to make your own.">
+<meta property="og:title" content="How we make NiftyPOS's demo videos">
 <meta property="og:description" content="Scripted recordings, a JSON script, an AI voice and ffmpeg: every video rebuilt with one command.">
 <meta property="og:image" content="https://app.niftypos.com.au/guides/making-demo-videos/poster.jpg">
 <link rel="icon" href="/icon">
@@ -68,22 +68,22 @@
 <body>
 <header class="top">
   <div class="bar">
-    <a class="logo d" href="/" data-testid="guide-logo"><span aria-hidden="true">R</span><span>RESTIQ</span></a>
+    <a class="logo d" href="/" data-testid="guide-logo"><span aria-hidden="true">N</span><span>NiftyPOS</span></a>
     <a class="cta" href="/demo" data-testid="guide-nav-demo">Try the live demo</a>
   </div>
 </header>
 
 <section class="hero">
   <span class="kick m">Behind the scenes</span>
-  <h1 class="d">How we make RESTIQ's <em>demo videos</em></h1>
+  <h1 class="d">How we make NiftyPOS's <em>demo videos</em></h1>
   <p>No screen recorder and no video editor: every click is a script, every cut is a command, and the voice is generated. Change a sentence, run one command, and you get a new video.</p>
   <div class="player">
-    <video controls preload="metadata" playsinline poster="poster.jpg" data-testid="guide-demo-video" aria-label="RESTIQ demo video, 2 minutes 13 seconds, with voice-over">
+    <video controls preload="metadata" playsinline poster="poster.jpg" data-testid="guide-demo-video" aria-label="NiftyPOS demo video, 2 minutes 13 seconds, with voice-over">
       <source src="video" type="video/mp4">
       Your browser can't play this video. <a href="restiq-demo.mp4" data-testid="guide-demo-download">Download it</a> instead.
     </video>
   </div>
-  <p class="cap">The result: RESTIQ's 2-minute demo, built entirely by the steps on this page.</p>
+  <p class="cap">The result: NiftyPOS's 2-minute demo, built entirely by the steps on this page.</p>
 </section>
 
 <main>
@@ -124,7 +124,7 @@
   </table></div>
 
   <h2 id="safe" class="d"><span class="n">03</span>A safe place to record</h2>
-  <p>We record on the <strong>live</strong> RESTIQ site so the videos show the real product, but always inside a restaurant account in <strong>Test mode</strong>. In Test mode, payments are simulated, emails stay inside the platform, and the restaurant isn't counted in platform figures. No real restaurant's data ever appears on screen.</p>
+  <p>We record on the <strong>live</strong> NiftyPOS site so the videos show the real product, but always inside a restaurant account in <strong>Test mode</strong>. In Test mode, payments are simulated, emails stay inside the platform, and the restaurant isn't counted in platform figures. No real restaurant's data ever appears on screen.</p>
   <p>Logins are kept in a private file that only the owner of the computer can read. The scripts read it at run time, so passwords never appear in a script, a video or this page. Each script also saves what the next one needs (a signed-in session, a device code, an order number), so the scenes follow on from each other like one real day of service.</p>
 
   <h2 id="record" class="d"><span class="n">04</span>Recording with Playwright</h2>
@@ -165,7 +165,7 @@
   "clips": [["06", 46.0, 61.5]],
   "vo": "On the till, staff sign in with their own PIN and tap a table to start an order." }</code></pre>
   <p>For the end-to-end test video, each voice line is pinned to the second its caption appears in the recording (<code>[5.0, "Staff sign in…"]</code>), so the voice explains exactly what's on screen.</p>
-  <p>One small trick: the voice lines spell RESTIQ as <strong>"Resteek"</strong> so it's pronounced right, while the cards and captions still read RESTIQ.</p>
+  <p>One small trick: the voice lines spell NiftyPOS as <strong>"Nifty P O S"</strong> so it's pronounced right, while the cards and captions still read NiftyPOS.</p>
 
   <h2 id="cards" class="d"><span class="n">06</span>Title cards</h2>
   <p>Cards are a single HTML page with a few layouts: title, statement, numbered section, closing call to action, and for the test video the step, the pass/fail result and the summary. A small Playwright script loads the page once per card at 1920×1080, takes a PNG, and warns <code>CLIPPED</code> if any text runs off the edge. Changing the design means editing CSS, not using a design tool.</p>
@@ -197,16 +197,16 @@ python3 build.py e2e       <span class="c"># the end-to-end test video</span></c
     <li>Watch the recordings and note the start and end seconds of the moments you want. The on-screen captions tell you what's happening.</li>
     <li>Write the sections:
 <pre><code>{ "sections": [
-  { "card": { "kind": "title", "title": "RESTIQ", "sub": "A kitchen screen that keeps up" },
+  { "card": { "kind": "title", "title": "NiftyPOS", "sub": "A kitchen screen that keeps up" },
     "card_secs": 4.0, "clips": [],
-    "vo": "Meet Resteek, the kitchen screen built for busy cafés." },
+    "vo": "Meet Nifty P O S, the kitchen screen built for busy cafés." },
   { "card": { "kind": "section", "kicker": "01", "title": "Every order, instantly",
               "sub": "Tickets arrive the moment the till sends them" },
     "card_secs": 2.5, "clips": [["07", 5.0, 18.0], ["07", 24.0, 30.0]],
     "vo": "Orders land on the kitchen screen the second they're sent, with a timer on every ticket." },
-  { "card": { "kind": "closing", "title": "RESTIQ", "sub": "Book a demo", "url": "niftypos.com.au" },
+  { "card": { "kind": "closing", "title": "NiftyPOS", "sub": "Book a demo", "url": "niftypos.com.au" },
     "card_secs": 6.0, "clips": [],
-    "vo": "Resteek. Book a demo at daily pos dot shop." }
+    "vo": "Nifty P O S. Book a demo at nifty pos dot com dot a u." }
 ] }</code></pre></li>
     <li>Build it: <code>python3 build.py demo kitchen-for-cafes.json</code> → <code>kitchen-for-cafes.mp4</code>. For each section the build prints how long the pictures and the voice are. If it says <code>held 4.0s</code>, the voice ran 4 seconds past the pictures, so add footage or shorten the line.</li>
   </ol>
@@ -217,12 +217,12 @@ python3 build.py e2e       <span class="c"># the end-to-end test video</span></c
     <tr><td><code>clips</code></td><td><code>["NN", start, end]</code>, where NN is the recording number. Several clips are joined with a crossfade.</td></tr>
     <tr><td><code>vo</code></td><td>One voice line per section. It starts 0.6 s in.</td></tr>
   </table></div>
-  <div class="note"><strong>Writing voice lines:</strong> allow about <strong>2.5 words per second</strong> (a 15-second clip fits about 35 words). Keep to one idea per section, use short sentences, and spell out anything the voice could misread ("daily pos dot shop"). A 2-minute video uses about 2,000 ElevenLabs characters, and unchanged lines are free.</div>
+  <div class="note"><strong>Writing voice lines:</strong> allow about <strong>2.5 words per second</strong> (a 15-second clip fits about 35 words). Keep to one idea per section, use short sentences, and spell out anything the voice could misread ("nifty pos dot com dot a u"). A 2-minute video uses about 2,000 ElevenLabs characters, and unchanged lines are free.</div>
 
   <h3>B. Record something new</h3>
   <ol>
     <li>Copy the recording template: <code>cp _template.mjs 12-new-feature.mjs</code>. It's a working script that signs in and records the owner's dashboard.</li>
-    <li>Write the steps with the helpers above. Every button and field in RESTIQ has a <code>data-testid</code>, so a step is just:
+    <li>Write the steps with the helpers above. Every button and field in NiftyPOS has a <code>data-testid</code>, so a step is just:
 <pre><code>await caption(page, 'Add a new dish to the menu')
 await page.locator('[data-testid="menu-add-item"]').click()
 await typeIn(page, '[data-testid="item-name-input"]', 'Masala Chai')</code></pre></li>
@@ -249,7 +249,7 @@ await typeIn(page, '[data-testid="item-name-input"]', 'Masala Chai')</code></pre
 </main>
 
 <footer>
-  <p><a href="/" data-testid="guide-footer-home">RESTIQ</a> · Restaurant POS for India and Australia · <a href="/demo" data-testid="guide-footer-demo">Live demo</a></p>
+  <p><a href="/" data-testid="guide-footer-home">NiftyPOS</a> · Restaurant POS for India and Australia · <a href="/demo" data-testid="guide-footer-demo">Live demo</a></p>
 </footer>
 </body>
 </html>

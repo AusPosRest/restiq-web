@@ -14,7 +14,7 @@ import "./landing.css";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "RESTIQ - the restaurant POS that keeps cooking offline",
+  title: "NiftyPOS - the restaurant POS that keeps cooking offline",
   description:
     "Tables, counter, kitchen screens, QR ordering and self-order kiosks on one restaurant platform, built to keep running when the internet drops. For India and Australia.",
 };
@@ -68,9 +68,9 @@ function Logo() {
   return (
     <Link href="/" data-testid="landing-logo" className={`flex items-center gap-2 rounded-md ${FOCUS}`}>
       <span className="grid size-7 place-items-center rounded-[6px] bg-[var(--amber)] text-sm font-bold text-[var(--ink)]" aria-hidden="true">
-        R
+        N
       </span>
-      <span className={`${D} text-lg font-extrabold`}>RESTIQ</span>
+      <span className={`${D} text-lg font-extrabold`}>NiftyPOS</span>
     </Link>
   );
 }
@@ -235,7 +235,7 @@ function Offline() {
             dark
             eyebrow="Offline-first"
             title="The Wi-Fi drops at 7:42 on a Friday. Service doesn't."
-            intro="RESTIQ is built to keep trading without the cloud. Each till keeps what it needs, numbers its own bills and queues every change in order. When the connection returns, everything syncs - nothing lost, nothing counted twice."
+            intro="NiftyPOS is built to keep trading without the cloud. Each till keeps what it needs, numbers its own bills and queues every change in order. When the connection returns, everything syncs - nothing lost, nothing counted twice."
           />
           <Reveal as="div" className="mt-9">
             <ul className="space-y-3.5 text-[15px] text-stone-300">
@@ -330,7 +330,7 @@ function Setup() {
     <section id="setup" className="relative overflow-hidden bg-[var(--night)] text-stone-100">
       <div aria-hidden="true" className="lp-glow pointer-events-none absolute -left-40 bottom-0 h-[420px] w-[640px] rounded-full bg-[radial-gradient(closest-side,rgba(245,158,11,0.2),transparent)] blur-2xl" />
       <div className="relative mx-auto max-w-6xl px-4 py-24 sm:px-6 lg:py-32">
-        <SectionHead dark eyebrow="Going live" title="Open on RESTIQ in an afternoon." intro="The owner console walks you through a go-live checklist. Four steps and your first order is on the kitchen screen." />
+        <SectionHead dark eyebrow="Going live" title="Open on NiftyPOS in an afternoon." intro="The owner console walks you through a go-live checklist. Four steps and your first order is on the kitchen screen." />
         <Reveal className="relative mt-14">
           <div aria-hidden="true" className="absolute left-0 right-0 top-[15px] hidden h-0.5 bg-white/10 lg:block">
             <div className="lp-bar-x h-full bg-[var(--amber)]" />
@@ -355,12 +355,12 @@ function Setup() {
 
 const FAQS = [
   {
-    q: "Does RESTIQ work without internet?",
+    q: "Does NiftyPOS work without internet?",
     a: "Yes - it is built offline-first. Tills keep taking orders, sending kitchen tickets and printing bills, and everything syncs in order when the connection returns. Online-only tasks such as menu edits and owner reports catch up afterwards.",
   },
   {
     q: "What hardware do I need?",
-    a: "Tablets or handhelds for the floor and counter, thermal receipt printers and a kitchen screen. RESTIQ also runs in the browser and installs as an app, so you can start on devices you already own.",
+    a: "Tablets or handhelds for the floor and counter, thermal receipt printers and a kitchen screen. NiftyPOS also runs in the browser and installs as an app, so you can start on devices you already own.",
   },
   {
     q: "Which payments can I take?",
@@ -415,7 +415,7 @@ function FinalCta({ demo }: Readonly<{ demo: boolean }>) {
         <div aria-hidden="true" className="lp-glow pointer-events-none absolute left-1/2 top-full h-[420px] w-[820px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(245,158,11,0.55),transparent)] blur-2xl" />
         <div className="relative">
           <h2 className={`${D} mx-auto max-w-3xl text-4xl leading-[1.02] font-extrabold text-balance sm:text-6xl`}>
-            Run Friday night on <span className="text-[var(--amber)]">RESTIQ</span>.
+            Run Friday night on <span className="text-[var(--amber)]">NiftyPOS</span>.
           </h2>
           {demo && (
             <p className="mx-auto mt-5 max-w-xl text-lg text-stone-400">
@@ -484,10 +484,10 @@ function SiteFooter({ demo }: Readonly<{ demo: boolean }>) {
       </div>
       <div className="overflow-hidden border-t border-white/10">
         <p aria-hidden="true" className={`${D} -mb-[0.22em] select-none text-center text-[22vw] leading-none font-extrabold text-white/[0.06] lg:text-[15rem]`}>
-          RESTIQ
+          NiftyPOS
         </p>
       </div>
-      <p className={`${M} border-t border-white/10 py-5 text-center text-[11px] text-stone-500`}>© 2026 RESTIQ</p>
+      <p className={`${M} border-t border-white/10 py-5 text-center text-[11px] text-stone-500`}>© 2026 NiftyPOS</p>
     </footer>
   );
 }

@@ -17,7 +17,7 @@ const publicSans = Public_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "RESTIQ Platform Console",
+  title: "NiftyPOS Platform Console",
   description: "Internal operator surface - onboard tenants, operate the fleet, watch sync health",
   robots: { index: false, follow: false },
 };

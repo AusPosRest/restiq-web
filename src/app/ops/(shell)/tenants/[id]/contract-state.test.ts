@@ -6,7 +6,7 @@ const VIEW: ContractView = {
   currency: "AUD",
   billingPeriod: "monthly",
   items: [
-    { id: "i1", description: "Restiq Standard plan", quantity: 2, unitAmountMinor: 4900, kind: "recurring", billedAt: null },
+    { id: "i1", description: "NiftyPOS Standard plan", quantity: 2, unitAmountMinor: 4900, kind: "recurring", billedAt: null },
     { id: "i2", description: "Setup", quantity: 1, unitAmountMinor: 15000, kind: "one_time", billedAt: null },
     { id: "i3", description: "Old setup", quantity: 1, unitAmountMinor: 9900, kind: "one_time", billedAt: "2026-11-01T00:00:00.000Z" },
   ],
@@ -32,7 +32,7 @@ describe("contract-state", () => {
     expect(rows.map((r) => r.amount)).toEqual(["49.00", "150.00", "99.00"]);
     expect(validateRows(rows)).toEqual({
       items: [
-        { description: "Restiq Standard plan", quantity: 2, unitAmountMinor: 4900, kind: "recurring" },
+        { description: "NiftyPOS Standard plan", quantity: 2, unitAmountMinor: 4900, kind: "recurring" },
         { description: "Setup", quantity: 1, unitAmountMinor: 15000, kind: "one_time" },
       ],
     });
@@ -63,6 +63,6 @@ describe("contract-state", () => {
   });
 
   it("builds the start-from-plan row", () => {
-    expect(planRow("standard", "4900")).toMatchObject({ description: "Restiq Standard plan", quantity: "1", amount: "49.00", kind: "recurring", billedAt: null });
+    expect(planRow("standard", "4900")).toMatchObject({ description: "NiftyPOS Standard plan", quantity: "1", amount: "49.00", kind: "recurring", billedAt: null });
   });
 });

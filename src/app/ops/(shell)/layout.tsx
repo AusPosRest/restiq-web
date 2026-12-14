@@ -24,7 +24,7 @@ export default function OpsShellLayout({
       {/* restiq-web#440: pinned at window height, like the owner console's - it used to scroll away with the page. */}
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col overflow-y-auto border-r border-border/40 bg-card md:flex">
         <div className="px-6 py-6">
-          <p className="font-headline text-2xl font-bold tracking-tight text-primary">RESTIQ</p>
+          <p className="font-headline text-2xl font-bold tracking-tight text-primary">NiftyPOS</p>
           <p className="font-label mt-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Platform Console
           </p>
@@ -37,7 +37,7 @@ export default function OpsShellLayout({
         <ToastProvider>
           <header className="flex h-14 items-center justify-between gap-3 border-b border-border/40 bg-card px-4 sm:px-6">
             <div className="flex min-w-0 items-center gap-2">
-              <MobileNav title="RESTIQ" subtitle="Platform Console" themeClass="ops-theme">
+              <MobileNav title="NiftyPOS" subtitle="Platform Console" themeClass="ops-theme">
                 <SidebarNav />
                 {signOut}
               </MobileNav>

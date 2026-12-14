@@ -82,7 +82,7 @@ const SURFACES: Surface[] = [
   {
     name: "Simulator",
     who: "Tester",
-    blurb: "Open several RESTIQ screens, each in its own window as its own device, and run one order across them.",
+    blurb: "Open several NiftyPOS screens, each in its own window as its own device, and run one order across them.",
     href: "/simulator",
     cta: "Open the simulator",
     access: "No login needed",
@@ -90,7 +90,7 @@ const SURFACES: Surface[] = [
 ];
 
 export const metadata = {
-  title: "RESTIQ demo",
+  title: "NiftyPOS demo",
   description: "Multi-tenant restaurant POS - choose your surface",
 };
 
@@ -112,7 +112,7 @@ export default async function Home() {
       <div className="mx-auto flex min-h-screen max-w-5xl flex-col px-6 py-12 sm:py-16">
         <header className="flex flex-col gap-3">
           <div className="flex items-baseline gap-3">
-            <span className="text-2xl font-bold tracking-tight text-primary">RESTIQ</span>
+            <span className="text-2xl font-bold tracking-tight text-primary">NiftyPOS</span>
             <span
               className="rounded-full border border-border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
               data-testid="landing-env-badge"
@@ -289,7 +289,7 @@ export default async function Home() {
         </section>
 
         <footer className="mt-12 border-t border-border pt-6 text-xs text-muted-foreground">
-          RESTIQ is a working prototype. Every login above belongs to a demo restaurant in Test mode, where
+          NiftyPOS is a working prototype. Every login above belongs to a demo restaurant in Test mode, where
           payments and emails are simulated.
         </footer>
       </div>

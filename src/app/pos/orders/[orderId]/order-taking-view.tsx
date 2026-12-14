@@ -282,7 +282,7 @@ function OrderTakingLoaded({
     <div data-testid="order-taking-view" className="flex h-dvh flex-col overflow-hidden">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border/60 px-4 py-3 sm:px-6">
         <div>
-          <p className="font-headline text-lg font-bold text-primary">RESTIQ POS</p>
+          <p className="font-headline text-lg font-bold text-primary">NiftyPOS</p>
           <p className="font-label text-xs font-semibold uppercase tracking-wider text-muted-foreground">{orderOriginLabel(order)}</p>
         </div>
         <Link

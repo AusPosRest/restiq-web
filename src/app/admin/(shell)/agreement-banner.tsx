@@ -21,7 +21,7 @@ export function AgreementBanner() {
   if (service || pathname.startsWith("/admin/settings/agreement") || !needsSignature(data)) return null;
   return (
     <div role="status" data-testid="agreement-banner" className="flex flex-wrap items-center justify-between gap-3 border-b border-primary/30 bg-primary/10 px-4 py-2.5 text-sm sm:px-6 print:hidden">
-      <span>Please read and sign the RESTIQ platform agreement (version {data?.current?.version}).</span>
+      <span>Please read and sign the NiftyPOS platform agreement (version {data?.current?.version}).</span>
       <Link href="/admin/settings/agreement" data-testid="agreement-banner-link" className="font-semibold text-primary underline-offset-4 hover:underline">
         Read and sign
       </Link>

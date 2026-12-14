@@ -272,7 +272,7 @@ export function OwnerMock() {
           {["bg-red-400", "bg-amber-400", "bg-emerald-400"].map((c) => (
             <span key={c} className={`size-2 rounded-full ${c}`} />
           ))}
-          <span className={`${M} ml-3 rounded bg-white px-2 py-0.5 text-[9px] text-stone-400`}>restiq · owner console</span>
+          <span className={`${M} ml-3 rounded bg-white px-2 py-0.5 text-[9px] text-stone-400`}>niftypos · owner console</span>
         </div>
         <div className="grid grid-cols-[120px_1fr] max-sm:grid-cols-1">
           <div className="space-y-1 border-r border-stone-200 p-3 text-[10px] max-sm:hidden">
@@ -325,7 +325,7 @@ export function TerminalMock() {
   return (
     <div aria-hidden="true" className="mx-auto w-[128px] rounded-[18px] bg-[#1f1e22] p-2 shadow-xl">
       <div className="flex items-center justify-between px-1 pb-1.5">
-        <span className={`${M} text-[7px] tracking-[0.2em] text-stone-400`}>RESTIQ PAY</span>
+        <span className={`${M} text-[7px] tracking-[0.2em] text-stone-400`}>NiftyPOS PAY</span>
         <span className="size-1.5 rounded-full bg-emerald-400" />
       </div>
       <div className="rounded-lg bg-[#e9f5ee] p-2.5 text-center text-[#17140f]">

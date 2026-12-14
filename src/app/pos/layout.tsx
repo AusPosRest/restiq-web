@@ -19,7 +19,7 @@ const publicSans = Public_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "RESTIQ POS",
+  title: "NiftyPOS",
   description: "Cashier and waiter POS - PIN login, shift clock, table map, order taking, and settlement",
   robots: { index: false, follow: false },
 };

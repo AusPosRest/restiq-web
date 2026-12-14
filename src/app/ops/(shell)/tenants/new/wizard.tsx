@@ -52,7 +52,7 @@ async function taxNumberTaken(tax: TaxData): Promise<boolean> {
 }
 
 function taxNumberTakenMessage(tax: TaxData): string {
-  return `Another restaurant on RESTIQ already uses this ${tax.country === "IN" ? "GSTIN" : "ABN"}.`;
+  return `Another restaurant on NiftyPOS already uses this ${tax.country === "IN" ? "GSTIN" : "ABN"}.`;
 }
 
 export function OnboardingWizard() {

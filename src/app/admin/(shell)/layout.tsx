@@ -28,7 +28,7 @@ export default function AdminShellLayout({
             {/* With the 40px service-mode bar pinned above, the sidebar sticks and ends below it. */}
             <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col overflow-y-auto border-r border-border/40 bg-card group-has-[[data-testid=service-mode-banner]]:top-10 group-has-[[data-testid=service-mode-banner]]:h-[calc(100vh-2.5rem)] md:flex print:hidden">
               <div className="px-6 py-6">
-                <p className="font-headline text-2xl font-bold tracking-tight text-primary">RESTIQ</p>
+                <p className="font-headline text-2xl font-bold tracking-tight text-primary">NiftyPOS</p>
                 <p className="font-label mt-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Owner Console</p>
               </div>
               <SidebarNav />
@@ -38,7 +38,7 @@ export default function AdminShellLayout({
             <div className="flex min-w-0 flex-1 flex-col">
               <ToastProvider>
                 <header className="flex h-14 items-center justify-between gap-3 border-b border-border/40 bg-card px-4 sm:px-6 md:justify-end print:hidden">
-                  <MobileNav title="RESTIQ" subtitle="Owner Console" themeClass="admin-theme">
+                  <MobileNav title="NiftyPOS" subtitle="Owner Console" themeClass="admin-theme">
                     <SidebarNav />
                     {signOut}
                   </MobileNav>

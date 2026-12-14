@@ -17,8 +17,8 @@ const publicSans = Public_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "RESTIQ Device Enrolment",
-  description: "Set this device up as a RESTIQ till, kitchen screen, kiosk or customer display",
+  title: "NiftyPOS Device Enrolment",
+  description: "Set this device up as a NiftyPOS till, kitchen screen, kiosk or customer display",
   robots: { index: false, follow: false },
 };
 

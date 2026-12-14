@@ -42,7 +42,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
     <section className="flex flex-1 flex-col">
       <AutoRefresh />
       <h1 className="font-headline text-2xl font-semibold">Mail inbox</h1>
-      <p className="mt-1 text-sm text-muted-foreground">Emails RESTIQ would have sent, kept by the mail simulator. Nothing here left the building.</p>
+      <p className="mt-1 text-sm text-muted-foreground">Emails NiftyPOS would have sent, kept by the mail simulator. Nothing here left the building.</p>
 
       <form className="mt-6 flex max-w-3xl gap-2" action="/ops/inbox">
         <label htmlFor="inbox-to" className="sr-only">
@@ -70,7 +70,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
         )}
         {inbox.kind === "unreachable" && (
           <p data-testid="inbox-unreachable" role="alert" className="rounded-lg border border-status-critical p-4 text-sm">
-            Couldn&apos;t reach the RESTIQ server. It retries every few seconds.
+            Couldn&apos;t reach the NiftyPOS server. It retries every few seconds.
           </p>
         )}
         {inbox.kind === "ok" && inbox.messages.length === 0 && (

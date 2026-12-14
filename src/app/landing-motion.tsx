@@ -297,7 +297,7 @@ export function ProductTour() {
   const item = TOUR[active];
   return (
     <div>
-      <div role="tablist" aria-label="RESTIQ surfaces" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+      <div role="tablist" aria-label="NiftyPOS surfaces" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
         {TOUR.map((t, i) => (
           <button
             key={t.key}

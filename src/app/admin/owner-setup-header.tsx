@@ -10,7 +10,7 @@ export function OwnerSetupHeader() {
   return (
     <header className="mb-8 flex flex-col gap-1" data-testid="owner-setup-header">
       <p className="flex items-center gap-2 font-headline text-2xl font-bold tracking-tight text-primary">
-        RESTIQ
+        NiftyPOS
         {tenant?.testMode && <TestModeBadge testId="owner-setup-test-badge" />}
       </p>
       {tenant && (
