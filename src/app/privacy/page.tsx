@@ -12,9 +12,7 @@ export const metadata: Metadata = {
 // Fill these in one place before publishing.
 const ENTITY = {
   name: "[BUSINESS LEGAL NAME]",
-  abn: "[ABN]",
   email: "[CONTACT EMAIL]",
-  address: "[POSTAL ADDRESS]",
 };
 const LAST_UPDATED = "13 November 2026";
 
@@ -38,7 +36,7 @@ export default function PrivacyPage() {
         <section aria-labelledby="who">
           <h2 id="who" className={H2}>Who we are</h2>
           <p className="mt-3">
-            RESTIQ is a restaurant point-of-sale platform for Australia and India, operated by {ENTITY.name} (ABN {ENTITY.abn}), {ENTITY.address}. This policy explains how we handle personal
+            RESTIQ is a restaurant point-of-sale platform for Australia and India, operated by {ENTITY.name}. This policy explains how we handle personal
             information under the Australian Privacy Act 1988 (including the Australian Privacy Principles) and India&apos;s Digital Personal Data Protection Act 2023.
           </p>
           <p className="mt-3">
@@ -125,7 +123,7 @@ export default function PrivacyPage() {
         <section aria-labelledby="contact">
           <h2 id="contact" className={H2}>Contact us</h2>
           <p className="mt-3">
-            {ENTITY.name}, {ENTITY.address}. Email {ENTITY.email}.
+            {ENTITY.name}. Email {ENTITY.email}.
           </p>
         </section>
       </main>

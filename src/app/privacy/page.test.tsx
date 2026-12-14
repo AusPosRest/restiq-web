@@ -15,7 +15,7 @@ describe("Privacy policy page (issue #435)", () => {
 
   it("keeps the placeholder tokens to fill in", () => {
     const { container } = render(<PrivacyPage />);
-    for (const token of ["[BUSINESS LEGAL NAME]", "[ABN]", "[CONTACT EMAIL]", "[POSTAL ADDRESS]"]) {
+    for (const token of ["[BUSINESS LEGAL NAME]", "[CONTACT EMAIL]"]) {
       expect(container.textContent).toContain(token);
     }
   });
