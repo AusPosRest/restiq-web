@@ -19,12 +19,12 @@ export default async function AdminInvitePage({ params }: { params: Promise<{ to
         ? "This invite link doesn't work"
         : invite?.restaurantName
           ? `Set up ${invite.restaurantName}`
-          : "Welcome to RESTIQ";
+          : "Welcome to NiftyPOS";
   const subtitle =
     lookup.kind === "used"
       ? "This invite was already used to choose a password. Sign in with it."
       : lookup.kind === "invalid"
-        ? "It is invalid or has expired. Ask your RESTIQ contact to send a fresh one."
+        ? "It is invalid or has expired. Ask your NiftyPOS contact to send a fresh one."
         : invite
           ? `${invite.firstName ? `Hi ${invite.firstName}. ` : ""}Choose a password for ${invite.email}.`
           : "Set a password to finish setting up your account.";
@@ -33,7 +33,7 @@ export default async function AdminInvitePage({ params }: { params: Promise<{ to
     <main className="flex min-h-screen flex-1 items-center justify-center px-6 py-12">
       <div className="w-full max-w-md rounded-xl border border-border bg-card p-8">
         <div className="text-center">
-          <p className="font-headline text-2xl font-bold tracking-tight text-primary">RESTIQ</p>
+          <p className="font-headline text-2xl font-bold tracking-tight text-primary">NiftyPOS</p>
           <h1 className="font-headline mt-4 text-2xl font-semibold" data-testid="admin-invite-heading">
             {heading}
           </h1>
@@ -49,7 +49,7 @@ export default async function AdminInvitePage({ params }: { params: Promise<{ to
           </div>
         ) : lookup.kind === "invalid" ? (
           <div className="mt-10 text-center">
-            <a href="mailto:support@restiq.example" data-testid="admin-invite-support-link" className={LINK_CLASSES}>
+            <a href="mailto:info@niftypos.com.au" data-testid="admin-invite-support-link" className={LINK_CLASSES}>
               <Mail className="size-4" aria-hidden="true" />
               Contact support
             </a>

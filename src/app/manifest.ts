@@ -7,8 +7,8 @@ import { BRAND_BG } from "./brand-icon";
 // a stale offline cache.
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "RESTIQ",
-    short_name: "RESTIQ",
+    name: "NiftyPOS",
+    short_name: "NiftyPOS",
     description: "Point of sale for restaurants, burger shops and snack bars",
     start_url: "/",
     scope: "/",

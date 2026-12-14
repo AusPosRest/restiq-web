@@ -194,7 +194,7 @@ export function TerminalScreen({ outletId, outletName }: Readonly<{ outletId: st
       >
         <div className="flex items-center justify-between px-2 pb-2">
           <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-zinc-600">
-            Restiq <span className="text-amber-600">Pay</span>
+            NiftyPOS <span className="text-amber-600">Pay</span>
           </span>
           <span
             data-testid="terminal-status"

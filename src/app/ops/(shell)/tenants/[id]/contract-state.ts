@@ -30,7 +30,7 @@ export function emptyRow(): ContractRow {
 
 export function planRow(plan: string, planAmountMinor: string): ContractRow {
   const name = plan.charAt(0).toUpperCase() + plan.slice(1);
-  return { ...emptyRow(), description: `Restiq ${name} plan`, amount: (Number(planAmountMinor) / 100).toFixed(2) };
+  return { ...emptyRow(), description: `NiftyPOS ${name} plan`, amount: (Number(planAmountMinor) / 100).toFixed(2) };
 }
 
 export function rowsFromView(view: ContractView): ContractRow[] {

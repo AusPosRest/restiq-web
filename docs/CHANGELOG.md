@@ -1,9 +1,15 @@
-# Changelog - restiq-web
+# Changelog - NiftyPOS web
 
 Format per `coding-standards/conventions/issue-workflow.md`. Earlier work is
 logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
+
+## Unreleased - Rebrand to NiftyPOS, visible text only (#598)
+
+- Every screen, page title, manifest name, placeholder and contact address now says NiftyPOS (contact: info@niftypos.com.au; input placeholders use you@example.com). The logo tile shows N instead of R (landing header, home-screen icon, demo-video guide). `assetlinks.json` package name is now `com.niftypos.app`.
+- Unchanged on purpose: env vars, `x-restiq-*` headers, cookie/localStorage keys, `window.restiqDesktop`, repo and package names, route paths, test ids, and the Windows installer download URL (`RESTIQ-POS-Setup.exe`, until the renamed installer is published).
+- Known gap: the demo video and its poster (`poster.jpg`) still show the old name; `favicon.ico` is a generic triangle, not branded.
 
 ## Unreleased - public privacy policy (#435)
 

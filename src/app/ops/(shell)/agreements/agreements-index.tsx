@@ -107,7 +107,7 @@ export function AgreementsIndex() {
               data-testid="agreement-title"
               value={title}
               maxLength={200}
-              placeholder="e.g. RESTIQ Platform Services Agreement"
+              placeholder="e.g. NiftyPOS Platform Services Agreement"
               onChange={(event) => setTitle(event.target.value)}
               className={FIELD_CLASSES}
             />

@@ -1,4 +1,4 @@
-# Architecture Decision Records - restiq-web
+# Architecture Decision Records - NiftyPOS web
 
 Format per `coding-standards/conventions/issue-workflow.md`. The backend's
 cross-cutting rules live in the architecture spine
@@ -89,7 +89,7 @@ retry loop.
 
 ## ADR-006 - 2026-09-09 - Provider secrets are per tenant, encrypted at rest, write-only to clients
 
-**Context:** RESTIQ is multi-tenant; each restaurant group has its own
+**Context:** NiftyPOS is multi-tenant; each restaurant group has its own
 Razorpay account; NFR-9 keeps payment data in region.
 **Decision:** `payment_provider_configs` (one per tenant) stores
 `keySecretEnc` / `webhookSecretEnc` as AES-256-GCM ciphertext under a
@@ -97,7 +97,7 @@ per-region `PAYMENTS_ENCRYPTION_KEY`. The admin API returns only
 `hasKeySecret` / `hasWebhookSecret`; a blank secret on PUT means "keep".
 The ops console reads provider/mode through `operator_read` and never
 decrypts.
-**Alternatives considered:** Platform-wide keys (would make RESTIQ the
+**Alternatives considered:** Platform-wide keys (would make NiftyPOS the
 merchant of record - the aggregator posture the PRD rules out); a secrets
 manager service (right later; env-keyed AES is enough for one region and a
 handful of tenants, and the migration path is a re-encrypt script).
@@ -226,3 +226,9 @@ of extra requests against the Free plan's 100,000 a day. Failed writes and faile
 full-page loads still surface. Moving to Workers Paid before go-live is required;
 the retry can stay as cover for ordinary network blips.
 
+
+## ADR-017 - 2026-12-14 - Rebrand to NiftyPOS (visible text only) (#598)
+
+**Context:** The product is now sold as NiftyPOS (niftypos.com.au, app.niftypos.com.au, info@niftypos.com.au); RESTIQ was the working name.
+**Decision:** Change only what people see: page titles and metadata, the web manifest, landing, owner/operator consoles, POS, kitchen display, device and QR screens, the public guide, placeholder and contact emails, and the logo letter (R becomes N). Keep every technical name: env vars (`RESTIQ_*`), `x-restiq-*` headers, cookie and localStorage keys, `window.restiqDesktop`, repo and package names, route paths, `data-testid`s and the Windows installer URL (the renamed installer does not exist yet). Older changelog and wiki entries are history and stay as written.
+**Consequences:** Renaming the technical names later is a separate, breaking change (existing sessions, desktop bridge, deployed env). The demo video and image assets still show the old name until replaced.

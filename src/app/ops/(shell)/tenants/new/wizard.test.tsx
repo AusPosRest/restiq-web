@@ -86,7 +86,7 @@ describe("OnboardingWizard tax number check (PE-6)", () => {
     await reachStep2WithGstin(user, "29abcde1234f1z5");
     await user.click(screen.getByTestId("onb-next"));
 
-    expect((await screen.findByTestId("onb-registration-number-error")).textContent).toBe("Another restaurant on RESTIQ already uses this GSTIN.");
+    expect((await screen.findByTestId("onb-registration-number-error")).textContent).toBe("Another restaurant on NiftyPOS already uses this GSTIN.");
     expect(screen.getByRole("heading", { name: "Tax & Compliance" })).toBeDefined();
     const check = fetchCalls.find((call) => call.path.startsWith("/ops/api/tenants/tax-number-available?"));
     expect(check?.path).toBe("/ops/api/tenants/tax-number-available?country=IN&number=29ABCDE1234F1Z5");

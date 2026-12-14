@@ -17,8 +17,8 @@ const publicSans = Public_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "RESTIQ Admin",
-  description: "Owner console - set up and run your restaurant on RESTIQ",
+  title: "NiftyPOS Admin",
+  description: "Owner console - set up and run your restaurant on NiftyPOS",
   robots: { index: false, follow: false },
 };
 

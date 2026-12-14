@@ -9,7 +9,7 @@ import { OPS_SESSION_COOKIE } from "@/lib/ops-session";
 import { DoneKind, doneResult } from "./done-state";
 import { RedirectCountdown } from "./redirect-countdown";
 
-export const metadata: Metadata = { title: "RESTIQ", robots: { index: false } };
+export const metadata: Metadata = { title: "NiftyPOS", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
 type Params = Record<"flow" | "tenant" | "slug" | "cancelled", string | string[] | undefined>;

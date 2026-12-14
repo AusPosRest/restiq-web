@@ -1,4 +1,4 @@
-# web
+# NiftyPOS web
 ## Run on a till (standalone build)
 
 The Windows hub till runs this same app against its own local POS service (offline sync, restiq-web#304).

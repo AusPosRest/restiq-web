@@ -11,7 +11,7 @@ const VIEW: ContractView = {
   currency: "AUD",
   billingPeriod: "monthly",
   items: [
-    { id: "i1", description: "Restiq Standard plan", quantity: 2, unitAmountMinor: 4900, kind: "recurring", billedAt: null },
+    { id: "i1", description: "NiftyPOS Standard plan", quantity: 2, unitAmountMinor: 4900, kind: "recurring", billedAt: null },
     { id: "i3", description: "Old setup", quantity: 1, unitAmountMinor: 9900, kind: "one_time", billedAt: "2026-11-01T00:00:00.000Z" },
   ],
   source: "contract",
@@ -56,7 +56,7 @@ describe("ContractCard", () => {
 
   it("loads and renders rows, totals and the read-only billed row", async () => {
     renderCard(VIEW);
-    expect(((await screen.findByTestId("contract-description-0")) as HTMLInputElement).value).toBe("Restiq Standard plan");
+    expect(((await screen.findByTestId("contract-description-0")) as HTMLInputElement).value).toBe("NiftyPOS Standard plan");
     expect((screen.getByTestId("contract-amount-0") as HTMLInputElement).value).toBe("49.00");
     expect(screen.getByTestId("contract-line-total-0").textContent).toBe("A$98.00");
     expect(screen.getByTestId("contract-recurring-total").textContent).toBe("A$98.00");
@@ -94,7 +94,7 @@ describe("ContractCard", () => {
     await screen.findByTestId("toast-success");
     expect(putBody(fetchMock)).toEqual({
       items: [
-        { description: "Restiq Standard plan", quantity: 3, unitAmountMinor: 4900, kind: "recurring" },
+        { description: "NiftyPOS Standard plan", quantity: 3, unitAmountMinor: 4900, kind: "recurring" },
         { description: "Setup fee", quantity: 1, unitAmountMinor: 15000, kind: "one_time" },
       ],
       reason: "Signed deal",
@@ -105,11 +105,11 @@ describe("ContractCard", () => {
   it("start from plan price adds a recurring plan row", async () => {
     const { fetchMock } = renderCard(EMPTY);
     await userEvent.click(await screen.findByTestId("contract-start-from-plan"));
-    expect((screen.getByTestId("contract-description-0") as HTMLInputElement).value).toBe("Restiq Standard plan");
+    expect((screen.getByTestId("contract-description-0") as HTMLInputElement).value).toBe("NiftyPOS Standard plan");
     expect((screen.getByTestId("contract-kind-0") as HTMLSelectElement).value).toBe("recurring");
     await userEvent.type(screen.getByTestId("contract-reason"), "Custom price");
     await userEvent.click(save());
-    await waitFor(() => expect(putBody(fetchMock)).toEqual({ items: [{ description: "Restiq Standard plan", quantity: 1, unitAmountMinor: 4900, kind: "recurring" }], reason: "Custom price" }));
+    await waitFor(() => expect(putBody(fetchMock)).toEqual({ items: [{ description: "NiftyPOS Standard plan", quantity: 1, unitAmountMinor: 4900, kind: "recurring" }], reason: "Custom price" }));
   });
 
   it("start from plan price is disabled without a plan price", async () => {

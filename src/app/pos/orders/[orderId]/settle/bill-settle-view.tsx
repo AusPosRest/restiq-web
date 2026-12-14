@@ -225,7 +225,7 @@ function BillSettleLoaded({
         <Link href={`/pos/orders/${orderId}`} data-testid="back-to-order" className="inline-flex min-h-10 items-center text-sm text-primary underline-offset-4 hover:underline">
           ← Back to order
         </Link>
-        <p className="font-headline text-lg font-bold text-primary">RESTIQ POS</p>
+        <p className="font-headline text-lg font-bold text-primary">NiftyPOS</p>
       </header>
 
       {/* Below md (issue #229) the bill stacks under the pay column (restiq-web#469: amount due and

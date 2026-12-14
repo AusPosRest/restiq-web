@@ -19,6 +19,6 @@ describe("OwnerSetupHeader", () => {
     );
     expect((await screen.findByTestId("owner-setup-greeting")).textContent).toBe("Welcome, Bay Leaf Kitchens");
     expect(screen.getByTestId("owner-setup-test-badge")).toBeTruthy();
-    expect(screen.getByTestId("owner-setup-header").textContent).toContain("RESTIQ");
+    expect(screen.getByTestId("owner-setup-header").textContent).toContain("NiftyPOS");
   });
 });

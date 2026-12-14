@@ -28,7 +28,7 @@ export function isElectronicMethod(method: string): method is ElectronicTenderMe
 
 /** FR-52: a manual UPI tender is the cashier's own verification - the screen makes them say so. */
 export const MANUAL_UPI_RISK_TEXT =
-  "I have checked my UPI app or soundbox and this payment has been received. RESTIQ cannot verify a manual UPI payment.";
+  "I have checked my UPI app or soundbox and this payment has been received. NiftyPOS cannot verify a manual UPI payment.";
 
 export function validateManualUpiTender(method: string, riskAcknowledged: boolean): string | null {
   if (method !== "upi_manual") return null;

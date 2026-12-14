@@ -27,7 +27,7 @@ export default async function PosLoginPage({
         <span />
 
         <div>
-          <p className="font-headline text-5xl font-bold tracking-tight text-primary">RESTIQ</p>
+          <p className="font-headline text-5xl font-bold tracking-tight text-primary">NiftyPOS</p>
           {tenant ? (
             <p data-testid="pos-login-tenant" className="font-headline mt-2 text-2xl font-semibold">
               {tenant.displayName}

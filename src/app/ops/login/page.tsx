@@ -19,7 +19,7 @@ export default async function OpsLoginPage({
     <main className="flex min-h-screen flex-1">
       <section className="hidden flex-1 flex-col justify-between p-12 lg:flex" aria-hidden="true">
         <div>
-          <p className="font-headline text-5xl font-bold tracking-tight text-primary">RESTIQ</p>
+          <p className="font-headline text-5xl font-bold tracking-tight text-primary">NiftyPOS</p>
           <h2 className="font-headline mt-3 text-2xl font-semibold">Platform Console</h2>
           <p className="mt-4 text-muted-foreground">Onboard tenants. Provision outlets. Watch the fleet.</p>
           <ul className="mt-14 space-y-6">
@@ -42,7 +42,7 @@ export default async function OpsLoginPage({
           <LoginForm nextPath={sanitizeNextPath(params.next)} sessionExpired={params.expired === "1"} />
         </div>
         <p className="mt-16 text-center text-xs text-muted-foreground">
-          Internal RESTIQ staff only &middot; access is audited
+          Internal NiftyPOS staff only &middot; access is audited
         </p>
       </section>
     </main>

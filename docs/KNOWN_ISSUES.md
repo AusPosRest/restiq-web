@@ -1,4 +1,4 @@
-# Known Issues - restiq-web
+# Known Issues - NiftyPOS web
 
 Format per `coding-standards/conventions/issue-workflow.md`. Cross-repo
 gaps are listed here when the web surface is where a user meets them.
