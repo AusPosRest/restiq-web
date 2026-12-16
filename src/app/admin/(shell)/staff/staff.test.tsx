@@ -23,7 +23,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 function stubFetch(
-  overrides: { staff?: StaffView[]; outlets?: { id: string; name: string }[]; onPatchRole?: (body: unknown) => unknown; onDeletePin?: (body: unknown) => unknown } = {},
+  overrides: { staff?: StaffView[]; outlets?: { id: string; name: string }[]; onPatchRole?: (body: unknown) => unknown; onDeletePin?: (body: unknown) => unknown; revealResponse?: Response } = {},
 ) {
   const staff = overrides.staff ?? STAFF;
   const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -50,6 +50,9 @@ function stubFetch(
       const body = JSON.parse(String(init?.body));
       const result = overrides.onDeletePin ? overrides.onDeletePin(body) : { ...staff[0], pinStatus: "revoked" };
       return Promise.resolve(jsonResponse(result));
+    }
+    if (url.includes("/staff/s1/reveal-pin") && method === "POST") {
+      return Promise.resolve(overrides.revealResponse ?? jsonResponse({ pin: "7305" }));
     }
     if (url.includes("/staff/s1/pin") && method === "POST") {
       return Promise.resolve(jsonResponse({ pin: "4821" }));
@@ -173,6 +176,39 @@ describe("Staff", () => {
     expect(toastMessage).not.toContain("4821");
 
     await userEvent.click(screen.getByTestId("staff-pin-chip-dismiss"));
+    expect(screen.queryByTestId("staff-pin-chip")).toBeNull();
+  });
+
+  it("Show PIN puts the current PIN in the chip with the current-PIN note", async () => {
+    stubFetch();
+    renderStaff();
+    await screen.findByTestId("staff-row-s1");
+
+    await userEvent.click(screen.getByTestId("staff-show-pin-s1"));
+
+    expect(await screen.findByTestId("staff-pin-chip-value")).toHaveProperty("textContent", "7305");
+    expect(screen.getByTestId("staff-pin-chip").textContent).toContain("This is their current PIN.");
+  });
+
+  it("a PIN issued with Reset says to copy it before dismissing", async () => {
+    stubFetch({ staff: [{ ...STAFF[0], pinStatus: "none" }] });
+    renderStaff();
+    await screen.findByTestId("staff-row-s1");
+
+    await userEvent.click(screen.getByTestId("staff-issue-pin-s1"));
+
+    expect((await screen.findByTestId("staff-pin-chip")).textContent).toContain("Copy it before you dismiss.");
+  });
+
+  it("Show PIN failing shows the backend's message as an error toast and no chip", async () => {
+    const message = "This PIN was set before PINs could be viewed. Reset it to see the new one.";
+    stubFetch({ revealResponse: jsonResponse({ error: { code: "pin_not_viewable", message } }, 409) });
+    renderStaff();
+    await screen.findByTestId("staff-row-s1");
+
+    await userEvent.click(screen.getByTestId("staff-show-pin-s1"));
+
+    expect((await screen.findByTestId("toast-error")).textContent).toContain(message);
     expect(screen.queryByTestId("staff-pin-chip")).toBeNull();
   });
 

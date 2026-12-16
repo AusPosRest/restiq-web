@@ -4,10 +4,9 @@
 // admin and ops components unshared across route trees, so this is an
 // admin-local equivalent rather than a shared import.
 //
-// The raw PIN is returned exactly once by the API (restiq-backend#114): once
-// this chip is dismissed, it's gone (stored hashed) - an owner who needs one
-// uses Reset PIN (#204), which issues a new PIN. This chip is the only place
-// a PIN is ever visible.
+// The chip shows a PIN right after it is issued or reset (restiq-backend#114),
+// and again when the owner picks Show PIN (restiq-backend#344). Dismissing it
+// only hides it; Show PIN brings it back.
 import { Check, Copy } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -15,10 +14,12 @@ import { Button } from "@/components/ui/button";
 export interface StaffPinChipProps {
   name: string;
   pin: string;
+  /** Helper line; defaults to the after-issue wording. */
+  note?: string;
   onDismiss: () => void;
 }
 
-export function StaffPinChip({ name, pin, onDismiss }: Readonly<StaffPinChipProps>) {
+export function StaffPinChip({ name, pin, note = "Copy it before you dismiss.", onDismiss }: Readonly<StaffPinChipProps>) {
   const [copied, setCopied] = useState(false);
 
   async function handleCopy() {
@@ -34,7 +35,7 @@ export function StaffPinChip({ name, pin, onDismiss }: Readonly<StaffPinChipProp
   return (
     <div data-testid="staff-pin-chip" className="rounded-lg border border-primary/40 bg-primary/5 p-3">
       <p className="text-xs font-semibold">PIN for {name}</p>
-      <p className="mt-0.5 text-xs text-muted-foreground">Shown once - copy it before you dismiss.</p>
+      <p className="mt-0.5 text-xs text-muted-foreground">{note}</p>
       <div className="mt-2 flex items-center gap-3">
         <code data-testid="staff-pin-chip-value" className="rounded bg-muted px-3 py-1 font-mono text-2xl tracking-[0.3em]">
           {pin}

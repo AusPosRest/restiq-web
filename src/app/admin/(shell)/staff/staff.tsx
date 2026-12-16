@@ -6,7 +6,7 @@
 import { Plus, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { AdminApiError, createStaff, fetchOutlets, fetchRoles, fetchStaff, issueStaffPin, revokeStaffPin, updateStaffOutlets, updateStaffRole } from "../../api";
+import { AdminApiError, createStaff, fetchOutlets, fetchRoles, fetchStaff, issueStaffPin, revealStaffPin, revokeStaffPin, updateStaffOutlets, updateStaffRole } from "../../api";
 import { ConfirmReasonDialog } from "../confirm-reason-dialog";
 import { LoadErrorPanel, Skeleton } from "../data-states";
 import { useToast } from "../toast";
@@ -144,6 +144,20 @@ function StaffEditor({ initial }: Readonly<{ initial: StaffData }>) {
     }
   }
 
+  async function handleShowPin(staffId: string) {
+    const member = staff.find((m) => m.id === staffId);
+    if (!member) return;
+    setBusyStaffId(staffId);
+    try {
+      const revealed = await revealStaffPin(staffId);
+      setIssuedPin({ staffId, name: staffFullName(member), pin: revealed.pin, note: "This is their current PIN." });
+    } catch (error) {
+      toast({ kind: "error", message: error instanceof AdminApiError ? error.message : "Couldn't show that PIN." });
+    } finally {
+      setBusyStaffId(null);
+    }
+  }
+
   async function handleConfirmRevoke(reason: string) {
     if (!revokeTargetId) return;
     const staffId = revokeTargetId;
@@ -204,6 +218,7 @@ function StaffEditor({ initial }: Readonly<{ initial: StaffData }>) {
         issuedPin={issuedPin}
         onRoleSelected={(staffId, roleId) => setRoleChangeTarget({ staffId, roleId })}
         onIssuePin={(staffId) => void handleIssuePin(staffId)}
+        onShowPin={(staffId) => void handleShowPin(staffId)}
         onRevokeRequested={(staffId) => setRevokeTargetId(staffId)}
         onDismissIssuedPin={() => setIssuedPin(null)}
         onEditOutlets={setOutletsTargetId}

@@ -5,6 +5,10 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Show PIN on Staff and roles (#606)
+
+- Staff with an active PIN now have a Show PIN button next to Reset PIN. It shows their current PIN in the same copy chip (needs restiq-backend#344). A PIN set before that change has no readable copy; the owner sees "Reset it to see the new one" and resets it once. The chip now says "Copy it before you dismiss." after an issue or reset.
+
 ## Unreleased - Account deletion page (#604)
 
 - New public page `/delete-account` explains how to ask for an account and its data to be deleted (email info@niftypos.com.au, what is deleted and kept, 30 days). Linked from the "Your rights" section of `/privacy`.
