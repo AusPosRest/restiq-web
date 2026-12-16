@@ -11,7 +11,7 @@
 // 3's transfer action directly for take-over - this screen is a list view
 // over existing Order state, not a new ownership mechanism") - no second
 // transfer dialog or endpoint here. "Resume" for the signed-in staff's own
-// orders is just a link to the existing /pos/orders/[orderId] route (story
+// orders is just a link to the existing /pos/orders?orderId= route (story
 // 3's order-stub destination) - no separate resume endpoint either.
 import Link from "next/link";
 import { useState } from "react";
@@ -80,7 +80,7 @@ function OpenOrdersLoaded({
       .then(() => {
         setPendingTransfer(null);
         if (counter) saveCounterOrderId(currentStaffId, orderId);
-        router.push(counter ? "/pos/counter" : `/pos/orders/${orderId}`);
+        router.push(counter ? "/pos/counter" : `/pos/orders?orderId=${encodeURIComponent(orderId)}`);
       })
       .catch((error: unknown) => setActionError(error instanceof PosApiError ? error.message : "Couldn't transfer this order."))
       .finally(() => setBusy(false));
@@ -213,7 +213,7 @@ function OrderRow({
               </Button>
             ) : (
               <Button asChild size="sm" className="min-h-11" data-testid={`open-order-resume-${order.id}`}>
-                <Link href={`/pos/orders/${order.id}`}>Resume</Link>
+                <Link href={`/pos/orders?orderId=${encodeURIComponent(order.id)}`}>Resume</Link>
               </Button>
             )}
           </div>

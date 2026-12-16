@@ -232,3 +232,57 @@ the retry can stay as cover for ordinary network blips.
 **Context:** The product is now sold as NiftyPOS (niftypos.com.au, app.niftypos.com.au, info@niftypos.com.au); RESTIQ was the working name.
 **Decision:** Change only what people see: page titles and metadata, the web manifest, landing, owner/operator consoles, POS, kitchen display, device and QR screens, the public guide, placeholder and contact emails, and the logo letter (R becomes N). Keep every technical name: env vars (`RESTIQ_*`), `x-restiq-*` headers, cookie and localStorage keys, `window.restiqDesktop`, repo and package names, route paths, `data-testid`s and the Windows installer URL (the renamed installer does not exist yet). Older changelog and wiki entries are history and stay as written.
 **Consequences:** Renaming the technical names later is a separate, breaking change (existing sessions, desktop bridge, deployed env). The demo video and image assets still show the old name until replaced.
+
+
+## ADR-018 - 2026-12-16 - Two builds of the till and kitchen screens: hosted, and a static app build that calls the API directly (#608)
+
+**Context:** Every `/pos`, `/kds` and `/device` screen is served by the hosted site and every
+request goes through its routes (`/pos/api`, `/kds/api`, `/device/api`, `/pos/auth/*`). When the
+web host fails (#486) tills stop although the API is healthy, and the Android app, a Trusted Web
+Activity of the same pages, stops with them.
+**Decision:** One codebase, two builds.
+- **Hosted build** (`pnpm build`): as before. Session in httpOnly cookies, same-origin routes,
+  `src/proxy.ts` as the guard. No token reaches browser code and nothing new is stored.
+- **App build** (`pnpm build:app`, `NEXT_PUBLIC_DIRECT_API=1`): a static export of only `/pos`,
+  `/kds`, `/device` and a start page, built from a pruned copy of the project
+  (`scripts/build-app.mjs`) into `out-app/`. The browser calls `NEXT_PUBLIC_API_URL` itself
+  (`/pos/v1`, `/kitchen/v1`, `/device/v1`) with `Authorization: Bearer`. The mode is one constant
+  (`src/lib/direct-api.ts`) and each helper branches where it builds its request.
+- Both builds read who is signed in from `PosSessionProvider` (`src/app/pos/pos-session.tsx`):
+  seeded from the `pos_staff` cookie by the layouts in the hosted build, read from storage in the
+  app build, where the provider is also the guard (same `decidePosRoute` rules).
+- A static export cannot have a page per order, so the id moved from the path to the query in
+  both builds: `/pos/orders?orderId=`, `/pos/orders/settle?orderId=`, `/pos/orders/refund?orderId=`,
+  `/pos/bills/invoice?billId=`, `/kds/station?stationId=`. The hosted build redirects the old addresses.
+
+**Token storage:** the app build keeps the POS token (12 h, `aud: pos`) with the staff and outlet
+names in `localStorage` (`pos:session`). A static bundle has no server to hold an httpOnly cookie,
+and a cookie set by the API would be third-party to the app's origin. This is acceptable there
+because the bundle ships inside the app: every script on the page is ours, built at release time,
+with no third-party script and no user-written HTML on these screens, so the usual way a token
+leaves `localStorage` (injected script) has no entry point; the storage belongs to the app's own
+WebView, not a shared browser profile; the token is short-lived, limited to the POS realm, and
+the owner can end it (session version, device removal) from the console. Sign out and Lock clear
+it. The hosted build is unchanged on purpose: on the open web an httpOnly cookie is the stronger place.
+**Alternatives considered:** a service worker that caches the hosted pages (still needs the web
+host for every API call; stale-cache risk on a till); a second small server just for the proxy
+routes (another thing to keep up, which is the problem being solved); a separate native or
+single-page app (two codebases for the same screens).
+**Consequences:**
+- **The API must stay backward compatible with app versions in the field.** The hosted site and
+  the API deploy together; an installed app updates when the store and the device get round to
+  it. A change to `/pos/v1`, `/kitchen/v1` or `/device/v1` that an older bundle cannot read needs
+  a new field or version, not an edit in place, until that app version is retired.
+- The API must allow the app's origin (CORS, with the `authorization` and `content-type` headers).
+  Rate limits and the wrong-PIN lock now see the device's own address, not the web server's.
+- The app build cannot send the signed tenant-address headers the hosted routes add
+  (`x-restiq-tenant-host`, signed with a secret that must not ship in a bundle). The API has to
+  accept POS and kitchen requests without them; the token's own tenant is then the boundary.
+- Sign-in needs the tenant from the till's enrolment; there is no `POS_TENANT_ID` or address
+  fallback. An app that was never enrolled is sent to `/device`.
+- Printing: receipts still go through `printPage()`, which calls `window.print()` outside the
+  Windows app. An Android WebView does nothing with that unless the host app handles it.
+- Links: the app carries only the three surfaces. The kiosk, owner console and guest pages are
+  not in it, so an enrolled kiosk's "Continue" (`/qr/kiosk/...`) has nothing to open there.
+  Hard navigations must end in `/` (`/pos/login/`): pages are folders in the export.
+- Next writes its assets under `/_next/`; the folder must be served from the root of an origin.

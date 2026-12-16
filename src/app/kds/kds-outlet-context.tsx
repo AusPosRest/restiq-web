@@ -8,6 +8,9 @@
 // component under /kds (the station picker, the header, the queue screen)
 // can read the outlet id without re-parsing a cookie or re-fetching it.
 import { createContext, useContext } from "react";
+import { DeviceHeartbeat } from "../pos/device-heartbeat";
+import { usePosSession } from "../pos/pos-session";
+import { SignedOutNotice } from "./signed-out-notice";
 
 export interface KdsOutlet {
   id: string;
@@ -18,6 +21,19 @@ const KdsOutletContext = createContext<KdsOutlet | null>(null);
 
 export function KdsOutletProvider({ outlet, children }: Readonly<{ outlet: KdsOutlet; children: React.ReactNode }>) {
   return <KdsOutletContext.Provider value={outlet}>{children}</KdsOutletContext.Provider>;
+}
+
+/** restiq-web#608: the signed-in session's outlet for every /kds screen, or the sign-in notice when there is none. */
+export function KdsSessionOutlet({ children }: Readonly<{ children: React.ReactNode }>) {
+  const session = usePosSession();
+  if (!session) return <SignedOutNotice />;
+  return (
+    <>
+      {/* PE-25: the kitchen display reports in like the till, so Sync Health stops calling it "Never contacted". */}
+      <DeviceHeartbeat />
+      <KdsOutletProvider outlet={session.outlet}>{children}</KdsOutletProvider>
+    </>
+  );
 }
 
 /** Throws if rendered outside the provider - every /kds page is under it (see layout.tsx), so a missing value is a real bug, not a state to render around. */

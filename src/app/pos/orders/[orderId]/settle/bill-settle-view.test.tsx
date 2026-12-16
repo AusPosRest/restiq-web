@@ -257,7 +257,7 @@ describe("BillSettleView - choosing how to pay (restiq-web#469)", () => {
     expect(postedTenders(fetchMock)).toEqual([{ method: "cash", amountMinor: 81900, tenderedMinor: 81900 }]);
     expect(screen.getByTestId("paid-back-to-tables").getAttribute("href")).toBe("/pos/table-map");
     expect(screen.getByTestId("paid-print-receipt").textContent).toBe("Print receipt");
-    expect(screen.getByTestId("paid-refund-link").getAttribute("href")).toBe(`/pos/orders/${ORDER_ID}/refund?billId=bill-1`);
+    expect(screen.getByTestId("paid-refund-link").getAttribute("href")).toBe(`/pos/orders/refund?orderId=${ORDER_ID}&billId=bill-1`);
     expect(screen.queryByTestId("finalised-change-due")).toBeNull();
   });
 });
@@ -715,7 +715,7 @@ describe("BillSettleView - a bill already paid", () => {
     expect(screen.getByTestId("paid-total").textContent).toBe("₹819.00");
     expect(screen.getByTestId("paid-back-to-tables").getAttribute("href")).toBe("/pos/table-map");
     expect(screen.getByTestId("paid-print-receipt")).toBeTruthy();
-    expect(screen.getByTestId("paid-refund-link").getAttribute("href")).toBe(`/pos/orders/${ORDER_ID}/refund?billId=bill-1`);
+    expect(screen.getByTestId("paid-refund-link").getAttribute("href")).toBe(`/pos/orders/refund?orderId=${ORDER_ID}&billId=bill-1`);
     expect(screen.queryByTestId("tender-keypad")).toBeNull();
     expect(screen.queryByTestId("finalize-bill")).toBeNull();
     expect(screen.queryByTestId("bill-add-discount")).toBeNull();

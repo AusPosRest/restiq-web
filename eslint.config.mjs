@@ -15,6 +15,9 @@ const eslintConfig = defineConfig([
     // OpenNext / Wrangler build output (issue #397).
     ".open-next/**",
     ".wrangler/**",
+    // The app build's output and working copy (restiq-web#608).
+    "out-app/**",
+    ".app-build/**",
   ]),
   // AD-4 import boundary: the ops console and tenant route trees never import
   // each other; shared primitives live in src/components/ui and src/lib.

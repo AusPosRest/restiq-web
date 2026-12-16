@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { Hanken_Grotesk, Inter, Public_Sans } from "next/font/google";
 import { cookies } from "next/headers";
+import { DIRECT_API } from "@/lib/direct-api";
 import { parsePosStaffDisplay, POS_STAFF_COOKIE } from "@/lib/pos-session";
-import { DeviceHeartbeat } from "../pos/device-heartbeat";
-import { KdsOutletProvider } from "./kds-outlet-context";
-import { SignedOutNotice } from "./signed-out-notice";
+import { PosSessionProvider } from "../pos/pos-session";
+import { KdsSessionOutlet } from "./kds-outlet-context";
 
 const hankenGrotesk = Hanken_Grotesk({
   variable: "--font-hanken-grotesk",
@@ -38,25 +38,27 @@ export const metadata: Metadata = {
 // Reads the pos_staff cookie server-side (same stand-in src/lib/pos-session.ts
 // documents for POS - no `/pos/v1/auth/me` read-back endpoint exists) to
 // resolve which outlet this display belongs to, handed down via
-// KdsOutletProvider so no client component re-parses it. The proxy already
-// guarantees a valid pos_session reached this far, but the display cookie is
-// non-essential (httpOnly, best-effort) - if it's ever missing, show a plain
-// sign-out affordance rather than crash the whole surface.
+// PosSessionProvider and KdsSessionOutlet so no client component re-parses it.
+// The proxy already guarantees a valid pos_session reached this far, but the
+// display cookie is non-essential (httpOnly, best-effort) - if it's ever
+// missing, show a plain sign-out affordance rather than crash the whole surface.
+//
+// restiq-web#608: the app build has no server and no cookie - its
+// PosSessionProvider reads the session from storage and is the guard too.
 export default async function KdsLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const cookieStore = await cookies();
-  const display = parsePosStaffDisplay(cookieStore.get(POS_STAFF_COOKIE)?.value);
+  const display = DIRECT_API ? null : parsePosStaffDisplay((await cookies()).get(POS_STAFF_COOKIE)?.value);
 
   return (
     <div
       className={`${hankenGrotesk.variable} ${inter.variable} ${publicSans.variable} kds-theme flex min-h-screen flex-1 flex-col bg-background text-foreground antialiased`}
     >
-      {/* PE-25: the kitchen display reports in like the till, so Sync Health stops calling it "Never contacted". */}
-      {display ? <DeviceHeartbeat /> : null}
-      {display ? <KdsOutletProvider outlet={display.outlet}>{children}</KdsOutletProvider> : <SignedOutNotice />}
+      <PosSessionProvider initial={display}>
+        <KdsSessionOutlet>{children}</KdsSessionOutlet>
+      </PosSessionProvider>
     </div>
   );
 }

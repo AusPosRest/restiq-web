@@ -120,7 +120,7 @@ function TableMapLoaded({
       startOrder(outletId, tableId)
         .then((order) => {
           setTables((prev) => prev.map((t) => (t.id === tableId ? { ...t, status: "occupied", order: { id: order.id, ownerStaffId: order.ownerId, ownerName: order.ownerName ?? null } } : t)));
-          router.push(`/pos/orders/${order.id}`);
+          router.push(`/pos/orders?orderId=${encodeURIComponent(order.id)}`);
         })
         .catch((error: unknown) => setActionError(errorMessage(error, "Couldn't start an order for this table.")))
         .finally(() => setBusy(false));
@@ -128,7 +128,7 @@ function TableMapLoaded({
     }
 
     if (action.type === "open_order") {
-      router.push(`/pos/orders/${action.orderId}`);
+      router.push(`/pos/orders?orderId=${encodeURIComponent(action.orderId)}`);
       return;
     }
 
@@ -156,7 +156,7 @@ function TableMapLoaded({
       .then((order) => {
         setTables((prev) => prev.map((t) => (t.id === pendingTransfer.tableId ? { ...t, order: { id: order.id, ownerStaffId: order.ownerId, ownerName: order.ownerName ?? null } } : t)));
         setPendingTransfer(null);
-        router.push(`/pos/orders/${pendingTransfer.orderId}`);
+        router.push(`/pos/orders?orderId=${encodeURIComponent(pendingTransfer.orderId)}`);
       })
       .catch((error: unknown) => setActionError(errorMessage(error, "Couldn't transfer this table.")))
       .finally(() => setBusy(false));

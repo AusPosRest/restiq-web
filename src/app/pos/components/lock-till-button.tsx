@@ -6,6 +6,7 @@
 import { Lock } from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { posSignOut } from "@/lib/pos-stored-session";
 
 export function LockTillButton() {
   const router = useRouter();
@@ -13,7 +14,7 @@ export function LockTillButton() {
 
   async function lock() {
     setLocking(true);
-    await fetch("/pos/auth/logout", { method: "POST" }).catch(() => undefined);
+    await posSignOut();
     router.replace("/pos/login");
   }
 

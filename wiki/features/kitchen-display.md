@@ -377,3 +377,11 @@ read as a loud badge, and none of the four tabs said what it was for.
   `tickets.dtos.ts`/`tickets.controller.ts`/`tickets.service.ts` shapes
   (read directly, not guessed) - not exercised against a live server.
   Flagged for whoever next has a running backend to spot-check.
+
+## App build and the station address (issue #608)
+
+The kitchen display is part of the app build (static bundle that calls `/kitchen/v1` directly;
+see `wiki/features/pos-cashier-waiter.md` "App build" and ADR-018). The station queue's address
+is now `/kds/station?stationId=<id>` (it was `/kds/station/<id>`; the hosted build redirects).
+`layout.tsx` hands the signed-in outlet down through `PosSessionProvider` and `KdsSessionOutlet`
+(`kds-outlet-context.tsx`); `useKdsOutlet()` is unchanged.

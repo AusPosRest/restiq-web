@@ -2,10 +2,10 @@
 
 // Persistent shift-status/clock indicator (CAP-1) - the lightweight top bar
 // this story's scope calls for; later stories add table map/order-taking nav
-// alongside it. Staff/outlet display comes from the layout's server-side
-// cookie read (see ../(shell)/layout.tsx) rather than a client fetch -
-// restiq-backend's real contract has no session read-back endpoint, only
-// login, select-outlet, and clock/out (see api.ts's file header).
+// alongside it. Staff/outlet display comes from the session context (see
+// ../(shell)/layout.tsx and ../pos-session.tsx, restiq-web#608) rather than a
+// client fetch - restiq-backend's real contract has no session read-back
+// endpoint, only login, select-outlet, and clock/out (see api.ts's file header).
 //
 // The real backend only supports clocking *out* - clock-in is automatic on
 // login (once per local calendar day), not a client-toggled action - so
@@ -45,10 +45,7 @@ import { clockOut } from "../api";
 import { HubStatusStrip } from "../hub-status";
 import { Button } from "@/components/ui/button";
 import { posLandingPath, type PosStaffDisplay } from "@/lib/pos-session";
-
-async function signOut(): Promise<void> {
-  await fetch("/pos/auth/logout", { method: "POST" }).catch(() => undefined);
-}
+import { posSignOut } from "@/lib/pos-stored-session";
 
 export function ShiftBar({ initial }: Readonly<{ initial: PosStaffDisplay | null }>) {
   const router = useRouter();
@@ -61,7 +58,7 @@ export function ShiftBar({ initial }: Readonly<{ initial: PosStaffDisplay | null
     setFailed(false);
     try {
       await clockOut();
-      await signOut();
+      await posSignOut();
       router.replace("/pos/login");
     } catch {
       setFailed(true);
@@ -70,7 +67,7 @@ export function ShiftBar({ initial }: Readonly<{ initial: PosStaffDisplay | null
   }
 
   async function handleSignOut() {
-    await signOut();
+    await posSignOut();
     router.replace("/pos/login");
   }
 
