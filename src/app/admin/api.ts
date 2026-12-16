@@ -628,6 +628,11 @@ export function issueStaffPin(staffId: string): Promise<IssuedPin> {
   return adminApi<IssuedPin>(`staff/${staffId}/pin`, { method: "POST" });
 }
 
+// Shows the current PIN. PINs set before restiq-backend#344 have no readable copy and answer 409.
+export function revealStaffPin(staffId: string): Promise<IssuedPin> {
+  return adminApi<IssuedPin>(`staff/${staffId}/reveal-pin`, { method: "POST" });
+}
+
 // PIN revoke is security-relevant (SPEC constraints; EXPERIENCE.md: confirm-
 // modal-with-plain-language-consequence) - carries the same audit reason.
 export function revokeStaffPin(staffId: string, reason: string): Promise<StaffView> {
