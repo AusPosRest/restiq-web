@@ -81,7 +81,7 @@ function DialogBody({ originLabel, ownerName, orderId, busy, onCancel, onConfirm
           {orderId && !busy && (
             <div className="mt-4 border-t border-border/60 pt-3 text-center">
               <Link
-                href={`/pos/orders/${orderId}/settle`}
+                href={`/pos/orders/settle?orderId=${encodeURIComponent(orderId)}`}
                 data-testid="transfer-take-payment"
                 className="inline-flex min-h-10 items-center text-sm font-semibold text-primary underline-offset-4 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >

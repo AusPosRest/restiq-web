@@ -2,7 +2,7 @@
 
 // P3 Order Taking (CAP-3). Replaces story 3's order-stub.tsx placeholder -
 // see that file's former header (and wiki/features/pos-cashier-waiter.md's
-// "Integration points") for why this route (/pos/orders/[orderId]) is the
+// "Integration points") for why this route (/pos/orders?orderId=) is the
 // right place to build into, not a new route. EXPERIENCE.md IA: "Order
 // Taking -> P3, with Modifier Selection -> P4 as an in-flow bottom sheet."
 //

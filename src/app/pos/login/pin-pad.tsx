@@ -18,9 +18,13 @@
 // end of the window; 30s is only the fallback for an older API.
 import { Delete } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { TILL_NOT_LINKED_MESSAGE } from "@/lib/api-messages";
+import { apiEndpoint, DIRECT_API } from "@/lib/direct-api";
 import { getDeviceSecret } from "@/lib/device-secret";
+import { usePosSignIn, type PosSignIn } from "../pos-session";
 import { clearTerminalBinding, getTabDeviceId, getTerminalBinding, saveTabDeviceId, saveTerminalBinding, type TerminalBinding } from "../terminal-binding";
 import {
   appendDigit,
@@ -54,6 +58,8 @@ interface AuthenticatedBody {
   status: "authenticated";
   staff: StaffSummary;
   outlet: OutletSummary;
+  /** restiq-web#608: only in the API's own answer (app build). The hosted route keeps it in the httpOnly cookie. */
+  token?: string;
 }
 
 interface SelectOutletBody {
@@ -66,7 +72,7 @@ interface SelectOutletBody {
 type LoginOkBody = AuthenticatedBody | SelectOutletBody;
 
 type SubmitResult =
-  | { kind: "success" }
+  | { kind: "success"; session: PosSignIn | null }
   | { kind: "outlet_selection"; pendingToken: string; staff: StaffSummary; outlets: OutletSummary[] }
   | { kind: "invalid"; message: string }
   | { kind: "locked"; lockedUntil: string }
@@ -89,7 +95,7 @@ async function postJson(path: string, body: unknown): Promise<SubmitResult> {
     if (data?.status === "select_outlet") {
       return { kind: "outlet_selection", pendingToken: data.pendingToken, staff: data.staff, outlets: data.outlets };
     }
-    return { kind: "success" };
+    return { kind: "success", session: data?.status === "authenticated" ? data : null };
   }
 
   if (res.status === 429) {
@@ -115,11 +121,14 @@ function submitPin(pin: string, tenantId: string | undefined): Promise<SubmitRes
   const deviceId = getTabDeviceId() ?? undefined;
   // restiq-backend#209: the secret from enrolment proves this really is that till.
   const deviceSecret = deviceId ? getDeviceSecret(deviceId) : null;
-  return postJson("/pos/auth/login", { pin, ...(tenantId ? { tenantId } : {}), ...(deviceId ? { deviceId } : {}), ...(deviceSecret ? { deviceSecret } : {}) });
+  // restiq-web#608: the hosted route falls back to POS_TENANT_ID or the restaurant's address. The app
+  // build has neither - the API needs the tenant, and only this till's enrolment knows it.
+  if (DIRECT_API && !tenantId) return Promise.resolve({ kind: "failure", message: TILL_NOT_LINKED_MESSAGE });
+  return postJson(apiEndpoint("/pos/auth/login", "/pos/v1/auth/login"), { pin, ...(tenantId ? { tenantId } : {}), ...(deviceId ? { deviceId } : {}), ...(deviceSecret ? { deviceSecret } : {}) });
 }
 
 function submitOutletSelection(pendingToken: string, outletId: string): Promise<SubmitResult> {
-  return postJson("/pos/auth/select-outlet", { pendingToken, outletId });
+  return postJson(apiEndpoint("/pos/auth/select-outlet", "/pos/v1/auth/select-outlet"), { pendingToken, outletId });
 }
 
 const subscribeNoop = () => () => {};
@@ -127,6 +136,7 @@ const subscribeNoop = () => () => {};
 export function PinPad({ nextPath }: { nextPath: string }) {
   const deviceNoun = nextPath.startsWith("/kds") ? "kitchen display" : "till";
   const router = useRouter();
+  const signIn = usePosSignIn();
   const searchParams = useSearchParams();
   const [state, setState] = useState<PinScreenState>(INITIAL_PIN_STATE);
   const [pending, setPending] = useState(false);
@@ -188,6 +198,8 @@ export function PinPad({ nextPath }: { nextPath: string }) {
 
   function handleResult(result: SubmitResult) {
     if (result.kind === "success") {
+      // restiq-web#608: the screens read who is signed in from the session context, not a cookie.
+      if (result.session) signIn(result.session);
       router.replace(nextPath);
       return;
     }
@@ -351,6 +363,15 @@ export function PinPad({ nextPath }: { nextPath: string }) {
             </button>
           )}
         </div>
+      ) : DIRECT_API && hydrated ? (
+        // restiq-web#608: an app-build till with no enrolment cannot sign anyone in - show the way to set it up.
+        <Link
+          href="/device"
+          data-testid="pos-setup-device"
+          className="mt-6 inline-flex min-h-10 items-center text-sm font-medium text-primary underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          Set up this device
+        </Link>
       ) : null}
     </div>
   );

@@ -44,7 +44,7 @@ export function PrintBillButton({
   if (state === "no-printer") {
     return (
       <Button asChild size={size} variant="outline" data-testid={`${testId}-on-screen`}>
-        <Link href={`/pos/bills/${billId}/invoice`} aria-label="No printer is set up - show the bill on screen">
+        <Link href={`/pos/bills/invoice?billId=${encodeURIComponent(billId)}`} aria-label="No printer is set up - show the bill on screen">
           No printer · Show bill
         </Link>
       </Button>

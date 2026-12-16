@@ -42,10 +42,10 @@ describe("decidePosRoute", () => {
   });
 
   it("redirects an unauthenticated /kds request to /pos/login with a /kds return URL (issue #66 - proxy.ts calls this straight for both prefixes)", () => {
-    const decision = decidePosRoute("/kds/station/tandoor", "", undefined);
+    const decision = decidePosRoute("/kds/station", "?stationId=tandoor", undefined);
     expect(decision).toEqual({
       allow: false,
-      redirectTo: `/pos/login?next=${encodeURIComponent("/kds/station/tandoor")}`,
+      redirectTo: `/pos/login?next=${encodeURIComponent("/kds/station?stationId=tandoor")}`,
     });
   });
 
@@ -62,7 +62,7 @@ describe("sanitizePosNextPath", () => {
 
   it("also keeps /kds paths (issue #66 - KDS reuses this same login page)", () => {
     expect(sanitizePosNextPath("/kds")).toBe("/kds");
-    expect(sanitizePosNextPath("/kds/station/tandoor")).toBe("/kds/station/tandoor");
+    expect(sanitizePosNextPath("/kds/station?stationId=tandoor")).toBe("/kds/station?stationId=tandoor");
   });
 
   it("drops external and other-realm targets", () => {

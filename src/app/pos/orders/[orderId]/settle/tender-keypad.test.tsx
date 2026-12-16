@@ -48,11 +48,11 @@ describe("TenderKeypad payment methods", () => {
 
 describe("TenderKeypad - cash locked without a shift (restiq-web#470)", () => {
   it("sends the cashier to open a shift carrying the current screen as returnTo", () => {
-    pathname = "/pos/orders/o1/settle";
+    pathname = "/pos/orders/settle";
     query = "x=1";
     render(<TenderKeypad currency="AUD" remainingMinor={5000} tenders={[]} cashLocked onAddTender={vi.fn()} onRemoveTender={vi.fn()} />);
     fireEvent.click(screen.getByTestId("tender-method-cash"));
-    expect(screen.getByTestId("tender-open-shift").getAttribute("href")).toBe(`/pos/shift?returnTo=${encodeURIComponent("/pos/orders/o1/settle?x=1")}`);
+    expect(screen.getByTestId("tender-open-shift").getAttribute("href")).toBe(`/pos/shift?returnTo=${encodeURIComponent("/pos/orders/settle?x=1")}`);
   });
 });
 

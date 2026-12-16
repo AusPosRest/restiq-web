@@ -1,12 +1,12 @@
-import { cookies } from "next/headers";
-import { parsePosStaffDisplay, POS_STAFF_COOKIE } from "@/lib/pos-session";
+"use client";
+
+import { usePosSession } from "../pos-session";
 import { PrinterScreen } from "./printer-screen";
 
-// The simulated receipt printer (issue #172): reads the outlet from the
-// pos_staff cookie server-side, same pattern as (shell)/status/page.tsx -
+// The simulated receipt printer (issue #172): the outlet comes from the
+// signed-in session (restiq-web#608), same pattern as (shell)/status/page.tsx -
 // the spool endpoint scopes to the session's own outlet.
-export default async function PosPrinterPage() {
-  const cookieStore = await cookies();
-  const display = parsePosStaffDisplay(cookieStore.get(POS_STAFF_COOKIE)?.value);
-  return <PrinterScreen outletId={display?.outlet.id ?? ""} outletName={display?.outlet.name ?? ""} />;
+export default function PosPrinterPage() {
+  const session = usePosSession();
+  return <PrinterScreen outletId={session?.outlet.id ?? ""} outletName={session?.outlet.name ?? ""} />;
 }

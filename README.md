@@ -11,6 +11,16 @@ RESTIQ_API_URL=http://127.0.0.1:8180 PORT=3100 node .next/standalone/server.js
 
 `RESTIQ_API_URL` is read when the server starts handling requests, so one build serves any API address. Without it the app uses `NEXT_PUBLIC_API_URL`, as on Cloudflare Workers. (`opennextjs-cloudflare build` makes its own standalone build, so `RESTIQ_STANDALONE` does not affect it.)
 
+## App build (static bundle for the Android app)
+
+```
+NEXT_PUBLIC_API_URL=https://api.example.com pnpm build:app
+```
+
+Writes `out-app/`: the till (`/pos`), kitchen display (`/kds`) and device enrolment (`/device`) as
+static files that call the API directly. Serve the folder from the root of an origin; the API must
+allow that origin (CORS). See `docs/DECISIONS.md` ADR-018.
+
 ## Deploying to Cloudflare Workers
 
 Production (`niftypos.com.au` and every tenant subdomain) runs on Cloudflare Workers through

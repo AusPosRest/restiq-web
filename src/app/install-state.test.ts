@@ -21,7 +21,7 @@ describe("installMode", () => {
   });
 
   it("never covers the till or kitchen screens (issue #373)", () => {
-    for (const path of ["/pos", "/pos/login", "/pos/orders/o-1/settle", "/kds", "/kds/station-1"]) {
+    for (const path of ["/pos", "/pos/login", "/pos/orders/settle", "/kds", "/kds/station"]) {
       expect(installMode({ ...base, ios: true, path })).toBeNull();
       expect(installMode({ ...base, promptReady: true, path })).toBeNull();
     }

@@ -1,13 +1,13 @@
-import { cookies } from "next/headers";
-import { parsePosStaffDisplay, POS_STAFF_COOKIE } from "@/lib/pos-session";
+"use client";
+
+import { usePosSession } from "../pos-session";
 import { CounterView } from "./counter-view";
 
-// Reads outletId server-side from the pos_staff cookie (same pattern as
+// outletId comes from the signed-in session (restiq-web#608, same pattern as
 // table-map/page.tsx) - the real counter-order endpoint is outlet-scoped
 // (`POST outlets/:outletId/counter-orders`, restiq-web#98's reconciliation
 // of `startCounterOrder`), not a client-entered value.
-export default async function PosCounterPage() {
-  const cookieStore = await cookies();
-  const display = parsePosStaffDisplay(cookieStore.get(POS_STAFF_COOKIE)?.value);
-  return <CounterView outletId={display?.outlet.id ?? ""} currentStaffId={display?.staff.id ?? ""} currentStaffName={display?.staff.name ?? ""} />;
+export default function PosCounterPage() {
+  const session = usePosSession();
+  return <CounterView outletId={session?.outlet.id ?? ""} currentStaffId={session?.staff.id ?? ""} currentStaffName={session?.staff.name ?? ""} />;
 }

@@ -33,7 +33,7 @@ describe("leaveIfSessionEnded", () => {
   });
 
   it("stays put for a 401 that is not the session ending, for other errors and for other redirects", () => {
-    const assign = stubLocation("/pos/orders/o-1/settle");
+    const assign = stubLocation("/pos/orders/settle", "?orderId=o-1");
     expect(leaveIfSessionEnded(...refused(401, "invalid_pin"), "/pos/login")).toBe(false);
     expect(leaveIfSessionEnded(...refused(401, "invalid_credentials"), "/pos/login")).toBe(false);
     expect(leaveIfSessionEnded(...refused(401), "/pos/login")).toBe(false);

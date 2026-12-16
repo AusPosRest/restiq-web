@@ -109,8 +109,8 @@ describe("ShiftScreen - back to bill (restiq-web#470)", () => {
   it("offers Back to bill once a shift is open, and not without returnTo", async () => {
     currentShift = { id: "shift-1", outletId: OUTLET_ID, openedAt: "2026-08-25T09:00:00.000Z", floatMinor: 100, cashMovements: [] };
     stubFetch();
-    const { unmount } = render(<ShiftScreen outletId={OUTLET_ID} returnTo="/pos/orders/o1/settle" />);
-    expect((await screen.findByTestId("shift-return")).getAttribute("href")).toBe("/pos/orders/o1/settle");
+    const { unmount } = render(<ShiftScreen outletId={OUTLET_ID} returnTo="/pos/orders/settle?orderId=o1" />);
+    expect((await screen.findByTestId("shift-return")).getAttribute("href")).toBe("/pos/orders/settle?orderId=o1");
     unmount();
     render(<ShiftScreen outletId={OUTLET_ID} />);
     await screen.findByTestId("shift-dashboard");

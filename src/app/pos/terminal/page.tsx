@@ -1,12 +1,12 @@
-import { cookies } from "next/headers";
-import { parsePosStaffDisplay, POS_STAFF_COOKIE } from "@/lib/pos-session";
+"use client";
+
+import { usePosSession } from "../pos-session";
 import { TerminalScreen } from "./terminal-screen";
 
-// The simulated card terminal (issue #188): reads the outlet from the
-// pos_staff cookie server-side, same pattern as ../printer/page.tsx - the
+// The simulated card terminal (issue #188): the outlet comes from the
+// signed-in session (restiq-web#608), same pattern as ../printer/page.tsx - the
 // pending-intents endpoint scopes to the session's own outlet.
-export default async function PosTerminalPage() {
-  const cookieStore = await cookies();
-  const display = parsePosStaffDisplay(cookieStore.get(POS_STAFF_COOKIE)?.value);
-  return <TerminalScreen outletId={display?.outlet.id ?? ""} outletName={display?.outlet.name ?? ""} />;
+export default function PosTerminalPage() {
+  const session = usePosSession();
+  return <TerminalScreen outletId={session?.outlet.id ?? ""} outletName={session?.outlet.name ?? ""} />;
 }

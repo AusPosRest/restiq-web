@@ -104,7 +104,7 @@ describe("appendEntryKey / entryToMinor", () => {
 
 describe("safeReturnTo (restiq-web#470)", () => {
   it("accepts same-site /pos/ paths, with a query", () => {
-    expect(safeReturnTo("/pos/orders/o1/settle")).toBe("/pos/orders/o1/settle");
+    expect(safeReturnTo("/pos/orders/settle?orderId=o1")).toBe("/pos/orders/settle?orderId=o1");
     expect(safeReturnTo("/pos/counter?x=1")).toBe("/pos/counter?x=1");
   });
 

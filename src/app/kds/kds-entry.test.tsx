@@ -48,7 +48,7 @@ describe("KdsEntry", () => {
     await userEvent.click(option);
 
     expect(window.localStorage.getItem("kds:station:o1")).toBe("s1");
-    expect(replace).toHaveBeenCalledWith("/kds/station/s1");
+    expect(replace).toHaveBeenCalledWith("/kds/station?stationId=s1");
   });
 
   it("redirects straight to the saved station without showing the picker", async () => {
@@ -59,7 +59,7 @@ describe("KdsEntry", () => {
     );
     renderEntry();
 
-    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/kds/station/s1"));
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/kds/station?stationId=s1"));
     expect(screen.queryByTestId("kds-entry-picker")).toBeNull();
   });
 

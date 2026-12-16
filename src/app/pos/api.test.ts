@@ -35,7 +35,7 @@ describe("the till's request helper", () => {
   });
 
   it("a refused manager PIN does not sign the cashier out", async () => {
-    const assign = stubPage("/pos/orders/o-1/settle");
+    const assign = stubPage("/pos/orders/settle");
     stubRefusal(401, "invalid_pin");
     await expect(posApi("bills/b-1/refund", { method: "POST" })).rejects.toThrow("nope");
     expect(assign).not.toHaveBeenCalled();

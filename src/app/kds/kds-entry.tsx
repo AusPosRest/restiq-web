@@ -28,12 +28,12 @@ export function KdsEntry() {
   const decision = stations && !forceReselect ? resolveEntry(stations, getSavedStationId(outlet.id)) : null;
 
   useEffect(() => {
-    if (decision?.kind === "redirect") router.replace(`/kds/station/${encodeURIComponent(decision.stationId)}`);
+    if (decision?.kind === "redirect") router.replace(`/kds/station?stationId=${encodeURIComponent(decision.stationId)}`);
   }, [decision, router]);
 
   function pick(option: StationOption) {
     saveStationId(outlet.id, option.id);
-    router.replace(`/kds/station/${encodeURIComponent(option.id)}`);
+    router.replace(`/kds/station?stationId=${encodeURIComponent(option.id)}`);
   }
 
   const options = stations ? stationOptions(stations) : null;

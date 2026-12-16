@@ -23,7 +23,7 @@ describe("PrintBillButton", () => {
     await userEvent.click(screen.getByTestId("print-bill"));
     const onScreen = await screen.findByTestId("print-bill-on-screen");
     expect(onScreen.textContent).toBe("No printer · Show bill");
-    expect(onScreen.getAttribute("href")).toBe("/pos/bills/bill-7/invoice");
+    expect(onScreen.getAttribute("href")).toBe("/pos/bills/invoice?billId=bill-7");
     expect(screen.queryByText("Sent to printer")).toBeNull();
   });
 
