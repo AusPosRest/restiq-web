@@ -6,7 +6,7 @@
 // confirm step) - this component only requests those actions; the confirm
 // dialog and the actual mutation live in staff.tsx so one dialog instance is
 // shared across every row (mirrors menu-table.tsx's price-change-dialog use).
-import { KeyRound, Users } from "lucide-react";
+import { Eye, KeyRound, Users } from "lucide-react";
 import { Fragment } from "react";
 import { PaginationControls, usePagination } from "@/components/pagination";
 import { Button } from "@/components/ui/button";
@@ -28,6 +28,8 @@ export interface IssuedPinView {
   staffId: string;
   name: string;
   pin: string;
+  /** Helper line under the name; the chip's default covers a freshly issued PIN. */
+  note?: string;
 }
 
 export interface StaffTableProps {
@@ -39,6 +41,7 @@ export interface StaffTableProps {
   issuedPin: IssuedPinView | null;
   onRoleSelected: (staffId: string, roleId: string) => void;
   onIssuePin: (staffId: string) => void;
+  onShowPin: (staffId: string) => void;
   onRevokeRequested: (staffId: string) => void;
   onDismissIssuedPin: () => void;
   onEditOutlets?: (staffId: string) => void;
@@ -52,6 +55,7 @@ export function StaffTable({
   issuedPin,
   onRoleSelected,
   onIssuePin,
+  onShowPin,
   onRevokeRequested,
   onDismissIssuedPin,
   onEditOutlets,
@@ -148,8 +152,11 @@ export function StaffTable({
                   </td>
                   <td className="px-2 py-2 sm:px-4">
                     {member.pinStatus === "active" ? (
-                      <div className="flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-2">
-                        {/* PINs are stored hashed, so an existing one can't be shown - Reset issues a new one, shown once (#204). */}
+                      <div className="flex flex-col items-start gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2">
+                        {/* Show PIN reveals the current one. PINs set before restiq-backend#344 have no readable copy and need one Reset (#204). */}
+                        <Button variant="secondary" size="sm" data-testid={`staff-show-pin-${member.id}`} disabled={busy} onClick={() => onShowPin(member.id)}>
+                          <Eye aria-hidden="true" /> Show PIN
+                        </Button>
                         <Button
                           variant="secondary"
                           size="sm"
@@ -181,7 +188,7 @@ export function StaffTable({
                 {issuedPin?.staffId === member.id && (
                   <tr data-testid={`staff-pin-issued-row-${member.id}`} className="border-b border-border/20 last:border-b-0">
                     <td colSpan={showOutlets ? 6 : 5} className="px-4 py-3">
-                      <StaffPinChip name={issuedPin.name} pin={issuedPin.pin} onDismiss={onDismissIssuedPin} />
+                      <StaffPinChip name={issuedPin.name} pin={issuedPin.pin} note={issuedPin.note} onDismiss={onDismissIssuedPin} />
                     </td>
                   </tr>
                 )}

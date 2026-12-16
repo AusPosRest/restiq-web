@@ -731,7 +731,10 @@ device" stays in the header for both. Default tab: Devices. Test:
     (`navigator.clipboard.writeText`, 1.5s "Copied" state, wrapped in
     try/catch), and an explicit "Dismiss" - staying on screen until the owner
     dismisses it or issues for someone else (which replaces it). The
-    microcopy says "Shown once - copy it before you dismiss." The toast is
+    microcopy says "Copy it before you dismiss." (was "Shown once"; since #606
+    Show PIN can bring the PIN back, via `POST staff/:id/reveal-pin`, with the
+    note "This is their current PIN."; PINs set before restiq-backend#344
+    answer 409 and need one Reset). The toast is
     now just `"PIN issued for {name}."`; the PIN itself no longer appears in
     it. Mirrors ops's `InviteLinkChip` (`src/app/ops/(shell)/tenants/invite-link.tsx`)
     show-once pattern - reimplemented locally rather than imported, since

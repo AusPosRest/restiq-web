@@ -1,5 +1,6 @@
 # Completed
 
+- **2026-12-16** - Show PIN on Staff and roles (issue #606): `staff/staff-table.tsx` adds `staff-show-pin-<id>` for an active PIN; `staff/staff.tsx` `handleShowPin` calls `revealStaffPin` (`api.ts`, `POST staff/:id/reveal-pin`) and fills the PIN chip, error toast shows the backend message; `staff/pin-chip.tsx` takes an optional `note` ("This is their current PIN." vs the default "Copy it before you dismiss."). Tests in `staff-table.test.tsx`, `staff.test.tsx`. Docs: `wiki/features/tenant-admin.md`.
 - **2026-12-14** - Account deletion page (issue #604): new `src/app/delete-account/page.tsx` (static, public) with `delete-account-email`, `-privacy`, `-home`; `privacy-delete-account` link in the privacy page. Test: `delete-account/page.test.tsx`.
 - **2026-12-14** - Google Play signing key in app links (issue #602): added Play's app signing fingerprint to `public/.well-known/assetlinks.json`.
 - **2026-12-14** - Windows download link (issue #600): `landing-footer-windows` in `src/app/page.tsx` points at `NiftyPOS-Setup.exe`.
