@@ -6,6 +6,7 @@
 // and fingerprint/device storage are unit-testable without a DOM, mirroring
 // pin-login-state.ts's pure/UI split and kds-station-storage.ts's try/catch
 // convention.
+import { forgetLastLoaded } from "@/lib/pos-stored-session";
 
 // Mirrors restiq-backend's devices.service.ts CODE_ALPHABET exactly (no
 // I/O/0/1 - unambiguous on a code read aloud or handwritten).
@@ -116,6 +117,7 @@ export function writeStoredDevice(device: DeviceView): void {
 
 /** Clears this device's stored identity (tab and lasting copy). Server-side revocation stays an ops/admin job - see device-screen.tsx's un-enrol microcopy. */
 export function clearStoredDevice(): void {
+  forgetLastLoaded(); // restiq-web#610
   for (const store of stores()) {
     try {
       store.removeItem(DEVICE_KEY);

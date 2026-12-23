@@ -10,7 +10,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { useKdsOutlet } from "../../kds-outlet-context";
 import { KdsHeader } from "../kds-header";
-import { Skeleton } from "../../data-states";
+import { ReconnectingNotice, Skeleton } from "../../data-states";
 import { listStations, type StationView } from "../../api";
 import { useKdsLoad } from "../../use-kds-load";
 import { useExpoBoard } from "./use-expo-board";
@@ -27,13 +27,6 @@ function useNow(): number {
     return () => clearInterval(id);
   }, []);
   return now;
-}
-
-/** Seconds/minutes-ago phrasing - identical to station-queue-screen.tsx's `timeAgo`. */
-function timeAgo(lastUpdatedAt: number, nowMs: number): string {
-  const seconds = Math.max(0, Math.floor((nowMs - lastUpdatedAt) / 1000));
-  if (seconds < 60) return `${seconds}s ago`;
-  return `${Math.floor(seconds / 60)}m ${seconds % 60}s ago`;
 }
 
 const DEFAULT_AGEING_THRESHOLD_MINUTES = 10;
@@ -63,12 +56,7 @@ export function ExpoScreen() {
     <div className="flex flex-1 flex-col">
       <KdsHeader activeMode="expo" />
 
-      {failed && lastUpdatedAt !== null && (
-        <p role="status" data-testid="kds-reconnecting-notice" className="flex items-center gap-2 bg-ticket-ageing/15 px-4 py-2 text-sm font-medium text-ticket-ageing">
-          <AlertTriangle className="size-4" aria-hidden="true" />
-          Reconnecting - last updated {timeAgo(lastUpdatedAt, nowMs)}
-        </p>
-      )}
+      {failed && lastUpdatedAt !== null && <ReconnectingNotice lastUpdatedAt={lastUpdatedAt} nowMs={nowMs} />}
       {failed && lastUpdatedAt === null && (
         <p role="alert" data-testid="kds-load-failed-notice" className="flex items-center gap-2 bg-ticket-urgent/15 px-4 py-2 text-sm font-medium text-ticket-urgent">
           <AlertTriangle className="size-4" aria-hidden="true" />

@@ -23,7 +23,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
 import { closeTableSession, startOrder, transferOrder, PosApiError } from "../api";
-import { LoadErrorPanel, Skeleton } from "../data-states";
+import { LoadErrorPanel, SavedDataNotice, Skeleton } from "../data-states";
 import { useMenuRefresh } from "../use-menu-refresh";
 import { usePosLoad } from "../use-pos-load";
 import {
@@ -38,6 +38,7 @@ import { PosHeader } from "../components/pos-header";
 import { TableTile } from "./table-shape";
 import { TransferOwnershipDialog } from "./transfer-ownership-dialog";
 import { Button } from "@/components/ui/button";
+import { VIEW_ONLY_MESSAGE } from "@/lib/api-messages";
 
 // restiq-web#472: tables opened or closed on another tablet show up without pressing Refresh.
 export const TABLE_MAP_REFRESH_MS = 10_000;
@@ -49,7 +50,7 @@ export function TableMap({
   currentStaffId,
   currentStaffName,
 }: Readonly<{ outletId: string; currentStaffId: string; currentStaffName: string }>) {
-  const { loading, failed, data, retry, refresh } = usePosLoad<RawTableMapEntry[]>(`outlets/${outletId}/table-map`);
+  const { loading, failed, data, retry, refresh, savedAt } = usePosLoad<RawTableMapEntry[]>(`outlets/${outletId}/table-map`, { keepLast: true });
 
   if (loading) return <LoadingShell />;
   if (failed || !data) {
@@ -63,6 +64,7 @@ export function TableMap({
       currentStaffName={currentStaffName}
       onReload={retry}
       onRefresh={refresh}
+      savedAt={savedAt}
     />
   );
 }
@@ -74,6 +76,7 @@ function TableMapLoaded({
   currentStaffName,
   onReload,
   onRefresh,
+  savedAt,
 }: Readonly<{
   data: RawTableMapEntry[];
   outletId: string;
@@ -81,6 +84,7 @@ function TableMapLoaded({
   currentStaffName: string;
   onReload: () => void;
   onRefresh: () => Promise<void>;
+  savedAt: number | null;
 }>) {
   const router = useRouter();
   const [tables, setTables] = useState(() => data.map(toTableMapEntry));
@@ -114,6 +118,11 @@ function TableMapLoaded({
     if (!table) return;
     setActionError(null);
     const action = deriveTapAction(table, currentStaffId);
+    // restiq-web#610: opening an order to look at it still works; starting or taking one over does not.
+    if (savedAt !== null && action.type !== "open_order") {
+      setActionError(VIEW_ONLY_MESSAGE);
+      return;
+    }
 
     if (action.type === "start_order") {
       setBusy(true);
@@ -193,6 +202,7 @@ function TableMapLoaded({
           Refresh
         </button>
       </PosHeader>
+      <SavedDataNotice savedAt={savedAt} />
 
       <div className="flex flex-1 flex-col gap-6 p-4 sm:p-6">
         <div data-testid="status-legend" className="flex flex-wrap gap-4">
@@ -223,7 +233,7 @@ function TableMapLoaded({
                   type="button"
                   variant="destructive"
                   className="min-h-11"
-                  disabled={busy}
+                  disabled={busy || savedAt !== null}
                   data-testid="table-reset-confirm"
                   onClick={() => handleResetTable(confirmingReset)}
                 >
@@ -239,7 +249,7 @@ function TableMapLoaded({
                   key={table.id}
                   type="button"
                   data-testid={`table-reset-${table.id}`}
-                  disabled={busy}
+                  disabled={busy || savedAt !== null}
                   onClick={() => setConfirmingReset(table)}
                   className="min-h-11 rounded-md border border-border px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-accent disabled:opacity-50"
                 >

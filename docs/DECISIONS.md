@@ -289,3 +289,37 @@ single-page app (two codebases for the same screens).
   not in it, so an enrolled kiosk's "Continue" (`/qr/kiosk/...`) has nothing to open there.
   Hard navigations must end in `/` (`/pos/login/`): pages are folders in the export.
 - Next writes its assets under `/_next/`; the folder must be served from the root of an origin.
+
+## ADR-019 - 2026-12-23 - The app build shows what it loaded last when the server cannot be reached, view only (#610)
+
+**Context:** With no answer from the API, a till or kitchen screen lost its tables, menu and orders
+(always after a restart), while the header still said "Online". Taking orders offline is the Windows
+hub's job; this is only about still seeing them.
+**Decision:** One request path, `src/lib/till-api.ts`, now sits behind both `posApi` and `kdsApi`. It
+saves good answers, puts the saved one on the error when no answer came, and refuses changes while the
+server is known to be down. A screen has to ask for saved data (`usePosLoad(..., { keepLast: true })`),
+so bill, payment and refund screens, which do not ask, keep the plain error.
+- **What counts as no answer:** the request failed or timed out, or a 502 or above without an error from the API.
+  Any answer from the API (401, 403, 404, 500 with its JSON) is shown as that, never covered by saved data.
+- **What is saved:** an allow-list in `src/lib/last-loaded.ts`: menu, table map, open orders, each order
+  opened, kitchen stations and boards. Never bills, payments, shifts, attendance or tokens. Guest names
+  and ids, and inline menu photos, are taken out first. A change that returns the order updates its saved copy.
+- **Whose it is:** each entry carries the restaurant, outlet and staff ids from the session token and is only
+  read back for the same three, with a token that has not expired. All of it is deleted on sign out, Lock, clock
+  out, the next sign-in, a session ended by the API or by the clock, and unlinking or un-enrolling the device.
+- **Age limit:** 12 hours, the longest a till session lasts.
+- **Storage:** `localStorage`, next to the session it belongs to, so both are cleared together and at once. A menu is
+  tens to hundreds of KB without photos, against about 5 MB. When full, it starts over with the newest answer.
+- **App build only.** The hosted site cannot open without its web host anyway, runs in shared browsers, and keeps
+  its session out of reach of page code, so saved data there could not be tied to it. It only gets the pill fix.
+- **Coming back:** while down, `src/lib/server-link.ts` asks `hub/status` every 3 seconds; the first answer makes
+  every screen load live data. Changes stay off until that data has landed.
+**Alternatives considered:** IndexedDB (no size worry, but asynchronous: clearing on Lock could be cut short, and
+more code); a service worker (does not fit bearer-token calls to another origin, and is hard to tie to a person);
+changing every screen; queueing changes (ruled out: that is the hub).
+**Consequences:**
+- An order never opened on that till since sign-in is not saved, and shows the plain error.
+- A read that has a saved copy gives up after 8 seconds. On a very slow line the till can go view only although the
+  server is up.
+- Saved answers are read back by the same app within 12 hours. If a release changes the shape of one of these
+  answers, raise the number in `LAST_LOADED_PREFIX`.

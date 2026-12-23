@@ -5,6 +5,13 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - App build: last loaded tables, menu, orders and tickets without the server (#610)
+
+- App build only: when the server gives no answer, the table map, order screen, open orders, counter menu and kitchen boards show what was loaded last, with "Can't reach the server. Showing what was loaded at 6:42 pm. View only until it's back." Also after closing and reopening the app. Live data takes over by itself.
+- View only: new orders, items, send to kitchen, pay, bump and the rest are disabled or refused with a plain message. Nothing is queued. Bill, payment and refund screens keep their plain error.
+- Saved data belongs to one restaurant, outlet and staff member, lasts at most 12 hours, and is deleted on sign out, Lock, clock out, session end and device unlink (ADR-019).
+- Both builds: the header pill says "Can't reach server" when requests get no answer, not "Online". Pills on a Windows shop hub are unchanged.
+
 ## Unreleased - App build: till and kitchen screens as a static bundle that calls the API directly (#608)
 
 - New `pnpm build:app` (needs `NEXT_PUBLIC_API_URL`): a static export of `/pos`, `/kds` and `/device` in `out-app/` for the Android app. It calls the API directly with a bearer token kept in `localStorage`, so it needs only the API to be up. The hosted build keeps its cookies, proxy routes and `src/proxy.ts` (ADR-018).

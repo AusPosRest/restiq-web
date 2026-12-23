@@ -7,12 +7,16 @@
 // (station/use-station-queue.ts) since it needs stale-on-failure, not retry-
 // and-blank.
 import { useEffect, useState } from "react";
+import { useServerDown } from "@/lib/server-link";
+import { lastLoadedFrom } from "@/lib/till-api";
 
 interface Landed<T> {
   path: string;
   attempt: number;
   value: T | null;
   failed: boolean;
+  /** restiq-web#610: the saved copy, shown because the server gave no answer. */
+  saved: boolean;
 }
 
 export interface KdsLoad<T> {
@@ -23,6 +27,7 @@ export interface KdsLoad<T> {
 }
 
 export function useKdsLoad<T>(path: string, load: (path: string) => Promise<T>): KdsLoad<T> {
+  const serverDown = useServerDown();
   const [attempt, setAttempt] = useState(0);
   const [landed, setLanded] = useState<Landed<T> | null>(null);
 
@@ -30,15 +35,32 @@ export function useKdsLoad<T>(path: string, load: (path: string) => Promise<T>):
     let cancelled = false;
     void load(path)
       .then((value) => {
-        if (!cancelled) setLanded({ path, attempt, value, failed: false });
+        if (!cancelled) setLanded({ path, attempt, value, failed: false, saved: false });
       })
-      .catch(() => {
-        if (!cancelled) setLanded({ path, attempt, value: null, failed: true });
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        const last = lastLoadedFrom<T>(error);
+        setLanded({ path, attempt, value: last?.value ?? null, failed: last === null, saved: last !== null });
       });
     return () => {
       cancelled = true;
     };
   }, [path, attempt, load]);
+
+  // restiq-web#610: the server answers again - swap the saved copy for the live one.
+  const waiting = landed !== null && landed.saved && !serverDown;
+  useEffect(() => {
+    if (!waiting) return;
+    let cancelled = false;
+    void load(path)
+      .then((value) => {
+        if (!cancelled) setLanded((prev) => (prev?.path === path ? { ...prev, value, saved: false } : prev));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [waiting, path, load]);
 
   const current = landed !== null && landed.path === path && landed.attempt === attempt ? landed : null;
   return {

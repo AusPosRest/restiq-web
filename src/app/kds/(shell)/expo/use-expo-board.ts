@@ -5,6 +5,7 @@
 // stale-on-failure - a failed poll keeps the last-known board on screen and
 // surfaces the reconnecting notice instead of ever blanking a wall display.
 import { useEffect, useState } from "react";
+import { lastLoadedFrom } from "@/lib/till-api";
 import { expoBoard, type ExpoOrderView } from "../../api";
 
 const POLL_MS = 5_000;
@@ -38,9 +39,14 @@ export function useExpoBoard(outletId: string): ExpoBoardLoad {
         const next = await expoBoard(outletId);
         if (cancelled) return;
         setState((prev) => (prev.outletId === outletId ? { outletId, orders: next, failed: false, lastUpdatedAt: Date.now() } : prev));
-      } catch {
+      } catch (error) {
         if (cancelled) return;
-        setState((prev) => (prev.outletId === outletId ? { ...prev, failed: true } : prev));
+        // restiq-web#610: opened without the server, so start from the board saved last time.
+        const last = lastLoadedFrom<ExpoOrderView[]>(error);
+        setState((prev) => {
+          if (prev.outletId !== outletId) return prev;
+          return prev.orders === null && last ? { ...prev, orders: last.value, failed: true, lastUpdatedAt: last.savedAt } : { ...prev, failed: true };
+        });
       }
     }
 

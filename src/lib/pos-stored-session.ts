@@ -6,6 +6,8 @@ import { DIRECT_API, DIRECT_API_URL } from "./direct-api";
 import { parsePosStaffDisplay, type PosStaffDisplay } from "./pos-session";
 
 const KEY = "pos:session";
+/** restiq-web#610: what the app build saved for this session to show without the server (last-loaded.ts). */
+export const LAST_LOADED_PREFIX = "pos:last-loaded:1:";
 
 export interface StoredPosSession extends PosStaffDisplay {
   token: string;
@@ -40,9 +42,23 @@ export function parseStoredPosSession(raw: string | null): StoredPosSession | nu
   return display && typeof token === "string" && token ? { staff: display.staff, outlet: display.outlet, token } : null;
 }
 
-/** Stores the session, or clears it with null. */
+/**
+ * Deletes everything saved to show without the server. Called wherever a session or a device link
+ * ends: sign out, Lock, Clock out, a new sign-in, a session the API or the clock ended, unlinking.
+ */
+export function forgetLastLoaded(): void {
+  if (!DIRECT_API) return;
+  try {
+    for (const key of Object.keys(window.localStorage)) if (key.startsWith(LAST_LOADED_PREFIX)) window.localStorage.removeItem(key);
+  } catch {
+    // Storage is off, so nothing was saved.
+  }
+}
+
+/** Stores the session, or clears it with null. Either way the last person's saved screens go. */
 export function saveStoredPosSession(session: StoredPosSession | null): void {
   if (!DIRECT_API) return;
+  forgetLastLoaded();
   try {
     if (session) window.localStorage.setItem(KEY, JSON.stringify(session));
     else window.localStorage.removeItem(KEY);

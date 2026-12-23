@@ -385,3 +385,12 @@ see `wiki/features/pos-cashier-waiter.md` "App build" and ADR-018). The station 
 is now `/kds/station?stationId=<id>` (it was `/kds/station/<id>`; the hosted build redirects).
 `layout.tsx` hands the signed-in outlet down through `PosSessionProvider` and `KdsSessionOutlet`
 (`kds-outlet-context.tsx`); `useKdsOutlet()` is unchanged.
+
+## Without the server (issue #610)
+
+- App build: the four boards and the station list open with what was loaded last when the server gives no
+  answer, also after a restart. `ReconnectingNotice` (`src/app/kds/data-states.tsx`, one component for all four
+  boards) then reads "Can't reach the server. Showing what was loaded at 6:42 pm. View only until it's back.";
+  bump, refire and recall are disabled, and a refused bump is not retried. The 5 s poll brings back live tickets.
+- Hosted build: unchanged ("Reconnecting - last updated 12s ago"). How it works and what is saved:
+  `pos-cashier-waiter.md`, same heading, and ADR-019.

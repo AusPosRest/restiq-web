@@ -29,7 +29,7 @@ import {
   voidOrderLine,
 } from "../../api";
 import { DEFAULT_MANAGER_REASON_CODES, ManagerPinDialog, type ManagerApprovalResult } from "../../components/manager-pin-dialog";
-import { LoadErrorPanel, Skeleton } from "../../data-states";
+import { LoadErrorPanel, SavedDataNotice, Skeleton } from "../../data-states";
 import { usePosLoad } from "../../use-pos-load";
 import { useMenuRefresh } from "../../use-menu-refresh";
 import { useQueuedTaps } from "../../use-queued-taps";
@@ -47,18 +47,16 @@ import {
   toOrderView,
   unsentLineCount,
   type OrderLineView,
-  type OrderView,
   type PosMenuItemView,
   type PosMenuView,
   type RawOrder,
 } from "./order-taking-state";
 
 export function OrderTakingView({ orderId, currentStaffId }: Readonly<{ orderId: string; currentStaffId: string }>) {
-  const orderLoad = usePosLoad<RawOrder>(`orders/${orderId}`);
-  const menuLoad = usePosLoad<PosMenuView>("menu");
-  // restiq-web#374: keep sold-out flags current. OrderTakingLoaded only reads
-  // initialOrder on mount (useState), so a refreshed menu recomputing it below
-  // never resets the order on screen.
+  const orderLoad = usePosLoad<RawOrder>(`orders/${orderId}`, { keepLast: true });
+  const menuLoad = usePosLoad<PosMenuView>("menu", { keepLast: true });
+  // restiq-web#374: keep sold-out flags current. OrderTakingLoaded only takes over
+  // rawOrder when that read lands again, so a refreshed menu never resets the order on screen.
   useMenuRefresh(menuLoad.refresh);
 
   if (orderLoad.loading || menuLoad.loading) return <LoadingShell />;
@@ -74,7 +72,8 @@ export function OrderTakingView({ orderId, currentStaffId }: Readonly<{ orderId:
     <OrderTakingLoaded
       orderId={orderId}
       currentStaffId={currentStaffId}
-      initialOrder={toOrderView(orderLoad.data, menuLoad.data)}
+      rawOrder={orderLoad.data}
+      savedAt={orderLoad.savedAt === null ? menuLoad.savedAt : Math.min(orderLoad.savedAt, menuLoad.savedAt ?? Infinity)}
       menu={menuLoad.data}
       onMenuStale={menuLoad.refresh}
     />
@@ -84,11 +83,19 @@ export function OrderTakingView({ orderId, currentStaffId }: Readonly<{ orderId:
 function OrderTakingLoaded({
   orderId,
   currentStaffId,
-  initialOrder,
+  rawOrder,
+  savedAt,
   menu,
   onMenuStale,
-}: Readonly<{ orderId: string; currentStaffId: string; initialOrder: OrderView; menu: PosMenuView; onMenuStale: () => void }>) {
-  const [order, setOrder] = useState(initialOrder);
+}: Readonly<{ orderId: string; currentStaffId: string; rawOrder: RawOrder; savedAt: number | null; menu: PosMenuView; onMenuStale: () => void }>) {
+  const [order, setOrder] = useState(() => toOrderView(rawOrder, menu));
+  // restiq-web#610: the order is read again only when the server comes back - then the live one takes over.
+  const [seenOrder, setSeenOrder] = useState(rawOrder);
+  if (seenOrder !== rawOrder) {
+    setSeenOrder(rawOrder);
+    setOrder(toOrderView(rawOrder, menu));
+  }
+  const viewOnly = savedAt !== null;
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [activeItem, setActiveItem] = useState<PosMenuItemView | null>(null);
@@ -104,7 +111,7 @@ function OrderTakingLoaded({
   const router = useRouter();
   // SE-22: only the owner (or anyone, on an unclaimed QR order) changes an order - everyone else sees it read-only with a Take over action.
   const isMine = order.ownerStaffId === null || order.ownerStaffId === currentStaffId;
-  const editable = isMine && order.status !== "closed";
+  const editable = isMine && order.status !== "closed" && !viewOnly;
   // restiq-web#473: only someone who can send the lines is asked about leaving them behind.
   const unsent = editable ? unsentLineCount(order) : 0;
 
@@ -326,13 +333,14 @@ function OrderTakingLoaded({
           Owned by <span className="font-semibold text-foreground">{staffLabel(order.ownerStaffId, order.ownerName, currentStaffId)}</span>
         </p>
       </header>
+      <SavedDataNotice savedAt={savedAt} />
 
       {!isMine && order.status !== "closed" && (
         <div data-testid="order-not-yours" className="mx-6 mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 text-sm text-foreground">
           <span>
             This order belongs to <span className="font-semibold">{order.ownerName ?? "another staff member"}</span>. Take it over to add or change items.
           </span>
-          <Button size="sm" data-testid="order-take-over" disabled={takingOver} onClick={handleTakeOver}>
+          <Button size="sm" data-testid="order-take-over" disabled={takingOver || viewOnly} onClick={handleTakeOver}>
             {takingOver ? "Taking over…" : "Take over"}
           </Button>
         </div>
@@ -412,6 +420,7 @@ function OrderTakingLoaded({
           onRemove={handleRemove}
           onVoid={setVoidLine}
           editable={editable}
+          viewOnly={viewOnly}
           onDiscard={handleDiscard}
           discarding={discarding}
           sendingToKitchen={sendingToKitchen}

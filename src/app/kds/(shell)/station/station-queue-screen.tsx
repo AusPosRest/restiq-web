@@ -10,7 +10,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { useKdsOutlet } from "../../kds-outlet-context";
 import { KdsHeader } from "../kds-header";
-import { Skeleton } from "../../data-states";
+import { useViewOnly } from "@/lib/server-link";
+import { ReconnectingNotice, Skeleton } from "../../data-states";
 import { listStations, recallTicket, type StationView, type TicketView } from "../../api";
 import { useKdsLoad } from "../../use-kds-load";
 import { useStationQueue } from "./use-station-queue";
@@ -36,13 +37,6 @@ function useNow(): number {
   return now;
 }
 
-/** Seconds/minutes-ago phrasing for the reconnecting notice - plain words, per EXPERIENCE.md's one voice exception ("a failed poll... states plainly what happened"). */
-function timeAgo(lastUpdatedAt: number, nowMs: number): string {
-  const seconds = Math.max(0, Math.floor((nowMs - lastUpdatedAt) / 1000));
-  if (seconds < 60) return `${seconds}s ago`;
-  return `${Math.floor(seconds / 60)}m ${seconds % 60}s ago`;
-}
-
 function stationLookup(stations: StationView[] | null, stationId: string): StationView | undefined {
   return stations?.find((station) => station.id === stationId);
 }
@@ -65,6 +59,7 @@ export function StationQueueScreen({ stationId }: Readonly<{ stationId: string }
 
   const { loading, tickets, failed, lastUpdatedAt, refresh } = useStationQueue(outlet.id, stationId);
   const { pendingIds, errors, bump, recall, refire } = useTicketActions(refresh);
+  const viewOnly = useViewOnly(); // restiq-web#610: no bump, refire or recall without the server
 
   const ordered = tickets ? sortOldestFirst(tickets) : null;
 
@@ -105,12 +100,7 @@ export function StationQueueScreen({ stationId }: Readonly<{ stationId: string }
     <div className="flex flex-1 flex-col">
       <KdsHeader activeMode="station" stationName={stationName} />
 
-      {failed && lastUpdatedAt !== null && (
-        <p role="status" data-testid="kds-reconnecting-notice" className="flex items-center gap-2 bg-ticket-ageing/15 px-4 py-2 text-sm font-medium text-ticket-ageing">
-          <AlertTriangle className="size-4" aria-hidden="true" />
-          Reconnecting - last updated {timeAgo(lastUpdatedAt, nowMs)}
-        </p>
-      )}
+      {failed && lastUpdatedAt !== null && <ReconnectingNotice lastUpdatedAt={lastUpdatedAt} nowMs={nowMs} />}
       {failed && lastUpdatedAt === null && (
         <p role="alert" data-testid="kds-load-failed-notice" className="flex items-center gap-2 bg-ticket-urgent/15 px-4 py-2 text-sm font-medium text-ticket-urgent">
           <AlertTriangle className="size-4" aria-hidden="true" />
@@ -145,7 +135,7 @@ export function StationQueueScreen({ stationId }: Readonly<{ stationId: string }
               ageingThresholdMinutes={ageingThresholdMinutes}
               nowMs={nowMs}
               isNew={nowMs - (arrivals.arrivedAt[ticket.id] ?? -Infinity) < NEW_TICKET_MS}
-              pending={pendingIds.has(ticket.id)}
+              pending={viewOnly || pendingIds.has(ticket.id)}
               errorMessage={errors[ticket.id] ?? null}
               onBump={() => bump(ticket.id, () => showUndoBar({ ticketId: ticket.id, label: ticketDisplayNumber(ticket) }))}
               onRecall={() => recall(ticket.id)}

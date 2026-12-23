@@ -7,40 +7,12 @@
 // wiring"). No request bodies on bump/recall/refire and no actor
 // attribution anywhere in this API - an approved decision (SPEC open
 // question resolved "no" - shared station screen, FR-34), not an omission.
-import { leaveIfSessionEnded, SESSION_ENDED_MESSAGE } from "@/lib/session-ended";
-import { apiEndpoint } from "@/lib/direct-api";
-import { fetchRetry } from "@/lib/fetch-retry";
-import { posAuthHeaders } from "@/lib/pos-stored-session";
-import { API_FAILED_MESSAGE, API_UNREACHABLE_MESSAGE } from "@/lib/api-messages";
+import { TillApiError, tillApi } from "@/lib/till-api";
 
-export class KdsApiError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-    readonly code?: string,
-  ) {
-    super(message);
-  }
-}
+export class KdsApiError extends TillApiError {}
 
-export async function kdsApi<T>(path: string, init?: RequestInit): Promise<T> {
-  let res: Response;
-  try {
-    // restiq-web#608: the app build has no /kds/api route - it calls the API itself, with its stored token.
-    res = await fetchRetry(apiEndpoint(`/kds/api/${path}`, `/kitchen/v1/${path}`), {
-      ...init,
-      headers: { "content-type": "application/json", ...posAuthHeaders(), ...init?.headers },
-    });
-  } catch {
-    throw new KdsApiError(API_UNREACHABLE_MESSAGE, 0);
-  }
-  const body: unknown = res.status === 204 ? null : await res.json().catch(() => null);
-  if (leaveIfSessionEnded(res, body, "/pos/login")) throw new KdsApiError(SESSION_ENDED_MESSAGE, 401, "unauthorized");
-  if (!res.ok) {
-    const error = (body as { error?: { code?: string; message?: string } } | null)?.error;
-    throw new KdsApiError(error?.message ?? API_FAILED_MESSAGE, res.status, error?.code);
-  }
-  return body as T;
+export function kdsApi<T>(path: string, init?: RequestInit): Promise<T> {
+  return tillApi<T>(KdsApiError, `/kds/api/${path}`, `/kitchen/v1/${path}`, init);
 }
 
 export interface StationView {

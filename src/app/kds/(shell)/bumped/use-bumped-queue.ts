@@ -6,6 +6,7 @@
 // `refresh()` to re-poll immediately after a recall instead of waiting out
 // the rest of the interval.
 import { useEffect, useState } from "react";
+import { lastLoadedFrom } from "@/lib/till-api";
 import { bumpedTickets, type BumpedTicketView } from "../../api";
 
 const POLL_MS = 5_000;
@@ -43,9 +44,14 @@ export function useBumpedQueue(outletId: string): BumpedQueueLoad {
         const next = await bumpedTickets(outletId);
         if (cancelled) return;
         setState((prev) => (prev.path === path ? { path, tickets: next, failed: false, lastUpdatedAt: Date.now() } : prev));
-      } catch {
+      } catch (error) {
         if (cancelled) return;
-        setState((prev) => (prev.path === path ? { ...prev, failed: true } : prev));
+        // restiq-web#610: opened without the server, so start from the board saved last time.
+        const last = lastLoadedFrom<BumpedTicketView[]>(error);
+        setState((prev) => {
+          if (prev.path !== path) return prev;
+          return prev.tickets === null && last ? { ...prev, tickets: last.value, failed: true, lastUpdatedAt: last.savedAt } : { ...prev, failed: true };
+        });
       }
     }
 

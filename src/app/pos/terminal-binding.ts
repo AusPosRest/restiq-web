@@ -6,6 +6,8 @@
 // in try/catch throughout: private-browsing/storage-disabled contexts can
 // throw on access, and losing the saved binding there should just fall back
 // to POS_TENANT_ID, never crash the PIN pad.
+import { forgetLastLoaded } from "@/lib/pos-stored-session";
+
 const KEY = "pos:terminal-binding";
 
 export interface TerminalBinding {
@@ -66,6 +68,7 @@ export function saveTabDeviceId(deviceId: string): void {
 }
 
 export function clearTerminalBinding(): void {
+  forgetLastLoaded(); // restiq-web#610
   try {
     window.localStorage.removeItem(KEY);
   } catch {

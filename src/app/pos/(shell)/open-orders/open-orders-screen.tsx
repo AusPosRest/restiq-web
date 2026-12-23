@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button";
 import { discardOrder, PosApiError, transferOrder } from "../../api";
 import { saveCounterOrderId } from "../../counter/counter-session";
 import { staffLabel } from "../../orders/[orderId]/order-taking-state";
-import { LoadErrorPanel, Skeleton } from "../../data-states";
+import { LoadErrorPanel, SavedDataNotice, Skeleton } from "../../data-states";
 import { usePosLoad } from "../../use-pos-load";
 import { TransferOwnershipDialog } from "../../table-map/transfer-ownership-dialog";
 import { formatMinor } from "../shift/shift-state";
@@ -37,20 +37,21 @@ import {
 } from "./open-orders-state";
 
 export function OpenOrdersScreen({ outletId, currentStaffId }: Readonly<{ outletId: string; currentStaffId: string }>) {
-  const { loading, failed, data, retry } = usePosLoad<RawOpenOrder[]>(`outlets/${outletId}/orders`);
+  const { loading, failed, data, retry, savedAt } = usePosLoad<RawOpenOrder[]>(`outlets/${outletId}/orders`, { keepLast: true });
 
   if (loading) return <LoadingShell />;
   if (failed || !data) {
     return <LoadErrorPanel testId="open-orders-error" message="Couldn't load open orders." onRetry={retry} />;
   }
-  return <OpenOrdersLoaded orders={data.map(toOpenOrderEntry)} currentStaffId={currentStaffId} onReload={retry} />;
+  return <OpenOrdersLoaded orders={data.map(toOpenOrderEntry)} currentStaffId={currentStaffId} onReload={retry} savedAt={savedAt} />;
 }
 
 function OpenOrdersLoaded({
   orders,
   currentStaffId,
   onReload,
-}: Readonly<{ orders: OpenOrderEntry[]; currentStaffId: string; onReload: () => void }>) {
+  savedAt,
+}: Readonly<{ orders: OpenOrderEntry[]; currentStaffId: string; onReload: () => void; savedAt: number | null }>) {
   const router = useRouter();
   const currency = usePosCurrency();
   const [pendingTransfer, setPendingTransfer] = useState<{ orderId: string; label: string; ownerName: string; counter: boolean } | null>(null);
@@ -99,6 +100,7 @@ function OpenOrdersLoaded({
           Refresh
         </button>
       </header>
+      <SavedDataNotice savedAt={savedAt} />
 
       {actionError && (
         <div
@@ -140,7 +142,7 @@ function OpenOrdersLoaded({
                     currency={currency}
                     own={isOwnOrder(order, currentStaffId)}
                     currentStaffId={currentStaffId}
-                    busy={busy}
+                    busy={busy || savedAt !== null}
                     onDiscard={() => handleDiscard(order)}
                     onResumeCounter={() => handleResumeCounter(order)}
                     onTakeOver={() => {

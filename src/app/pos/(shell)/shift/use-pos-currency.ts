@@ -4,7 +4,8 @@
 // carry no currency of their own, so it is read from the POS menu, the one
 // till endpoint that states it. Rupees until that answer lands.
 import { useEffect, useState } from "react";
-import { fetchMenu } from "../../api";
+import { lastLoadedFrom } from "@/lib/till-api";
+import { fetchMenu, type PosMenuView } from "../../api";
 
 export function usePosCurrency(): string {
   const [currency, setCurrency] = useState("INR");
@@ -14,7 +15,11 @@ export function usePosCurrency(): string {
       .then((menu) => {
         if (!cancelled && menu.currency) setCurrency(menu.currency);
       })
-      .catch(() => {});
+      .catch((error: unknown) => {
+        // restiq-web#610: without the server, the currency of the menu loaded last (it does not change).
+        const last = lastLoadedFrom<PosMenuView>(error);
+        if (!cancelled && last?.value.currency) setCurrency(last.value.currency);
+      });
     return () => {
       cancelled = true;
     };

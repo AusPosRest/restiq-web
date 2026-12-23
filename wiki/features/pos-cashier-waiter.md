@@ -1762,3 +1762,24 @@ HUB-BUILD-PLAN W1-W3, built against the H6 contract (backend not built yet).
   `src/lib/direct-api.test.ts`, `src/app/pos/login/login-panel.test.tsx`.
 - **Not in the app build:** kiosk, guest QR, owner and operator consoles. Printing from an
   Android WebView needs the host app (`window.print()` does nothing there).
+
+## Without the server: last loaded data, view only (issue #610, app build)
+
+- **Intent:** a till that loses its connection keeps showing the tables, menu and orders it had, also after
+  the app is closed and reopened. View only; taking orders offline stays with the Windows hub. Decision
+  record: `docs/DECISIONS.md` ADR-019.
+- **Request path:** `src/lib/till-api.ts` (`tillApi`) is behind `posApi` and `kdsApi`. In the app build it saves good
+  answers (`src/lib/last-loaded.ts`: allow-list, owner, 12 h limit), puts the saved one on the error as `lastLoaded`
+  when no answer came, and refuses any change while the server is down (`VIEW_ONLY_MESSAGE`, code `view_only`, nothing sent or queued).
+- **Is the server there:** `src/lib/server-link.ts`. Every request reports whether it was answered; while down it asks
+  `hub/status` every 3 s. `useServerDown()` drives the pill in both builds ("Can't reach server"; "Offline" when the
+  device itself has no network; on a hub the pill still shows the hub's state).
+- **Screens:** `usePosLoad(path, { keepLast: true })` returns `savedAt` while its data is not live. The table map, order,
+  open orders and counter screens show `SavedDataNotice` (`pos-saved-data-notice`) and turn changes off: empty tables and
+  take-over explain why, order lines have no controls, Send to kitchen and Pay are disabled. When the server answers,
+  the live data replaces it and the controls return.
+- **Counter:** the saved menu shows; the order in progress is looked up again when the server is back, not forgotten.
+- **Not saved, plain error as before:** bill and settle, refund, payments, invoice, shift, status, and an order never
+  opened on this till since sign-in.
+- **Deleted on** sign out, Lock, clock out, the next sign-in, session end or expiry, unlinking and un-enrolling (`forgetLastLoaded`).
+- **Tests:** `src/app/pos/view-only.test.tsx` (app build), `src/lib/server-link.test.tsx` (hosted build).
