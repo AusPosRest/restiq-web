@@ -4,12 +4,15 @@
 // browser's own connectivity signal (navigator.onLine plus the online/offline
 // events) instead of a fixed "Online (demo)" - a production till never shows
 // made-up status. Server render assumes online; the client corrects on mount.
+// restiq-web#610: the device can be on a network and the server still out of
+// reach, so off a hub the pill also follows the requests (src/lib/server-link.ts).
 // restiq-web#437 (HUB-BUILD-PLAN W2): on a shop hub the pill shows the hub's
 // own cloud link and outbox instead, and a lock banner when new sales stop.
 import { useSyncExternalStore } from "react";
 import { Lock, Wifi, WifiOff } from "lucide-react";
 import type { HubStatus } from "../../api";
 import { formatDateTime } from "@/lib/datetime";
+import { useServerDown } from "@/lib/server-link";
 
 function subscribe(onChange: () => void): () => void {
   window.addEventListener("online", onChange);
@@ -33,10 +36,11 @@ function hubLabel(hub: HubStatus): string {
   return `Offline · ${hub.outboxDepth} sale${hub.outboxDepth === 1 ? "" : "s"} waiting to sync`;
 }
 
-/** `hub` is the shop hub's status, or null/undefined off a hub (browser connectivity only). */
+/** `hub` is the shop hub's status, or null/undefined off a hub (the browser's own network, then whether the server answers). */
 export function OfflineIndicatorPill({ testId = "pos-connectivity-status-pill", hub }: Readonly<{ testId?: string; hub?: HubStatus | null }>) {
   const browserOnline = useBrowserOnline();
-  const online = hub ? hub.online : browserOnline;
+  const serverDown = useServerDown();
+  const online = hub ? hub.online : browserOnline && !serverDown;
   const Icon = online ? Wifi : WifiOff;
   return (
     <span
@@ -47,7 +51,7 @@ export function OfflineIndicatorPill({ testId = "pos-connectivity-status-pill", 
       className={`inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs font-medium ${online ? "text-status-available" : "text-status-alert"}`}
     >
       <Icon className="size-3.5" aria-hidden="true" />
-      {hub ? hubLabel(hub) : online ? "Online" : "Offline"}
+      {hub ? hubLabel(hub) : online ? "Online" : browserOnline ? "Can't reach server" : "Offline"}
     </span>
   );
 }

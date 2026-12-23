@@ -16,7 +16,8 @@ import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { useKdsOutlet } from "../../kds-outlet-context";
 import { KdsHeader } from "../kds-header";
-import { Skeleton } from "../../data-states";
+import { useViewOnly } from "@/lib/server-link";
+import { ReconnectingNotice, Skeleton } from "../../data-states";
 import { TicketCard } from "../station/ticket-card";
 import { useTicketActions } from "../station/use-ticket-actions";
 import { useBumpedQueue } from "./use-bumped-queue";
@@ -38,19 +39,13 @@ function useNow(): number {
   return now;
 }
 
-/** Mirrors station-queue-screen.tsx's identical helper - plain words, no invented precision. */
-function timeAgo(lastUpdatedAt: number, nowMs: number): string {
-  const seconds = Math.max(0, Math.floor((nowMs - lastUpdatedAt) / 1000));
-  if (seconds < 60) return `${seconds}s ago`;
-  return `${Math.floor(seconds / 60)}m ${seconds % 60}s ago`;
-}
-
 export function BumpedViewScreen() {
   const outlet = useKdsOutlet();
   const nowMs = useNow();
 
   const { loading, tickets, failed, lastUpdatedAt, refresh } = useBumpedQueue(outlet.id);
   const { pendingIds, errors, recall } = useTicketActions(refresh);
+  const viewOnly = useViewOnly(); // restiq-web#610: no bump, refire or recall without the server
   const noop = useCallback(() => undefined, []);
 
   const ordered = tickets ? sortBumpedNewestFirst(tickets) : null;
@@ -59,12 +54,7 @@ export function BumpedViewScreen() {
     <div className="flex flex-1 flex-col">
       <KdsHeader activeMode="bumped" />
 
-      {failed && lastUpdatedAt !== null && (
-        <p role="status" data-testid="kds-bumped-reconnecting-notice" className="flex items-center gap-2 bg-ticket-ageing/15 px-4 py-2 text-sm font-medium text-ticket-ageing">
-          <AlertTriangle className="size-4" aria-hidden="true" />
-          Reconnecting - last updated {timeAgo(lastUpdatedAt, nowMs)}
-        </p>
-      )}
+      {failed && lastUpdatedAt !== null && <ReconnectingNotice lastUpdatedAt={lastUpdatedAt} nowMs={nowMs} testId="kds-bumped-reconnecting-notice" />}
       {failed && lastUpdatedAt === null && (
         <p role="alert" data-testid="kds-bumped-load-failed-notice" className="flex items-center gap-2 bg-ticket-urgent/15 px-4 py-2 text-sm font-medium text-ticket-urgent">
           <AlertTriangle className="size-4" aria-hidden="true" />
@@ -97,7 +87,7 @@ export function BumpedViewScreen() {
               ticket={ticket}
               ageingThresholdMinutes={UNUSED_AGEING_THRESHOLD_MINUTES}
               nowMs={nowMs}
-              pending={pendingIds.has(ticket.id)}
+              pending={viewOnly || pendingIds.has(ticket.id)}
               errorMessage={errors[ticket.id] ?? null}
               onBump={noop}
               onRecall={() => recall(ticket.id)}

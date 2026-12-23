@@ -9,6 +9,7 @@
 // bump/recall/refire) force an immediate re-poll instead of waiting out the
 // rest of the interval, without disturbing the stale-on-failure contract.
 import { useEffect, useState } from "react";
+import { lastLoadedFrom } from "@/lib/till-api";
 import { stationQueue, type TicketView } from "../../api";
 
 const POLL_MS = 5_000;
@@ -46,9 +47,14 @@ export function useStationQueue(outletId: string, stationId: string): StationQue
         const next = await stationQueue(outletId, stationId);
         if (cancelled) return;
         setState((prev) => (prev.path === path ? { path, tickets: next, failed: false, lastUpdatedAt: Date.now() } : prev));
-      } catch {
+      } catch (error) {
         if (cancelled) return;
-        setState((prev) => (prev.path === path ? { ...prev, failed: true } : prev));
+        // restiq-web#610: opened without the server, so start from the board saved last time.
+        const last = lastLoadedFrom<TicketView[]>(error);
+        setState((prev) => {
+          if (prev.path !== path) return prev;
+          return prev.tickets === null && last ? { ...prev, tickets: last.value, failed: true, lastUpdatedAt: last.savedAt } : { ...prev, failed: true };
+        });
       }
     }
 

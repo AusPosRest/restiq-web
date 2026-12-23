@@ -11,7 +11,7 @@ import { useEffect, useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { useKdsOutlet } from "../../kds-outlet-context";
 import { KdsHeader } from "../kds-header";
-import { Skeleton } from "../../data-states";
+import { ReconnectingNotice, Skeleton } from "../../data-states";
 import { useAllDaySummary } from "./use-all-day-summary";
 import { sortHighestCountFirst } from "./all-day-summary-state";
 
@@ -26,13 +26,6 @@ function useNow(): number {
   return now;
 }
 
-/** Seconds/minutes-ago phrasing for the reconnecting notice - identical wording to K1's station-queue-screen.tsx (EXPERIENCE.md's reconnecting notice is one convention, not per-screen copy). */
-function timeAgo(lastUpdatedAt: number, nowMs: number): string {
-  const seconds = Math.max(0, Math.floor((nowMs - lastUpdatedAt) / 1000));
-  if (seconds < 60) return `${seconds}s ago`;
-  return `${Math.floor(seconds / 60)}m ${seconds % 60}s ago`;
-}
-
 export function AllDaySummaryScreen() {
   const outlet = useKdsOutlet();
   const nowMs = useNow();
@@ -44,12 +37,7 @@ export function AllDaySummaryScreen() {
     <div className="flex flex-1 flex-col">
       <KdsHeader activeMode="all-day" />
 
-      {failed && lastUpdatedAt !== null && (
-        <p role="status" data-testid="kds-reconnecting-notice" className="flex items-center gap-2 bg-ticket-ageing/15 px-4 py-2 text-sm font-medium text-ticket-ageing">
-          <AlertTriangle className="size-4" aria-hidden="true" />
-          Reconnecting - last updated {timeAgo(lastUpdatedAt, nowMs)}
-        </p>
-      )}
+      {failed && lastUpdatedAt !== null && <ReconnectingNotice lastUpdatedAt={lastUpdatedAt} nowMs={nowMs} />}
       {failed && lastUpdatedAt === null && (
         <p role="alert" data-testid="kds-load-failed-notice" className="flex items-center gap-2 bg-ticket-urgent/15 px-4 py-2 text-sm font-medium text-ticket-urgent">
           <AlertTriangle className="size-4" aria-hidden="true" />

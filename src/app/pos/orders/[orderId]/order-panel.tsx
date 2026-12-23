@@ -40,6 +40,8 @@ export interface OrderPanelProps {
   onVoid: (line: OrderLineView) => void;
   /** Absent while someone else owns the order - every change control is hidden then (SE-22). */
   editable: boolean;
+  /** restiq-web#610: the server cannot be reached - paying needs it, so Pay is off too. */
+  viewOnly: boolean;
   /** Shown only while the order has no lines (PE-16/CU-27). */
   onDiscard: () => void;
   discarding: boolean;
@@ -61,6 +63,7 @@ export function OrderPanel({
   onRemove,
   onVoid,
   editable,
+  viewOnly,
   onDiscard,
   discarding,
   sendingToKitchen,
@@ -252,10 +255,10 @@ export function OrderPanel({
             {sendButtonLabel}
           </button>
 
-          {lines.length === 0 ? (
+          {lines.length === 0 || viewOnly ? (
             <>
               <Button size="lg" className="w-full" data-testid="go-to-settle" disabled>
-                Pay
+                {closed ? "View bill" : "Pay"}
               </Button>
               {editable && !closed && (
                 <Button size="lg" variant="outline" className="w-full max-lg:col-span-2" data-testid="discard-order" disabled={discarding} onClick={onDiscard}>

@@ -7,6 +7,7 @@
 // with age of data" applies to every KDS mode, not just the station queue -
 // a wall display that blanks on one failed poll is an incident here too).
 import { useEffect, useState } from "react";
+import { lastLoadedFrom } from "@/lib/till-api";
 import { allDaySummary, type AllDaySummaryEntryView } from "../../api";
 
 const POLL_MS = 5_000;
@@ -40,9 +41,14 @@ export function useAllDaySummary(outletId: string): AllDaySummaryLoad {
         const next = await allDaySummary(outletId);
         if (cancelled) return;
         setState((prev) => (prev.outletId === outletId ? { outletId, entries: next, failed: false, lastUpdatedAt: Date.now() } : prev));
-      } catch {
+      } catch (error) {
         if (cancelled) return;
-        setState((prev) => (prev.outletId === outletId ? { ...prev, failed: true } : prev));
+        // restiq-web#610: opened without the server, so start from the board saved last time.
+        const last = lastLoadedFrom<AllDaySummaryEntryView[]>(error);
+        setState((prev) => {
+          if (prev.outletId !== outletId) return prev;
+          return prev.entries === null && last ? { ...prev, entries: last.value, failed: true, lastUpdatedAt: last.savedAt } : { ...prev, failed: true };
+        });
       }
     }
 

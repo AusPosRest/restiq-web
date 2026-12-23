@@ -18,6 +18,7 @@
 // are folders ("/pos/login/"), so paths are compared without the last slash and the sign-in address
 // is written with it - the Android app's asset loader, like some static hosts, has nothing at "/pos/login".
 import { DIRECT_API, withoutTrailingSlash } from "./direct-api";
+import { forgetLastLoaded } from "./pos-stored-session";
 
 const SESSION_ENDED_CODES = new Set(["unauthorized", "session_revoked", "device_revoked"]);
 
@@ -30,6 +31,7 @@ export function leaveIfSessionEnded(res: Pick<Response, "status" | "redirected" 
   const refused = res.status === 401 && typeof code === "string" && SESSION_ENDED_CODES.has(code);
   const sentToSignIn = res.redirected && new URL(res.url, window.location.href).pathname === loginPath;
   if (!refused && !sentToSignIn) return false;
+  forgetLastLoaded(); // restiq-web#610
   const { search } = window.location;
   const pathname = withoutTrailingSlash(window.location.pathname);
   if (pathname === loginPath) return false;

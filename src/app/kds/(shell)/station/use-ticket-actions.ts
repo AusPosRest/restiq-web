@@ -8,6 +8,7 @@
 // surfaces its error and stays re-tappable by another tap, same one-tap
 // contract, rather than spinning forever.
 import { useRef, useState } from "react";
+import { VIEW_ONLY_CODE } from "@/lib/till-api";
 import { bumpTicket, KdsApiError, recallTicket, refireTicket, type TicketView } from "../../api";
 
 const RETRY_DELAY_MS = 2_000;
@@ -55,7 +56,9 @@ export function useTicketActions(onSettled: () => void): TicketActions {
         onSettled();
         onSuccess?.();
       } catch (error) {
-        if (!retried.current.has(ticketId)) {
+        // restiq-web#610: a refused change is not kept to send later.
+        const refused = error instanceof KdsApiError && error.code === VIEW_ONLY_CODE;
+        if (!refused && !retried.current.has(ticketId)) {
           retried.current.add(ticketId);
           setTimeout(() => void attempt(), RETRY_DELAY_MS);
           return;

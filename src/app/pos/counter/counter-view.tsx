@@ -64,7 +64,7 @@ import {
   type PendingTender,
 } from "../api";
 import type { PaymentIntentView } from "@/lib/payment-intent";
-import { LoadErrorPanel, Skeleton } from "../data-states";
+import { LoadErrorPanel, SavedDataNotice, Skeleton } from "../data-states";
 import { usePosLoad } from "../use-pos-load";
 import { useMenuRefresh } from "../use-menu-refresh";
 import { useQueuedTaps } from "../use-queued-taps";
@@ -92,7 +92,10 @@ import { useTerminalIntent } from "../orders/[orderId]/settle/use-terminal-inten
 import { PosHeader } from "../components/pos-header";
 import { TokenBadge } from "./token-badge";
 import { clearCounterOrderId, readCounterOrderId, saveCounterOrderId } from "./counter-session";
+import { VIEW_ONLY_MESSAGE } from "@/lib/api-messages";
 import { openDrawerForTenders } from "@/lib/desktop";
+import { DIRECT_API } from "@/lib/direct-api";
+import { isServerDown } from "@/lib/server-link";
 import { useShiftOpen } from "../(shell)/shift/use-shift-open";
 
 export function CounterView({
@@ -100,7 +103,7 @@ export function CounterView({
   currentStaffId,
   currentStaffName,
 }: Readonly<{ outletId: string; currentStaffId: string; currentStaffName: string }>) {
-  const menuLoad = usePosLoad<PosMenuView>("menu");
+  const menuLoad = usePosLoad<PosMenuView>("menu", { keepLast: true });
   useMenuRefresh(menuLoad.refresh);
   const shiftOpen = useShiftOpen(outletId);
   // undefined = still checking this tab for an order in progress; null = none (a fresh, not-yet-created order).
@@ -112,19 +115,20 @@ export function CounterView({
   // Look up the resumed order once per staff member, when the menu first
   // lands - not on every quiet menu refresh (restiq-web#374), which would
   // re-key CounterLoaded and drop the order on screen.
-  const menuReady = menu !== null;
+  // restiq-web#610: with a saved menu the look-up waits for the server, so the order in progress is not forgotten.
+  const menuReady = menu !== null && menuLoad.savedAt === null;
   useEffect(() => {
-    if (!menu) return;
+    if (!menu || !menuReady || resumed !== undefined) return;
     let cancelled = false;
     const savedId = readCounterOrderId(currentStaffId);
-    const lookup: Promise<OrderView | null> = savedId
+    const lookup: Promise<OrderView | null | undefined> = savedId
       ? fetchOrder(savedId, menu).then(
           (order) => (order.status !== "closed" && order.ownerStaffId === currentStaffId ? order : null),
-          () => null,
+          () => (DIRECT_API && isServerDown() ? undefined : null),
         )
       : Promise.resolve(null);
     void lookup.then((order) => {
-      if (cancelled) return;
+      if (cancelled || order === undefined) return;
       if (!order) clearCounterOrderId(currentStaffId);
       setResumed(order);
     });
@@ -137,7 +141,7 @@ export function CounterView({
   if (menuLoad.failed) {
     return <LoadErrorPanel testId="counter-menu-error" message="Couldn't load the menu." onRetry={menuLoad.retry} />;
   }
-  if (!menu || resumed === undefined) return <LoadingShell />;
+  if (!menu || (resumed === undefined && menuLoad.savedAt === null)) return <LoadingShell />;
 
   function startNextOrder() {
     clearCounterOrderId(currentStaffId);
@@ -150,7 +154,8 @@ export function CounterView({
       key={`${round}:${resumed?.id ?? "new"}`}
       outletId={outletId}
       menu={menu}
-      initialOrder={resumed}
+      initialOrder={resumed ?? null}
+      savedAt={menuLoad.savedAt}
       currentStaffId={currentStaffId}
       currentStaffName={currentStaffName}
       shiftOpen={shiftOpen}
@@ -164,6 +169,7 @@ function CounterLoaded({
   outletId,
   menu,
   initialOrder,
+  savedAt,
   currentStaffId,
   currentStaffName,
   shiftOpen,
@@ -173,6 +179,7 @@ function CounterLoaded({
   outletId: string;
   menu: PosMenuView;
   initialOrder: OrderView | null;
+  savedAt: number | null;
   currentStaffId: string;
   currentStaffName: string;
   shiftOpen: boolean | null;
@@ -339,6 +346,10 @@ function CounterLoaded({
   const queueTap = useQueuedTaps<PosMenuItemView>(!busy, actionError !== null, addPlainItem);
 
   function handleTapItem(item: PosMenuItemView) {
+    if (savedAt !== null) {
+      setActionError(VIEW_ONLY_MESSAGE); // restiq-web#610
+      return;
+    }
     if (itemNeedsModifierSheet(item)) {
       if (!busy) {
         setActionError(null); // #546: an older add error must not show inside the new sheet
@@ -499,6 +510,7 @@ function CounterLoaded({
           Payments
         </Link>
       </PosHeader>
+      <SavedDataNotice savedAt={savedAt} />
 
       {actionError && (
         <div role="alert" data-testid="counter-action-error" className="mx-6 mt-4 rounded-lg border border-status-alert/40 bg-card px-4 py-3 text-sm text-status-alert">
@@ -550,8 +562,9 @@ function CounterLoaded({
                 <div data-testid="item-grid" className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
                   {visibleCombos.map((combo) => (
                     <PosComboTile key={combo.id} combo={combo} itemsById={itemsById} currency={menu.currency} onTap={() => {
-                    if (!(!addingLine)) return;
-                    setActionError(null);
+                    if (addingLine) return;
+                    setActionError(savedAt === null ? null : VIEW_ONLY_MESSAGE);
+                    if (savedAt !== null) return;
                     setActiveCombo(combo);
                   }} />
                   ))}
@@ -567,7 +580,11 @@ function CounterLoaded({
         {!bill || !order ? (
           <section data-testid="counter-empty-cart" className="flex w-full shrink-0 flex-col items-center justify-center gap-2 border-b border-border/60 bg-card p-6 text-center lg:w-80 lg:border-b-0 lg:border-r">
             <p className="font-headline text-base font-semibold text-foreground">{order ? "Loading the bill…" : "No items yet"}</p>
-            {!order && <p className="text-sm text-muted-foreground">Tap an item to start a new order. The token number is given on the first item.</p>}
+            {!order && (
+              <p className="text-sm text-muted-foreground">
+                {savedAt === null ? "Tap an item to start a new order. The token number is given on the first item." : "You can take orders again when the server is back."}
+              </p>
+            )}
           </section>
         ) : (
         <BillSummary

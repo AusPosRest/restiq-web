@@ -15,7 +15,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyn
 import { usePathname, useRouter } from "next/navigation";
 import { DIRECT_API, withoutTrailingSlash } from "@/lib/direct-api";
 import { decidePosRoute, POS_LOGIN_PATH, type PosStaffDisplay } from "@/lib/pos-session";
-import { parseStoredPosSession, readStoredPosSessionRaw, saveStoredPosSession, subscribeStoredPosSession } from "@/lib/pos-stored-session";
+import { forgetLastLoaded, parseStoredPosSession, readStoredPosSessionRaw, saveStoredPosSession, subscribeStoredPosSession } from "@/lib/pos-stored-session";
 
 /** A successful sign-in. `token` is only in the API's own answer (app build); the hosted route keeps it in the cookie. */
 export type PosSignIn = PosStaffDisplay & { token?: string };
@@ -75,6 +75,7 @@ function StoredSessionProvider({ children }: Readonly<{ children: React.ReactNod
       allowedPath.current = pathname;
       return;
     }
+    forgetLastLoaded(); // restiq-web#610: an expired session leaves nothing to look at
     // Signed out while on this screen (Sign out, Lock, another tab): the plain PIN pad, as the hosted
     // sign-out gives. Arriving signed out or expired: the PIN pad with the way back, as src/proxy.ts gives.
     router.replace(allowedPath.current === pathname ? POS_LOGIN_PATH : decision.redirectTo);
