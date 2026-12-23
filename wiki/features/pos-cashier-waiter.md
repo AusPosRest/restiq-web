@@ -1749,7 +1749,8 @@ HUB-BUILD-PLAN W1-W3, built against the H6 contract (backend not built yet).
 - **PIN pad in the app build:** the tenant comes from the till's enrolment
   (`pos:terminal-binding`). With none, it shows "This till isn't linked to a restaurant yet..."
   on a PIN and a "Set up this device" link (`pos-setup-device`) to `/device`.
-- **Build:** `NEXT_PUBLIC_API_URL=https://api... pnpm build:app` runs `scripts/build-app.mjs`: a
+- **Build:** `pnpm build:app:release` (Play; calls `restiq-backend.fly.dev`, not through Cloudflare)
+  or `NEXT_PUBLIC_API_URL=... pnpm build:app` (testing) runs `scripts/build-app.mjs`: a
   pruned copy in `.app-build/` (`pos`, `kds`, `device`, the root layout, `components`, `lib`, a
   start page that renders `device/app-start.tsx`; no route handlers, no `proxy.ts`, no icon or
   manifest routes), `node_modules` linked, `next build` with `output: "export"` and

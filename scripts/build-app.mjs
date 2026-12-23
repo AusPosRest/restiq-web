@@ -18,7 +18,7 @@ const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "";
 if (!/^https?:\/\/[^/\s]+/.test(apiUrl)) {
   console.error(
     "build:app needs NEXT_PUBLIC_API_URL, the API the app will call (it is built into the bundle).\n" +
-      "Example: NEXT_PUBLIC_API_URL=https://api.example.com pnpm build:app",
+      "For a release run `pnpm build:app:release`. Otherwise: NEXT_PUBLIC_API_URL=http://127.0.0.1:8180 pnpm build:app",
   );
   process.exit(1);
 }

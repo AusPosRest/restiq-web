@@ -8,6 +8,7 @@ with the payments epic.
 ## Unreleased - App build: till and kitchen screens as a static bundle that calls the API directly (#608)
 
 - New `pnpm build:app` (needs `NEXT_PUBLIC_API_URL`): a static export of `/pos`, `/kds` and `/device` in `out-app/` for the Android app. It calls the API directly with a bearer token kept in `localStorage`, so it needs only the API to be up. The hosted build keeps its cookies, proxy routes and `src/proxy.ts` (ADR-018).
+- `pnpm build:app:release` builds the bundle for Google Play against the backend's own address (`https://restiq-backend.fly.dev`), so the app does not depend on Cloudflare.
 - Screens read the signed-in staff and outlet from one client context (`PosSessionProvider`) instead of each page reading the `pos_staff` cookie.
 - Changed addresses, both builds: `/pos/orders?orderId=`, `/pos/orders/settle?orderId=`, `/pos/orders/refund?orderId=&billId=`, `/pos/bills/invoice?billId=`, `/kds/station?stationId=`. The hosted build redirects the old ones (`/pos/orders/<id>`, `.../settle`, `.../refund`, `/pos/bills/<id>/invoice`, `/kds/station/<id>`).
 - `/pos` now picks Tables or Counter in the browser (it was a server redirect).

@@ -273,6 +273,9 @@ single-page app (two codebases for the same screens).
   the API deploy together; an installed app updates when the store and the device get round to
   it. A change to `/pos/v1`, `/kitchen/v1` or `/device/v1` that an older bundle cannot read needs
   a new field or version, not an edit in place, until that app version is retired.
+- Release bundles call the backend's own address (`pnpm build:app:release`, `restiq-backend.fly.dev`),
+  not `api.niftypos.com.au`, which goes through Cloudflare. The address is fixed in every installed
+  app, so the Fly app cannot be renamed or moved while those versions are in use.
 - The API must allow the app's origin (CORS, with the `authorization` and `content-type` headers).
   Rate limits and the wrong-PIN lock now see the device's own address, not the web server's.
 - The app build cannot send the signed tenant-address headers the hosted routes add

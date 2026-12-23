@@ -14,8 +14,13 @@ RESTIQ_API_URL=http://127.0.0.1:8180 PORT=3100 node .next/standalone/server.js
 ## App build (static bundle for the Android app)
 
 ```
-NEXT_PUBLIC_API_URL=https://api.example.com pnpm build:app
+pnpm build:app:release                                        # the app on Google Play
+NEXT_PUBLIC_API_URL=http://127.0.0.1:8180 pnpm build:app      # testing against a local API
 ```
+
+A release calls the backend at its Fly address, `https://restiq-backend.fly.dev`. Do not use
+`https://api.niftypos.com.au` for it: that name goes through Cloudflare, so tills would stop when
+Cloudflare does. The Android release build refuses any other address.
 
 Writes `out-app/`: the till (`/pos`), kitchen display (`/kds`) and device enrolment (`/device`) as
 static files that call the API directly. Serve the folder from the root of an origin; the API must
