@@ -258,8 +258,8 @@ export function OnboardingWizard() {
         </span>
         <h1 className="font-headline mt-6 text-3xl font-semibold">{phase.tenantName} is provisioned</h1>
         <p className="mt-3 text-muted-foreground">
-          Tenant, outlets, system roles, tax profile and a sample menu were created together. The tenant stays in{" "}
-          <span className="font-semibold text-status-pending">provisioning</span> until its first sale, or until the owner presses Go live.
+          Tenant, outlets, system roles, tax profile and a sample menu were created together. The restaurant stays in{" "}
+          <span className="font-semibold text-status-pending">provisioning</span> until it opens for trading: on its first sale, or when the owner presses Go live.
         </p>
         <div className="mx-auto mt-8 flex max-w-md items-start gap-4 rounded-lg border border-border bg-card p-5 text-left">
           <MailCheck className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />

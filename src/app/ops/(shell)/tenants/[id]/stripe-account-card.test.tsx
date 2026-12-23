@@ -77,10 +77,13 @@ describe("StripeAccountCard", () => {
     expect(screen.getByTestId("stripe-mode").textContent).toBe("Stripe live (real money).");
     cleanup();
     renderCard({ ...VIEW, mode: "test", sandboxAvailable: true }, vi.fn(), true);
-    expect(screen.getByTestId("stripe-mode").textContent).toBe("Stripe sandbox (test payments, no real money).");
+    expect(screen.getByTestId("stripe-mode").textContent).toBe("Stripe sandbox (test payments, no real money). Live has its own Stripe account.");
     cleanup();
     renderCard({ ...VIEW, mode: "live", sandboxAvailable: false }, vi.fn(), true);
     expect(screen.getByTestId("stripe-mode").textContent).toContain("Sandbox payments are not available on this server");
+    cleanup();
+    renderCard({ ...VIEW, mode: "live", sandboxAvailable: true });
+    expect(screen.getByTestId("stripe-mode").textContent).toBe("Stripe live (real money). The sandbox has its own Stripe account.");
   });
 
   it("after going Live with no live account yet, says the restaurant onboards again (restiq-web#475)", () => {

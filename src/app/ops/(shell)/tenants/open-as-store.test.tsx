@@ -58,13 +58,13 @@ describe("OpenAsStoreButton", () => {
     renderInRow("inactive");
     const button = screen.getByTestId("open-as-store-t-1") as HTMLButtonElement;
     expect(button.disabled).toBe(true);
-    expect(button.title).toBe("Reactivate this tenant to open it");
+    expect(button.title).toBe("Reactivate this restaurant to open it");
   });
 
   it("opens the confirm dialog without navigating the row", async () => {
     const onRow = renderInRow("active");
     await userEvent.click(screen.getByTestId("open-as-store-t-1"));
-    expect(screen.getByTestId("confirm-dialog").textContent).toContain("Open Bay Leaf as store");
+    expect(screen.getByTestId("confirm-dialog").textContent).toContain("Open Bay Leaf as restaurant");
     await userEvent.type(screen.getByTestId("confirm-reason"), "Menu help");
     expect(onRow).not.toHaveBeenCalled();
   });
@@ -157,7 +157,7 @@ describe("OpenAsStoreButton", () => {
     await userEvent.type(screen.getByTestId("confirm-reason"), "Menu help");
     await userEvent.click(screen.getByTestId("confirm-submit"));
 
-    expect(await screen.findByText("This tenant is inactive. Reactivate it first.")).toBeTruthy();
+    expect(await screen.findByText("This restaurant is inactive. Reactivate it first.")).toBeTruthy();
     expect(tab.close).toHaveBeenCalled();
   });
 });

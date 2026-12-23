@@ -21,7 +21,9 @@ const INPUT = "w-full rounded-lg border border-border bg-input px-3 py-2 text-sm
 const LABEL = "font-label mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground";
 const DOT: Record<CardReaderView["status"], string> = { online: "bg-status-healthy", offline: "bg-status-critical", unknown: "bg-muted-foreground" };
 
-export function CardReadersCard({ tenantId, outlets, stripeActive, sandbox }: Readonly<{ tenantId: string; outlets: OutletOption[]; stripeActive: boolean; sandbox: boolean }>) {
+export function CardReadersCard({ tenantId, outlets, stripeActive, sandbox, sandboxAvailable }: Readonly<{ tenantId: string; outlets: OutletOption[]; stripeActive: boolean; sandbox: boolean; sandboxAvailable?: boolean }>) {
+  // With a sandbox on the server the list holds only the current mode's readers (#591).
+  const world = sandbox ? "sandbox" : sandboxAvailable ? "live" : null;
   const toast = useToast();
   const { loading, failed, data, retry } = useOpsLoad<{ readers: CardReaderView[] }>(`tenants/${tenantId}/card-readers`);
   const [registering, setRegistering] = useState(false);
@@ -48,9 +50,14 @@ export function CardReadersCard({ tenantId, outlets, stripeActive, sandbox }: Re
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 id="card-readers-heading" className="font-headline text-lg font-semibold">
-            Card readers
+            {world === "sandbox" ? "Sandbox card readers" : world === "live" ? "Live card readers" : "Card readers"}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">Stripe smart readers the POS sends card payments to.</p>
+          {world && (
+            <p className="mt-1 text-xs text-muted-foreground" data-testid="card-readers-world">
+              Only {world} readers are listed. {world === "sandbox" ? "Live" : "Sandbox"} readers are kept separately.
+            </p>
+          )}
         </div>
         <Button size="sm" data-testid="card-readers-register" disabled={!stripeActive || outlets.length === 0} onClick={() => setRegistering(true)}>
           <Plus aria-hidden="true" /> Register reader

@@ -5,6 +5,13 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Operator console: Test/Live and restaurant wording (#590, #591, #593)
+
+- The Switch to Test / Live dialogs read the restaurant's Stripe state: Test uses the Stripe sandbox when the server has one (simulated until it is set up), and Live warns when there is no active live Stripe account.
+- The Payments tab says each mode has its own Stripe account and labels the card readers Sandbox or Live; it re-reads after a mode switch.
+- "Live" now means real money only; the lifecycle wording says "opens for trading". The restaurant page, dialogs and Open as restaurant say "restaurant".
+- Suspend no longer claims to lock anything: the backend only records the status. The dialog and banner say so and point to Deactivate.
+
 ## Unreleased - App build: till and kitchen screens as a static bundle that calls the API directly (#608)
 
 - New `pnpm build:app` (needs `NEXT_PUBLIC_API_URL`): a static export of `/pos`, `/kds` and `/device` in `out-app/` for the Android app. It calls the API directly with a bearer token kept in `localStorage`, so it needs only the API to be up. The hosted build keeps its cookies, proxy routes and `src/proxy.ts` (ADR-018).

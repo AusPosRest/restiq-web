@@ -133,7 +133,7 @@ export function SubscriptionTab({ tenantId, tenantStatus }: Readonly<{ tenantId:
             </div>
             {tenantStatus === "provisioning" && (
               <p className="mt-2 text-xs text-muted-foreground" data-testid="subscription-not-live">
-                The restaurant isn&apos;t live yet. It goes live on its first sale or when the owner presses Go live.
+                The restaurant hasn&apos;t opened for trading yet. It opens on its first sale or when the owner presses Go live.
               </p>
             )}
           </div>
@@ -188,8 +188,7 @@ export function SubscriptionTab({ tenantId, tenantStatus }: Readonly<{ tenantId:
           >
             <ShieldAlert className="mt-0.5 size-4 shrink-0 text-status-critical" aria-hidden="true" />
             <span>
-              Admin console and reporting are read-only for this tenant. The POS keeps trading through the {sub.graceWindowHours}
-              -hour grace window.
+              Marked as suspended. Nothing is locked: the owner console and POS keep working. To take the restaurant offline, use Deactivate.
             </span>
           </div>
         )}
@@ -283,8 +282,8 @@ export function SubscriptionTab({ tenantId, tenantStatus }: Readonly<{ tenantId:
         destructive={confirmKind === "suspend"}
         description={
           confirmKind === "suspend"
-            ? "Admin console and reporting lock immediately; the POS keeps trading through the grace window."
-            : "Full access is restored immediately."
+            ? "This only marks the subscription as suspended: the owner console and POS keep working. To take the restaurant offline, use Deactivate instead."
+            : "The subscription is marked active again. A deactivated restaurant stays offline."
         }
         verb={confirmKind === "suspend" ? "Suspend" : "Reactivate"}
         busy={busy}

@@ -9,7 +9,7 @@ import { useParams, usePathname, useRouter, useSearchParams } from "next/navigat
 import { useState } from "react";
 import { TestModeBadge } from "@/components/test-mode-badge";
 import { Button } from "@/components/ui/button";
-import { opsApi, OpsApiError, TenantDetail } from "../../api";
+import { opsApi, OpsApiError, PaymentsView, TenantDetail } from "../../api";
 import { ConfirmReasonDialog } from "../../confirm-reason-dialog";
 import { LoadErrorPanel, Skeleton } from "../../data-states";
 import { StatusBadge } from "../../status-badge";
@@ -19,6 +19,7 @@ import { OpenAsStoreButton } from "../open-as-store";
 import { DevicesTable } from "../../devices/devices-table";
 import { CapabilitiesTab } from "./capabilities-tab";
 import { AgreementsTab } from "./agreements-tab";
+import { modeDialogText, type Mode } from "./payments-state";
 import { PaymentsTab } from "./payments-tab";
 import { SubscriptionTab } from "./subscription-tab";
 import { OutletsTab, OverviewTab, OwnersTab } from "./tabs";
@@ -31,10 +32,10 @@ export type TabKey = (typeof TABS)[number];
 type LifecycleAction = "activate" | "deactivate" | "reactivate" | "delete";
 
 const LIFECYCLE_SUCCESS: Record<LifecycleAction, string> = {
-  activate: "Tenant activated.",
-  deactivate: "Tenant deactivated.",
-  reactivate: "Tenant reactivated.",
-  delete: "Tenant deleted.",
+  activate: "Restaurant activated.",
+  deactivate: "Restaurant deactivated.",
+  reactivate: "Restaurant reactivated.",
+  delete: "Restaurant deleted.",
 };
 
 const LIFECYCLE_FAILURE: Record<LifecycleAction, string> = {
@@ -50,44 +51,23 @@ const LIFECYCLE_DIALOG: Record<
 > = {
   activate: {
     title: (name) => `Activate ${name}`,
-    description: "The tenant moves from provisioning to active. It also goes live by itself on its first sale, or when the owner presses Go live.",
-    verb: "Activate tenant",
+    description: "The restaurant moves from provisioning to active now. Without this, it opens for trading on its first sale, or when the owner presses Go live. Test or Live payments don't change.",
+    verb: "Activate restaurant",
   },
   deactivate: {
     title: (name) => `Deactivate ${name}`,
-    description: "The tenant's owner and staff surfaces go offline immediately. Reactivating restores access.",
+    description: "The owner console, POS, kitchen screens and QR ordering go offline immediately. Reactivating restores access. Billing doesn't change. This is not Suspend (Subscription tab), which takes nothing offline.",
     verb: "Deactivate",
   },
   reactivate: {
     title: (name) => `Reactivate ${name}`,
-    description: "The tenant's owner and staff surfaces come back online immediately.",
+    description: "The owner console, POS, kitchen screens and QR ordering come back online immediately.",
     verb: "Reactivate",
   },
   delete: {
     title: (name) => `Delete ${name}`,
-    description: "This permanently deletes the tenant and all of its data for operators. This cannot be undone.",
-    verb: "Delete tenant",
-  },
-};
-
-type Mode = "test" | "live";
-
-// restiq-backend#213: switching Test / Live. Going Live stops simulated payments; going back to Test is
-// refused by the API once the tenant has real sales, so the dialog says so up front.
-const MODE_DIALOG: Record<Mode, { title: (name: string) => string; description: (name: string) => string; verb: string; checkbox: (name: string) => string }> = {
-  live: {
-    title: (name) => `Switch ${name} to Live`,
-    description: (name) =>
-      `Simulated card and QR payments stop working for ${name} - only real payments from then on. Its emails go to the real owner and staff addresses, and it starts counting in the platform figures.`,
-    verb: "Switch to Live",
-    checkbox: (name) => `I understand ${name} will take real payments only.`,
-  },
-  test: {
-    title: (name) => `Switch ${name} to Test`,
-    description: (name) =>
-      `Card and QR payments for ${name} become simulated - no money moves. Its emails go to the operators' inbox instead of real addresses, and it drops out of the platform figures. A tenant that already has real sales can't be switched back to Test.`,
-    verb: "Switch to Test",
-    checkbox: (name) => `I understand ${name}'s payments will be simulated.`,
+    description: "This permanently deletes the restaurant and all of its data for operators. This cannot be undone.",
+    verb: "Delete restaurant",
   },
 };
 
@@ -101,6 +81,12 @@ const TAB_LABELS: Record<TabKey, string> = {
   owners: "Owners",
   agreements: "Agreements",
 };
+
+// Mounted only while open, so the Stripe state it describes is read fresh.
+function ModeDialog({ tenantId, name, target, busy, onCancel, onConfirm }: Readonly<{ tenantId: string; name: string; target: Mode; busy: boolean; onCancel: () => void; onConfirm: (reason: string) => void }>) {
+  const { data } = useOpsLoad<{ payments: PaymentsView }>(`tenants/${tenantId}/payments`);
+  return <ConfirmReasonDialog open {...modeDialogText(target, name, data?.payments ?? null)} busy={busy} onCancel={onCancel} onConfirm={onConfirm} />;
+}
 
 export function TenantDetailPage() {
   const params = useParams<{ id: string }>();
@@ -128,7 +114,7 @@ export function TenantDetailPage() {
     try {
       if (lifecycleAction === "delete") {
         await opsApi(`tenants/${params.id}`, { method: "DELETE", body: JSON.stringify({ reason }) });
-        toast({ kind: "success", message: "Tenant deleted." });
+        toast({ kind: "success", message: "Restaurant deleted." });
         router.push("/ops/tenants");
         return;
       }
@@ -152,7 +138,7 @@ export function TenantDetailPage() {
     try {
       await opsApi(`tenants/${params.id}/mode`, { method: "POST", body: JSON.stringify({ mode: modeTarget, reason }) });
       setModeTarget(null);
-      toast({ kind: "success", message: modeTarget === "live" ? "The tenant is now Live." : "The tenant is now in Test mode." });
+      toast({ kind: "success", message: modeTarget === "live" ? "Payments are now Live." : "Payments are now in Test mode." });
       load();
     } catch (error) {
       // Keep the dialog open so the operator can retry without retyping the reason.
@@ -174,7 +160,7 @@ export function TenantDetailPage() {
   }
 
   if (failed || !data) {
-    return <LoadErrorPanel message="This tenant could not be loaded." onRetry={load} testId="tenant-detail-error" />;
+    return <LoadErrorPanel message="This restaurant could not be loaded." onRetry={load} testId="tenant-detail-error" />;
   }
 
   const detail = data;
@@ -217,7 +203,7 @@ export function TenantDetailPage() {
           <OpenAsStoreButton tenantId={tenant.id} tenantName={tenant.name} status={tenant.status} />
           {tenant.status === "provisioning" && (
             <Button data-testid="tenant-activate" onClick={() => setLifecycleAction("activate")}>
-              <Rocket aria-hidden="true" /> Activate tenant
+              <Rocket aria-hidden="true" /> Activate restaurant
             </Button>
           )}
           {tenant.status === "active" && (
@@ -237,7 +223,7 @@ export function TenantDetailPage() {
         </div>
       </div>
 
-      <div role="tablist" aria-label="Tenant sections" className="mt-6 flex gap-1 border-b border-border/40">
+      <div role="tablist" aria-label="Restaurant sections" className="mt-6 flex gap-1 border-b border-border/40">
         {TABS.map((key) => (
           <button
             key={key}
@@ -263,7 +249,8 @@ export function TenantDetailPage() {
           <DevicesTable tenantId={tenant.id} tenantName={tenant.name} tenantOutlets={detail.outlets.map((o) => ({ id: o.id, name: o.name }))} />
         )}
         {tab === "subscription" && <SubscriptionTab tenantId={tenant.id} tenantStatus={tenant.status} />}
-        {tab === "payments" && <PaymentsTab tenantId={tenant.id} outlets={detail.outlets.map((o) => ({ id: o.id, name: o.name, address: o.address }))} testMode={tenant.testMode} />}
+        {/* Keyed by mode: each mode has its own Stripe account, so a switch re-reads it (#591). */}
+        {tab === "payments" && <PaymentsTab key={String(tenant.testMode)} tenantId={tenant.id} outlets={detail.outlets.map((o) => ({ id: o.id, name: o.name, address: o.address }))} testMode={tenant.testMode} />}
         {tab === "capabilities" && <CapabilitiesTab outlets={detail.outlets} />}
         {tab === "owners" && <OwnersTab detail={detail} />}
         {tab === "agreements" && <AgreementsTab tenantId={tenant.id} />}
@@ -271,11 +258,11 @@ export function TenantDetailPage() {
 
       <section className="mt-10 flex max-w-3xl flex-wrap items-center justify-between gap-4 rounded-lg border border-border p-4" data-testid="tenant-mode">
         <div>
-          <p className="text-sm font-semibold">{tenant.testMode ? "Test mode" : "Live"}</p>
+          <p className="text-sm font-semibold">{tenant.testMode ? "Test mode" : "Live payments"}</p>
           <p className="text-xs text-muted-foreground" data-testid="tenant-mode-text">
             {tenant.testMode
-              ? "Payments are simulated, emails go to the operators' inbox, and this tenant is left out of the platform figures."
-              : `Taking real payments${tenant.liveSince ? ` since ${formatDate(tenant.liveSince)}` : ""}.`}
+              ? "No real money moves on card or QR payments, emails go to the operators' inbox, and this restaurant is left out of the platform figures."
+              : `Card and QR payments use real money${tenant.liveSince ? ` since ${formatDate(tenant.liveSince)}` : ""}.`}
           </p>
         </div>
         <Button variant="outline" size="sm" data-testid="tenant-mode-switch" onClick={() => setModeTarget(tenant.testMode ? "live" : "test")}>
@@ -286,21 +273,19 @@ export function TenantDetailPage() {
       {/* Danger zone: out of the header, so Delete never sits beside the everyday actions. */}
       <section className="mt-10 flex max-w-3xl items-center justify-between gap-4 rounded-lg border border-status-critical/40 p-4" data-testid="tenant-danger-zone">
         <div>
-          <p className="text-sm font-semibold">Delete this tenant</p>
+          <p className="text-sm font-semibold">Delete this restaurant</p>
           <p className="text-xs text-muted-foreground">Removes {tenant.name} and all of its data for operators. This cannot be undone.</p>
         </div>
         <Button variant="destructive" size="sm" data-testid="tenant-delete" onClick={() => setLifecycleAction("delete")}>
-          <Trash2 aria-hidden="true" /> Delete tenant
+          <Trash2 aria-hidden="true" /> Delete restaurant
         </Button>
       </section>
 
       {modeTarget && (
-        <ConfirmReasonDialog
-          open
-          title={MODE_DIALOG[modeTarget].title(tenant.name)}
-          description={MODE_DIALOG[modeTarget].description(tenant.name)}
-          verb={MODE_DIALOG[modeTarget].verb}
-          confirmCheckboxLabel={MODE_DIALOG[modeTarget].checkbox(tenant.name)}
+        <ModeDialog
+          tenantId={tenant.id}
+          name={tenant.name}
+          target={modeTarget}
           busy={modeBusy}
           onCancel={() => setModeTarget(null)}
           onConfirm={(reason) => void switchMode(reason)}
