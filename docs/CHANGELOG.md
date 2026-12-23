@@ -5,6 +5,15 @@ logged, per feature and date, in `wiki/tasks/completed.md`; this file starts
 with the payments epic.
 
 
+## Unreleased - Live payments are marked before a refund (#594)
+
+- Payments, Refunds owed and the refund screen say when a payment was taken with real money and the restaurant is not Live now: a "Live payment - real refund" tag, and "Live payment - this refunds real money" on the refund screen and in the manager PIN dialog. Refunds themselves are unchanged. Needs the backend's `livemode` field (restiq-backend#340); without it nothing extra shows.
+
+## Unreleased - Cancel a card payment left open on a guest's phone (restiq-backend#340)
+
+- The settle screen shows who is paying on their phone, how much and since when, with **Cancel that payment** (manager PIN and reason). The cashier's payments stay on screen, and **Close bill** then works. If the card had already gone through, the bill updates to show it.
+- On the guest's phone, paying on a cancelled payment says it was closed and the card was not charged, instead of a Stripe error. Needs restiq-backend#340.
+
 ## Unreleased - App build: till and kitchen screens as a static bundle that calls the API directly (#608)
 
 - New `pnpm build:app` (needs `NEXT_PUBLIC_API_URL`): a static export of `/pos`, `/kds` and `/device` in `out-app/` for the Android app. It calls the API directly with a bearer token kept in `localStorage`, so it needs only the API to be up. The hosted build keeps its cookies, proxy routes and `src/proxy.ts` (ADR-018).

@@ -988,6 +988,8 @@ done now, this is what actually happened:
 
 ## CAP-7 - Bill & Settle (story 8)
 
+> **Update 2026-12-23 (restiq-backend#340) - a guest paying on their phone.** `guest-payment-notice` in the footer lists each open phone payment (name or "A guest", amount, start time) with `guest-payment-cancel-<id>`, which opens the manager PIN dialog. It shows on load and when Close bill or a card send is refused with `payment_pending`, and is re-read every 5 seconds while shown. When a phone payment ends the bill is re-read; the bill never closes by itself for it. Counter shares the hook but not the notice (counter orders have no guest phones).
+
 > **Update 2026-12-10 (restiq-web#469) - the pay step.** Supersedes the Finalise / Charge buttons and "Exact remaining" described below.
 > - The order panel's button reads **Pay** (was "Settle"). No payment method is preselected: Card (when a terminal/reader exists), Cash, UPI (INR only), Other (External, needs its reference).
 > - After a method is picked, one button names the action with the exact amount: "Take A$37.50 cash" (cash-rounded), "Send A$37.50 to Counter 1" / "to card terminal", "Record A$37.50 UPI", "Record A$37.50 paid elsewhere" (`tender-fill-remaining`). **Different amount** (`tender-different-amount`) shows the keypad (with a `.` key for cents / paise, issue #542), quick notes and the part-payment button. After each part payment the method is picked again.
@@ -1661,6 +1663,10 @@ exactly this gap:
   the screen never computes dates.
 - **Tests:** `payments-screen.test.tsx` (totals + rows as served, empty
   state, retry) and the link assertion in `shift-bar.test.tsx`.
+- **Live payments (issue #594):** a payment or refund owed with `livemode: true` shows "Live payment - real refund"
+  (`pos-payment-live-<id>`, `pos-payments-refund-due-live-<id>`) unless `GET tenant` says the restaurant is Live. The
+  refund screen (`refund-live-warning`, refund to card only) and the PIN dialog (`manager-pin-warning`) say "Live
+  payment - this refunds real money".
 - **Refunds owed (issue #386):** when `refundsDue` (last 7 days, newest first) is
   non-empty, a `role="status"` alert panel (`pos-payments-refunds-due`) sits above
   the totals: one stacked row per card payment that succeeded after its bill was

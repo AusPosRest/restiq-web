@@ -100,6 +100,7 @@ function CardPayForm({ intentId, country, myGuestId, config, onPaid, onPending, 
   const elements = useElements();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [stopped, setStopped] = useState(false);
 
   async function pay() {
     if (!stripe || !elements) return;
@@ -111,6 +112,12 @@ function CardPayForm({ intentId, country, myGuestId, config, onPaid, onPending, 
       confirmParams: { return_url: cardReturnUrl(window.location.href, intentId) },
     });
     if (result.error) {
+      // restiq-backend#340: staff cancelled this payment (or the server closed it, e.g. after a decline) - it can
+      // never be paid now, so no retry on it. Paying again from the bill starts a new one.
+      if (result.error.payment_intent?.status === "canceled") {
+        setStopped(true);
+        return;
+      }
       setError(result.error.message ?? "Your card payment didn't go through - please try again.");
       setBusy(false);
       return;
@@ -123,6 +130,24 @@ function CardPayForm({ intentId, country, myGuestId, config, onPaid, onPending, 
       // Stripe has the money; the bill read failed. The pending notice offers a refresh.
       onPending(intentId, null);
     }
+  }
+
+  if (stopped) {
+    return (
+      <div className="mt-4">
+        <p role="alert" data-testid="checkout-card-stopped" className="text-sm text-foreground">
+          This card payment was closed and your card was not charged. Go back to the bill to try again, or pay at the counter.
+        </p>
+        <button
+          type="button"
+          data-testid="checkout-card-stopped-close"
+          onClick={onCancel}
+          className="mt-4 w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          Back to the bill
+        </button>
+      </div>
+    );
   }
 
   return (

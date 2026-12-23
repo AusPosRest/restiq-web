@@ -92,7 +92,7 @@ type RefundBody = { lines?: { orderLineId: string; quantity: number }[]; amountM
 let refundRequests: RefundBody[];
 
 // creditNotes: what earlier refunds already gave back (the invoice's list, restiq-web#474); overRefund: the server refuses the amount.
-function stubFetch(options: { rejectPin?: string; creditNotes?: { amountMinor: number }[]; overRefund?: boolean } = {}) {
+function stubFetch(options: { rejectPin?: string; creditNotes?: { amountMinor: number }[]; overRefund?: boolean; testMode?: boolean } = {}) {
   refundRequests = [];
   const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
@@ -100,6 +100,7 @@ function stubFetch(options: { rejectPin?: string; creditNotes?: { amountMinor: n
     const key = `${method} ${url.replace(/^.*\/pos\/api\//, "")}`;
 
     if (key === "GET menu") return Promise.resolve(jsonResponse(MENU));
+    if (key === "GET tenant") return Promise.resolve(jsonResponse({ testMode: options.testMode ?? false }));
     if (key === `GET orders/${ORDER_ID}`) return Promise.resolve(jsonResponse(rawOrder()));
     if (key === `GET bills/${BILL_ID}`) return Promise.resolve(jsonResponse(bill));
     if (key === `GET bills/${BILL_ID}/invoice`) return Promise.resolve(jsonResponse({ creditNotes: options.creditNotes ?? [] }));
@@ -398,6 +399,21 @@ describe("RefundView - refund method (restiq-web#353)", () => {
 
     expect(refundRequests[0].method).toBe("upi_manual");
     expect(screen.getByTestId("credit-note-method").textContent).toBe("Refunded by: UPI");
+  });
+
+  it("warns that a live payment refunds real money while the restaurant is in Test mode - only for a refund to the card (restiq-web#594)", async () => {
+    bill = makeFinalizedBill({ tenders: [{ id: "tender-1", method: "card_online", amountMinor: 75600, livemode: true, createdAt: "2026-08-24T14:22:00.000Z" }] });
+    stubFetch({ testMode: true });
+    render(<RefundView orderId={ORDER_ID} billId={BILL_ID} />);
+
+    expect((await screen.findByTestId("refund-live-warning")).textContent).toBe("Live payment - this refunds real money");
+    await userEvent.click(screen.getByTestId("refund-line-select-line-naan"));
+    await userEvent.click(screen.getByTestId("process-refund"));
+    expect((await screen.findByTestId("manager-pin-warning")).textContent).toBe("Live payment - this refunds real money");
+    await userEvent.click(screen.getByTestId("manager-pin-dialog-cancel"));
+
+    await userEvent.click(screen.getByTestId("refund-method-cash"));
+    expect(screen.queryByTestId("refund-live-warning")).toBeNull();
   });
 });
 

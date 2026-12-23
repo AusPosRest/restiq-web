@@ -28,6 +28,7 @@ import { AmountKeypad } from "../../../(shell)/shift/amount-keypad";
 import { appendEntryKey, entryToMinor, formatMinor } from "../../../(shell)/shift/shift-state";
 import { usePosLoad } from "../../../use-pos-load";
 import { ManagerPinDialog, type ManagerApprovalResult, type ManagerPinDialogReasonCode } from "../../../components/manager-pin-dialog";
+import { LIVE_REFUND_WARNING, useMarkLivePayments } from "../../../components/live-payment";
 import type { OrderLineView } from "../order-taking-state";
 import type { BillView } from "../settle/bill-state";
 import {
@@ -77,6 +78,10 @@ export function RefundConfigPanel({ billId, lines, bill, currency, onRefunded }:
   const [amountEntry, setAmountEntry] = useState("");
   // restiq-web#474: BillView carries no refunds; the invoice lists the earlier credit notes (money back, tax included).
   const invoiceLoad = usePosLoad<InvoiceView>(`bills/${billId}/invoice`);
+
+  // restiq-web#594: only a refund to the card goes back through Stripe, to the payments taken there.
+  const markLive = useMarkLivePayments(bill.tenders.some((tender) => tender.livemode === true));
+  const liveWarning = markLive && choice === "card" ? LIVE_REFUND_WARNING : undefined;
 
   const totals = computeRefundTotals(lines, selection, bill);
   const amountMinor = entryToMinor(amountEntry);
@@ -243,6 +248,11 @@ export function RefundConfigPanel({ billId, lines, bill, currency, onRefunded }:
             </label>
           ))}
         </div>
+        {liveWarning && (
+          <p role="status" data-testid="refund-live-warning" className="mt-2 rounded-lg border border-status-alert px-3 py-2 text-sm font-bold text-status-alert">
+            {liveWarning}
+          </p>
+        )}
       </fieldset>
 
       <div>
@@ -278,6 +288,7 @@ export function RefundConfigPanel({ billId, lines, bill, currency, onRefunded }:
         onOpenChange={setPinDialogOpen}
         actionTitle="Refund"
         summary={`Refund ${formatMinor(mode === "items" ? totals.totalMinor : amountMinor, currency)} to ${refundChoices(currency).find((option) => option.value === choice)?.label ?? choice}`}
+        warning={liveWarning}
         reasonCodeOptions={REFUND_REASON_OPTIONS}
         onApprove={handleApprove}
       />

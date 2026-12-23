@@ -105,6 +105,26 @@ describe("checkout card payments (#427)", () => {
     expect(screen.queryByTestId("checkout-card-sheet")).toBeNull();
   });
 
+  it("says the payment was closed, not a Stripe error, when staff cancelled it meanwhile (restiq-backend#340)", async () => {
+    const fetchMock = stubFetch({
+      "POST /qr/api/orders/o1/bill": () => jsonResponse(200, BILL),
+      "POST /qr/api/bills/b1/card-payment": () => jsonResponse(200, { intentId: "int1", clientSecret: "pi_1_secret", amountMinor: 500, currency: "AUD" }),
+    });
+    confirmPayment.mockResolvedValue({ error: { code: "payment_intent_unexpected_state", message: "This PaymentIntent's status is canceled", payment_intent: { status: "canceled" } } });
+    render(<CheckoutScreen orderId="o1" myGuestId="g1" />);
+
+    await userEvent.click(await screen.findByTestId("checkout-pay-own"));
+    await userEvent.click(await screen.findByTestId("checkout-card-pay"));
+    expect((await screen.findByTestId("checkout-card-stopped")).textContent).toContain("your card was not charged");
+    expect(screen.queryByTestId("checkout-card-pay")).toBeNull();
+
+    // Back to the bill; paying again asks for a new payment.
+    await userEvent.click(screen.getByTestId("checkout-card-stopped-close"));
+    await userEvent.click(await screen.findByTestId("checkout-pay-own"));
+    await screen.findByTestId("checkout-card-pay");
+    expect(fetchMock.mock.calls.filter(([url]) => url === "/qr/api/bills/b1/card-payment")).toHaveLength(2);
+  });
+
   it("syncs once on return from a Stripe redirect and strips the params from the URL", async () => {
     window.history.replaceState(null, "", "/qr/checkout?orderId=o1&card_intent=int1&payment_intent=pi_1&payment_intent_client_secret=s&redirect_status=succeeded");
     const fetchMock = stubFetch({

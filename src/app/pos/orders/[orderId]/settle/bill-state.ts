@@ -60,6 +60,8 @@ export interface BillTenderView {
   /** restiq-backend#241: cash handed over and the change given back - null unless recorded. Optional for older APIs. */
   tenderedMinor?: number | null;
   changeMinor?: number | null;
+  /** restiq-web#594: a Stripe payment's own mode - true = its refund is real money; null = not Stripe. Optional for older APIs. */
+  livemode?: boolean | null;
   createdAt: string;
 }
 
