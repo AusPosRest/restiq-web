@@ -76,11 +76,12 @@ export function isDirty(form: PaymentsForm, view: PaymentsView): boolean {
  * keys comes back as mode live (the backend falls back), so the tenant's own mode decides that case.
  */
 export function stripeModeText(view: PaymentsView, testMode: boolean): string {
-  if (view.mode === "test") return "Stripe sandbox (test payments, no real money).";
+  if (view.mode === "test") return "Stripe sandbox (test payments, no real money). Live has its own Stripe account.";
   if (testMode) return "Test mode: card payments are simulated. Sandbox payments are not available on this server.";
   // A live tenant with no live account yet, on a server that has a sandbox: any sandbox setup stays behind.
   const again = view.sandboxAvailable && view.status === "not_connected" ? " The sandbox setup doesn't carry over - the restaurant onboards again for live payments." : "";
-  return `Stripe live (real money).${again}`;
+  const separate = view.sandboxAvailable && !again ? " The sandbox has its own Stripe account." : "";
+  return `Stripe live (real money).${again}${separate}`;
 }
 
 // --- Stripe account progress (restiq-backend#284 onboarding UX).
@@ -193,4 +194,44 @@ export function blocksLabel(blocks: StripeRequirement["blocks"]): string | null 
 
 export function waitingOnLabel(waitingOn: StripeRequirement["waitingOn"]): string {
   return waitingOn === "owner" ? "Owner" : "Stripe is reviewing";
+}
+
+// --- Test / Live switch (restiq-backend#213, #331): what the confirmation says.
+
+export type Mode = "test" | "live";
+
+/** `view` is the payments read for the mode being left; null while it loads or when it can't be read. */
+export function modeDialogText(target: Mode, name: string, view: PaymentsView | null) {
+  if (target === "live") {
+    // While on the sandbox the API doesn't say how far the live account is.
+    const stripe = !view
+      ? "Live payments use the restaurant's live Stripe account - check it on the Payments tab."
+      : view.mode === "test"
+        ? "The sandbox account and readers don't carry over: unless a live Stripe account is already active, card payments won't work until the owner finishes live onboarding (Payments tab)."
+        : view.status !== "active"
+          ? "No active live Stripe account yet - card payments won't work until the owner finishes live onboarding (Payments tab)."
+          : "";
+    return {
+      title: `Switch ${name} to Live`,
+      description: [
+        `Test card and QR payments (simulated or sandbox) stop for ${name} - only real payments from then on.`,
+        stripe,
+        "Its emails go to the real owner and staff addresses, and it starts counting in the platform figures.",
+      ].filter(Boolean).join(" "),
+      verb: "Switch to Live",
+      confirmCheckboxLabel: `I understand ${name} will take real payments only.`,
+    };
+  }
+  // Sandbox payments start only once that account (and, at the till, a reader) is set up; until then the simulator answers.
+  const money = view?.sandboxAvailable
+    ? `No real money moves: card and QR payments for ${name} use the Stripe sandbox (test cards) once it is set up on the Payments tab, and are simulated until then. The live Stripe account and readers are kept for when it goes Live again.`
+    : view
+      ? `Card and QR payments for ${name} become simulated - no money moves.`
+      : `No real money moves on card and QR payments for ${name}.`;
+  return {
+    title: `Switch ${name} to Test`,
+    description: `${money} Its emails go to the operators' inbox instead of real addresses, and it drops out of the platform figures. A restaurant with real sales can't be switched back to Test.`,
+    verb: "Switch to Test",
+    confirmCheckboxLabel: `I understand ${name} will not take real card payments.`,
+  };
 }

@@ -104,13 +104,13 @@ describe("SubscriptionTab", () => {
     expect(screen.getByTestId("subscription-status").textContent).toBe("suspended");
   });
 
-  it("maps suspended to the critical badge and shows the read-only banner", async () => {
+  it("maps suspended to the critical badge and says nothing is locked (restiq-web#593)", async () => {
     renderTab(subscription({ status: "suspended", suspendedAt: "2026-08-20T00:00:00.000Z" }));
     await screen.findByTestId("subscription-tab");
     const badge = screen.getByTestId("subscription-status");
     expect(badge.textContent).toBe("suspended");
     expect(badge.className).toContain("status-critical");
-    expect(screen.getByTestId("subscription-suspended-banner")).toBeTruthy();
+    expect(screen.getByTestId("subscription-suspended-banner").textContent).toContain("Nothing is locked");
     expect(screen.getByTestId("subscription-reactivate")).toBeTruthy();
     expect(screen.queryByTestId("subscription-suspend")).toBeNull();
   });

@@ -236,7 +236,7 @@ describe("TenantDetailPage lifecycle actions", () => {
   it("shows the live-since date in the fixed day-first format", async () => {
     renderPage(tenantDetail({ testMode: false, liveSince: "2026-01-05T00:00:00.000Z" }));
     await screen.findByTestId("tenant-detail");
-    expect(screen.getByTestId("tenant-mode-text").textContent).toBe("Taking real payments since 5 Jan 2026.");
+    expect(screen.getByTestId("tenant-mode-text").textContent).toBe("Card and QR payments use real money since 5 Jan 2026.");
   });
 
   it("shows Required under a business detail that was cleared (#553)", async () => {
@@ -246,6 +246,44 @@ describe("TenantDetailPage lifecycle actions", () => {
     await userEvent.clear(screen.getByTestId("basics-contact-phone"));
     expect(screen.getByTestId("basics-contact-phone-error").textContent).toBe("Required");
     expect(screen.getByTestId("basics-contact-phone").getAttribute("aria-invalid")).toBe("true");
+  });
+
+  // restiq-web#590: the confirmation reads the Stripe state, so it matches what the switch will do.
+  describe("Test / Live dialog wording", () => {
+    async function openDialog(testMode: boolean, payments: Record<string, unknown>) {
+      renderPage(tenantDetail({ testMode, liveSince: testMode ? null : "2026-01-01T00:00:00.000Z" }), (url) =>
+        url.endsWith(`/ops/api/tenants/${TENANT_ID}/payments`) ? jsonResponse({ payments }) : undefined,
+      );
+      await screen.findByTestId("tenant-detail");
+      await userEvent.click(screen.getByTestId("tenant-mode-switch"));
+      return screen.getByTestId("confirm-dialog");
+    }
+
+    it("warns that there is no live Stripe account yet", async () => {
+      const dialog = await openDialog(true, { mode: "live", status: "not_connected", sandboxAvailable: false });
+      await waitFor(() => expect(dialog.textContent).toContain("No active live Stripe account yet"));
+    });
+
+    it("says nothing about Stripe setup when the live account is active", async () => {
+      const dialog = await openDialog(true, { mode: "live", status: "active", sandboxAvailable: false });
+      await waitFor(() => expect(dialog.textContent).not.toContain("check it on the Payments tab"));
+      expect(dialog.textContent).not.toContain("Stripe account");
+    });
+
+    it("says the sandbox setup stays behind when leaving the sandbox", async () => {
+      const dialog = await openDialog(true, { mode: "test", status: "active", sandboxAvailable: true });
+      await waitFor(() => expect(dialog.textContent).toContain("sandbox account and readers don't carry over"));
+    });
+
+    it("says Test uses the Stripe sandbox when the server has one", async () => {
+      const dialog = await openDialog(false, { mode: "live", status: "active", sandboxAvailable: true });
+      await waitFor(() => expect(dialog.textContent).toContain("Stripe sandbox (test cards)"));
+    });
+
+    it("says Test payments are simulated when the server has no sandbox", async () => {
+      const dialog = await openDialog(false, { mode: "live", status: "active", sandboxAvailable: false });
+      await waitFor(() => expect(dialog.textContent).toContain("become simulated"));
+    });
   });
 
   // restiq-backend#213: Test / Live mode - badge, confirmation with reason + checkbox, and the API's refusal surfaced.
@@ -259,7 +297,7 @@ describe("TenantDetailPage lifecycle actions", () => {
       expect(screen.getByTestId("tenant-detail-test-badge").textContent).toBe("Test");
 
       await userEvent.click(screen.getByTestId("tenant-mode-switch"));
-      expect(screen.getByTestId("confirm-dialog").textContent).toContain("Simulated card and QR payments stop working");
+      expect(screen.getByTestId("confirm-dialog").textContent).toContain("Test card and QR payments (simulated or sandbox) stop");
       await userEvent.type(screen.getByTestId("confirm-reason"), "Signed up");
       expect((screen.getByTestId("confirm-submit") as HTMLButtonElement).disabled).toBe(true);
       await userEvent.click(screen.getByTestId("confirm-checkbox"));

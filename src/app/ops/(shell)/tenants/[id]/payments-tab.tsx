@@ -99,7 +99,7 @@ function PaymentsBody({
   return (
     <div className="grid max-w-3xl gap-4" data-testid="payments-tab">
       <StripeAccountCard tenantId={tenantId} view={view} reload={reload} link={link} setLink={setLink} testMode={testMode} />
-      <CardReadersCard tenantId={tenantId} outlets={outlets} stripeActive={view.status === "active"} sandbox={view.mode === "test"} />
+      <CardReadersCard tenantId={tenantId} outlets={outlets} stripeActive={view.status === "active"} sandbox={view.mode === "test"} sandboxAvailable={view.sandboxAvailable} />
       <section className="rounded-lg border border-border/40 bg-card p-5" data-testid="tenant-reader-orders" aria-labelledby="tenant-reader-orders-heading">
         <h2 id="tenant-reader-orders-heading" className="font-headline text-lg font-semibold">
           Reader orders

@@ -89,10 +89,10 @@ export function OpenAsStoreButton({
         kind: "error",
         message:
           error instanceof OpsApiError && error.status === 409
-            ? "This tenant is inactive. Reactivate it first."
+            ? "This restaurant is inactive. Reactivate it first."
             : error instanceof OpsApiError
               ? error.message
-              : "Couldn't open the store. Try again.",
+              : "Couldn't open the restaurant. Try again.",
       });
     } finally {
       setBusy(false);
@@ -109,17 +109,17 @@ export function OpenAsStoreButton({
         size={variant === "outline" ? "sm" : "default"}
         data-testid={`open-as-store-${tenantId}`}
         disabled={inactive}
-        title={inactive ? "Reactivate this tenant to open it" : undefined}
+        title={inactive ? "Reactivate this restaurant to open it" : undefined}
         onClick={() => setOpen(true)}
         className={className}
       >
-        <ExternalLink aria-hidden="true" /> Open as store
+        <ExternalLink aria-hidden="true" /> Open as restaurant
       </Button>
       <ConfirmReasonDialog
         open={open}
-        title={`Open ${tenantName} as store`}
+        title={`Open ${tenantName} as restaurant`}
         description="You will enter this restaurant's owner console in service mode, in a new tab. Everything you change there is recorded under your name. The session ends after 1 hour, or when you sign out of the Platform Console."
-        verb="Open as store"
+        verb="Open as restaurant"
         busy={busy}
         onCancel={() => setOpen(false)}
         onConfirm={(reason) => void confirm(reason)}

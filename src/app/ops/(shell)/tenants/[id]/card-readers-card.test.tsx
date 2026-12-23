@@ -8,14 +8,14 @@ import { CardReadersCard } from "./card-readers-card";
 
 const OUTLET = { id: "o1", name: "Indiranagar", address: "1 MG Road" };
 
-function renderCard(outlets: (typeof OUTLET)[], sandbox: boolean) {
+function renderCard(outlets: (typeof OUTLET)[], sandbox: boolean, sandboxAvailable = sandbox) {
   vi.stubGlobal(
     "fetch",
     vi.fn(() => Promise.resolve(new Response(JSON.stringify({ readers: [] }), { status: 200, headers: { "content-type": "application/json" } }))),
   );
   render(
     <ToastProvider>
-      <CardReadersCard tenantId="t1" outlets={outlets} stripeActive sandbox={sandbox} />
+      <CardReadersCard tenantId="t1" outlets={outlets} stripeActive sandbox={sandbox} sandboxAvailable={sandboxAvailable} />
     </ToastProvider>,
   );
 }
@@ -29,6 +29,16 @@ describe("CardReadersCard", () => {
     await screen.findByTestId("card-readers-empty");
     expect((screen.getByTestId("card-readers-register") as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByTestId("card-readers-no-outlets").textContent).toBe("Add an outlet first.");
+  });
+
+  it("says which mode's readers are listed (restiq-web#591)", async () => {
+    for (const [sandbox, available, heading] of [[true, true, "Sandbox card readers"], [false, true, "Live card readers"], [false, false, "Card readers"]] as const) {
+      renderCard([OUTLET], sandbox, available);
+      await screen.findByTestId("card-readers-empty");
+      expect(screen.getByRole("heading").textContent).toBe(heading);
+      expect(screen.queryByTestId("card-readers-world") !== null).toBe(available);
+      cleanup();
+    }
   });
 
   it("does not offer a simulated reader on a live Stripe account", async () => {

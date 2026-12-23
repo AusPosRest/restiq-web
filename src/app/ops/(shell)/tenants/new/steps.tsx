@@ -479,7 +479,7 @@ export function SubscriptionStep({
       <ToggleField
         id="onb-test-mode"
         label="Test tenant"
-        description="For demos and trials: card and QR payments are simulated, emails go to the operators' inbox, and the tenant is left out of the platform figures. Switch it to Live from the tenant page when it starts trading."
+        description="For demos and trials: no real money moves on card or QR payments, emails go to the operators' inbox, and the restaurant is left out of the platform figures. Switch it to Live from the tenant page when it starts trading."
         checked={data.testMode}
         onChange={(testMode) => onChange({ ...data, testMode })}
       />
