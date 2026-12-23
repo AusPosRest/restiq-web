@@ -184,4 +184,54 @@ describe("PaymentsScreen", () => {
     expect(await screen.findByTestId("pos-payments-content")).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
+
+  // restiq-web#594: a refund goes back in the world the payment was taken in, whatever mode the restaurant is in now.
+  describe("live payments (restiq-web#594)", () => {
+    const LIVE_VIEW: PaymentHistoryView = {
+      ...VIEW,
+      payments: [
+        { ...VIEW.payments[0], id: "live", billId: "b5", method: "card_online", livemode: true },
+        { ...VIEW.payments[1], id: "sandbox", billId: "b6", method: "card_online", livemode: false },
+        { ...VIEW.payments[2], livemode: null },
+      ],
+      refundsDue: [
+        { ...REFUNDS_DUE[0], livemode: true },
+        { ...REFUNDS_DUE[1], livemode: false },
+      ],
+    };
+    function stubTenant(tenant: () => Response) {
+      const fetchMock = vi.fn((input: RequestInfo | URL) => Promise.resolve(String(input) === "/pos/api/tenant" ? tenant() : jsonResponse(LIVE_VIEW)));
+      vi.stubGlobal("fetch", fetchMock);
+      return fetchMock;
+    }
+
+    it.each([
+      ["in Test mode", () => jsonResponse({ testMode: true })],
+      ["when the mode can't be read", () => jsonResponse({ error: { code: "nope", message: "nope" } }, 404)],
+    ])("tags them and warns in the refund confirmation %s", async (_label, tenant) => {
+      stubTenant(tenant);
+      render(<PaymentsScreen outletId={OUTLET_ID} />);
+      expect((await screen.findByTestId("pos-payment-live-live")).textContent).toBe("Live payment - real refund");
+      expect(screen.getAllByTestId(/^pos-payment-live-/)).toHaveLength(1);
+      expect(screen.getAllByTestId(/^pos-payments-refund-due-live-/).map((tag) => tag.dataset.testid)).toEqual(["pos-payments-refund-due-live-pi1"]);
+
+      await userEvent.click(screen.getByTestId("pos-payments-refund-due-action-pi1"));
+      expect((await screen.findByTestId("manager-pin-warning")).textContent).toBe("Live payment - this refunds real money");
+      await userEvent.click(screen.getByTestId("manager-pin-dialog-cancel"));
+      await userEvent.click(screen.getByTestId("pos-payments-refund-due-action-pi2"));
+      await screen.findByTestId("manager-pin-dialog");
+      expect(screen.queryByTestId("manager-pin-warning")).toBeNull();
+    });
+
+    it("says nothing extra at a Live restaurant", async () => {
+      const fetchMock = stubTenant(() => jsonResponse({ testMode: false }));
+      render(<PaymentsScreen outletId={OUTLET_ID} />);
+      await screen.findByTestId("pos-payments-content");
+      await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => String(input) === "/pos/api/tenant")).toBe(true));
+      await userEvent.click(screen.getByTestId("pos-payments-refund-due-action-pi1"));
+      await screen.findByTestId("manager-pin-dialog");
+      expect(screen.queryByTestId("manager-pin-warning")).toBeNull();
+      expect(screen.queryByTestId("pos-payment-live-live")).toBeNull();
+    });
+  });
 });

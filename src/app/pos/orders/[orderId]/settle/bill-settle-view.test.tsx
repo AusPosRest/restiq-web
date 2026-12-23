@@ -1170,3 +1170,99 @@ describe("BillSettleView - Stripe card readers (restiq-web#429)", () => {
     expect(screen.getByTestId("intent-status").textContent).toBe("Timed out. The card was not charged - you can try again.");
   });
 });
+
+describe("BillSettleView - a guest paying on their phone holds the bill (restiq-backend#340)", () => {
+  const STARTED = "2026-12-23T08:12:00.000Z";
+  const HOLD = { id: "guest-pi", guestName: "Priya", amountMinor: 81900, startedAt: STARTED };
+  const PENDING = () => jsonResponse({ error: { code: "payment_pending", message: "A guest is paying by card on their phone" } }, 409);
+
+  async function approveCancel() {
+    await userEvent.click(screen.getByTestId("guest-payment-cancel-guest-pi"));
+    const dialog = await screen.findByTestId("manager-pin-dialog");
+    expect(screen.getByTestId("manager-pin-summary").textContent).toContain("₹819.00");
+    for (const digit of "1234") await userEvent.click(within(dialog).getByTestId(`manager-pin-dialog-digit-${digit}`));
+    await userEvent.selectOptions(within(dialog).getByTestId("manager-pin-dialog-reason-select"), "guest-left");
+    await userEvent.click(within(dialog).getByTestId("manager-pin-dialog-confirm"));
+  }
+
+  it("a refused close says who is paying and since when; a manager cancels it and the same tenders close the bill", async () => {
+    let held = false;
+    let cancelled = false;
+    const fetchMock = stubFetch({
+      "GET bills/bill-1/intents/active": () => jsonResponse({ intent: null, guestPayments: held && !cancelled ? [HOLD] : [] }),
+      "GET bills/bill-1": () => jsonResponse(makeBill()),
+      "POST bills/bill-1/finalize": (init) => {
+        held = true;
+        return cancelled ? finalizeEcho()(init) : PENDING();
+      },
+      "POST payment-intents/guest-pi/cancel-guest-payment": () => {
+        cancelled = true;
+        return jsonResponse({ id: "guest-pi", status: "cancelled" });
+      },
+    });
+    render(<BillSettleView orderId={ORDER_ID} />);
+    await screen.findByTestId("bill-summary");
+    expect(screen.queryByTestId("guest-payment-notice")).toBeNull();
+    await userEvent.click(screen.getByTestId("tender-method-cash"));
+    await userEvent.click(screen.getByTestId("tender-fill-remaining"));
+
+    const time = new Date(STARTED).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+    expect((await screen.findByTestId("guest-payment-guest-pi")).textContent).toContain(`Priya is paying ₹819.00 by card on their phone (started ${time})`);
+    expect(screen.queryByTestId("finalize-error")).toBeNull();
+
+    await approveCancel();
+    await waitFor(() => expect(screen.queryByTestId("guest-payment-notice")).toBeNull());
+    const call = fetchMock.mock.calls.find(([input]) => String(input).endsWith("/cancel-guest-payment"));
+    expect(JSON.parse(String(call?.[1]?.body))).toEqual({ managerPin: "1234", reason: "Guest left without paying on the phone" });
+
+    await userEvent.click(await screen.findByTestId("finalize-bill"));
+    await screen.findByTestId("bill-finalised-panel");
+    expect(postedTenders(fetchMock, 1)).toEqual([{ method: "cash", amountMinor: 81900, tenderedMinor: 81900 }]);
+  });
+
+  it("the card had already gone through: the bill is re-read and shows paid", async () => {
+    let settled = false;
+    stubFetch({
+      "GET bills/bill-1/intents/active": () => jsonResponse({ intent: null, guestPayments: settled ? [] : [HOLD] }),
+      "GET bills/bill-1": () => jsonResponse(makeBill({ status: "finalized", finalizedAt: "2026-12-23T08:20:00.000Z" })),
+      "POST payment-intents/guest-pi/cancel-guest-payment": () => {
+        settled = true;
+        return jsonResponse({ error: { code: "already_succeeded", message: "The card payment had already gone through, so it was not cancelled" } }, 409);
+      },
+    });
+    render(<BillSettleView orderId={ORDER_ID} />);
+    await screen.findByTestId("guest-payment-notice");
+    await approveCancel();
+    await screen.findByTestId("bill-finalised-panel");
+  });
+
+  it("Stripe unreachable: the dialog says nothing changed and the bill stays held", async () => {
+    stubFetch({
+      "GET bills/bill-1/intents/active": () => jsonResponse({ intent: null, guestPayments: [{ ...HOLD, guestName: null }] }),
+      "POST payment-intents/guest-pi/cancel-guest-payment": () => jsonResponse({ error: { code: "cancel_failed", message: "Stripe could not be reached. Nothing was changed - try again in a moment." } }, 502),
+    });
+    render(<BillSettleView orderId={ORDER_ID} />);
+    expect((await screen.findByTestId("guest-payment-guest-pi")).textContent).toContain("A guest is paying");
+    await approveCancel();
+    expect((await screen.findByTestId("manager-pin-dialog-error")).textContent).toContain("Nothing was changed");
+    expect(screen.getByTestId("guest-payment-notice")).toBeTruthy();
+  });
+
+  it("a guest who finishes paying on their own clears the notice and updates the bill", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let paid = false;
+      stubFetch({
+        "GET bills/bill-1/intents/active": () => jsonResponse({ intent: null, guestPayments: paid ? [] : [HOLD] }),
+        "GET bills/bill-1": () => jsonResponse(makeBill({ status: "finalized", finalizedAt: "2026-12-23T08:20:00.000Z" })),
+      });
+      render(<BillSettleView orderId={ORDER_ID} />);
+      await screen.findByTestId("guest-payment-notice");
+      paid = true;
+      await vi.advanceTimersByTimeAsync(5_000);
+      await screen.findByTestId("bill-finalised-panel");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

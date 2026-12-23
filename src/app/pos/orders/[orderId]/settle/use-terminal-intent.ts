@@ -35,6 +35,7 @@ import {
   PosApiError,
   simulatePaymentIntent,
   type CardReaderView,
+  type GuestPaymentHold,
 } from "../../../api";
 import { defaultReaderId, readRememberedReader, rememberReader, showSimulateControls } from "./card-reader-state";
 
@@ -75,7 +76,13 @@ export interface TerminalIntent {
   /** The intent is a test payment (simulated reader or fake terminal) - show the Simulate buttons (restiq-web#468). */
   sandbox: boolean;
   simulate: (outcome: "approve" | "decline") => void;
+  /** restiq-backend#340: card payments open on guests' phones, which hold this bill. Kept current while there are any. */
+  guestPayments: GuestPaymentHold[];
+  /** Asks the server what this bill is waiting on; true when something is (it is then on screen). */
+  recheckWaiting: () => Promise<boolean>;
 }
+
+const GUEST_PAYMENT_POLL_MS = 5_000;
 
 /**
  * `outletId` (restiq-web#343, PE-22/CU-13): lets the hook find a card payment
@@ -83,7 +90,7 @@ export interface TerminalIntent {
  * send is refused because one is already waiting - so the waiting state with
  * its Cancel comes back instead of a dead end.
  */
-export function useTerminalIntent(billId: string | null, onSettled: () => void, outletId?: string): TerminalIntent {
+export function useTerminalIntent(billId: string | null, onSettled: () => void, outletId?: string, onGuestPaymentEnded?: () => void): TerminalIntent {
   const [intent, setIntent] = useState<PaymentIntentView | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -97,9 +104,21 @@ export function useTerminalIntent(billId: string | null, onSettled: () => void, 
   const settledFor = useRef<string | null>(null);
   // Latest callback without re-arming the effects below on every render.
   const onSettledRef = useRef(onSettled);
+  const onGuestPaymentEndedRef = useRef(onGuestPaymentEnded);
   useEffect(() => {
     onSettledRef.current = onSettled;
+    onGuestPaymentEndedRef.current = onGuestPaymentEnded;
   });
+
+  const [guestPayments, setGuestPayments] = useState<GuestPaymentHold[]>([]);
+  const guestPaymentsRef = useRef<GuestPaymentHold[]>([]);
+  // One that is gone was paid, cancelled or ran out - the caller re-reads the bill to see which.
+  function landGuestPayments(next: GuestPaymentHold[]) {
+    const ended = guestPaymentsRef.current.some((known) => !next.some((payment) => payment.id === known.id));
+    guestPaymentsRef.current = next;
+    setGuestPayments(next);
+    if (ended) onGuestPaymentEndedRef.current?.();
+  }
 
   // Poll while the intent is still open. Keyed on the intent id so a retry
   // (a new intent) restarts the loop; a terminal status ends it.
@@ -141,7 +160,10 @@ export function useTerminalIntent(billId: string | null, onSettled: () => void, 
       return Boolean(waiting && isActiveIntent(waiting));
     };
     return getActiveBillIntent(billId).then(
-      ({ intent: waiting }) => adopt(waiting),
+      ({ intent: waiting, guestPayments: guests = [] }) => {
+        landGuestPayments(guests);
+        return adopt(waiting) || guests.length > 0;
+      },
       () =>
         outletId
           ? listPendingPaymentIntents(outletId).then(
@@ -177,6 +199,24 @@ export function useTerminalIntent(billId: string | null, onSettled: () => void, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [billId, outletId]);
 
+  const guestPaying = guestPayments.length > 0;
+  useEffect(() => {
+    if (!billId || !guestPaying) return;
+    let cancelled = false;
+    const timer = setInterval(() => {
+      getActiveBillIntent(billId).then(
+        ({ guestPayments: guests = [] }) => {
+          if (!cancelled) landGuestPayments(guests);
+        },
+        () => undefined,
+      );
+    }, GUEST_PAYMENT_POLL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [billId, guestPaying]);
+
   // Tell the caller exactly once per intent that money landed.
   useEffect(() => {
     if (intent?.status !== "succeeded" || settledFor.current === intent.id) return;
@@ -197,7 +237,7 @@ export function useTerminalIntent(billId: string | null, onSettled: () => void, 
     })
       .then(setIntent)
       .catch(async (cause: unknown) => {
-        if (cause instanceof PosApiError && cause.code === "intent_active" && (await adoptWaitingIntent())) return;
+        if (cause instanceof PosApiError && (cause.code === "intent_active" || cause.code === "payment_pending") && (await adoptWaitingIntent())) return;
         if (cause instanceof PosApiError && cause.code === "no_terminal") {
           saveNoTerminal();
           setAvailable(false);
@@ -241,5 +281,5 @@ export function useTerminalIntent(billId: string | null, onSettled: () => void, 
 
   // Readers stand in for the simulated terminal, so a past `no_terminal` doesn't hide them.
   const sandbox = !simulateRefused && intent !== null && showSimulateControls(intent, readers);
-  return { intent, available: available || readers.length > 0, busy, error, send, cancel, dismiss, readers, readersLoading, readerId, selectReader, sandbox, simulate };
+  return { intent, available: available || readers.length > 0, busy, error, send, cancel, dismiss, readers, readersLoading, readerId, selectReader, sandbox, simulate, guestPayments, recheckWaiting: adoptWaitingIntent };
 }

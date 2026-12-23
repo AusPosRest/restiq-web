@@ -343,6 +343,8 @@ export interface PaymentHistoryEntry {
   amountMinor: number;
   reference: string | null;
   takenBy: { staffId: string; name: string } | null;
+  /** restiq-web#594: a Stripe payment's own mode - true = its refund is real money; false = sandbox; null = not Stripe. Absent on an older API. */
+  livemode?: boolean | null;
   createdAt: string;
 }
 
@@ -362,6 +364,8 @@ export interface RefundDueEntry {
   tokenNumber: number | null;
   method: string;
   amountMinor: number;
+  /** As PaymentHistoryEntry.livemode. */
+  livemode?: boolean | null;
   flaggedAt: string;
 }
 
@@ -626,8 +630,25 @@ export function cancelPaymentIntent(intentId: string): Promise<PaymentIntentView
 }
 
 /** GET bills/:id/intents/active (#286) - the bill's still-waiting card terminal payment, Stripe reader or simulated, or null. */
-export function getActiveBillIntent(billId: string): Promise<{ intent: PaymentIntentView | null }> {
-  return posApi<{ intent: PaymentIntentView | null }>(`bills/${encodeURIComponent(billId)}/intents/active`);
+export function getActiveBillIntent(billId: string): Promise<{ intent: PaymentIntentView | null; guestPayments?: GuestPaymentHold[] }> {
+  return posApi(`bills/${encodeURIComponent(billId)}/intents/active`);
+}
+
+/** restiq-backend#340: a card payment open on a guest's phone, holding the bill. `guestName` null = the whole bill. */
+export interface GuestPaymentHold {
+  id: string;
+  guestName: string | null;
+  amountMinor: number;
+  startedAt: string;
+}
+
+/**
+ * POST payment-intents/:id/cancel-guest-payment (restiq-backend#340) - stopped at Stripe first. 401 invalid_credentials
+ * (wrong PIN), 403 forbidden, 404 not_found, 409 already_succeeded (the card went through; it is on the bill),
+ * 502 cancel_failed (Stripe unreachable or charging right now; nothing changed).
+ */
+export function cancelGuestPayment(intentId: string, input: { managerPin: string; reason: string }): Promise<PaymentIntentView> {
+  return posApi<PaymentIntentView>(`payment-intents/${encodeURIComponent(intentId)}/cancel-guest-payment`, { method: "POST", body: JSON.stringify(input) });
 }
 
 export function listPendingPaymentIntents(outletId: string): Promise<PaymentIntentView[]> {

@@ -43,6 +43,7 @@ import { TenderKeypad } from "./tender-keypad";
 import { DiscountDialog } from "./discount-dialog";
 import { billTotalMinor, isBillReadOnly, type BillView } from "./bill-state";
 import { canFinalizeWithElectronic, capturedElectronicMinor, cashChangeMinor, isElectronicMethod, remainingToTenderMinor, tendersForFinalize } from "./electronic-tender-state";
+import { GuestPaymentNotice } from "./guest-payment-notice";
 import { TerminalIntentPanel } from "./terminal-intent-panel";
 import { useTerminalIntent } from "./use-terminal-intent";
 import { openDrawerForTenders } from "@/lib/desktop";
@@ -149,6 +150,14 @@ function BillSettleLoaded({
       .catch(() => setApprovalRefresh("failed"));
   }
 
+  // restiq-backend#340: a guest's phone payment ended (paid, cancelled or ran out) - what is due may have changed.
+  // Never closes the bill by itself: nobody at this till just took money (restiq-web#469).
+  function refreshAfterGuestPayment() {
+    getBill(bill.id)
+      .then((fresh) => setBill((current) => (isBillReadOnly(current) ? current : fresh)))
+      .catch(() => setFinalizeError("A guest's phone payment ended, but the bill could not be updated. Reopen this bill before taking money."));
+  }
+
   // Card terminal (issue #188): once the terminal approves, the tender is
   // already on the server - re-read the bill rather than inventing it here.
   // That approval is one of the two events that may close the bill (restiq-web#469).
@@ -156,6 +165,7 @@ function BillSettleLoaded({
     bill.id,
     () => refreshAfterApproval(),
     rawOrder.outletId,
+    refreshAfterGuestPayment,
   );
 
   const order = toOrderView(rawOrder, menu);
@@ -209,7 +219,9 @@ function BillSettleLoaded({
         // The drawer opens for the cash handed over, even when it all goes back as change.
         openDrawerForTenders(tenders);
       })
-      .catch((error: unknown) => {
+      .catch(async (error: unknown) => {
+        // restiq-backend#340: whatever the bill is waiting on goes on screen, with its own way to cancel.
+        if (error instanceof PosApiError && error.code === "payment_pending" && (await terminal.recheckWaiting())) return;
         if (discount && error instanceof PosApiError && error.code && DISCOUNT_PIN_ERROR_CODES.has(error.code)) setDiscountPinRejected(true);
         else setFinalizeError(errorMessage(error, "Couldn't close this bill."));
       })
@@ -320,6 +332,14 @@ function BillSettleLoaded({
               />
             )}
             <footer className="border-t border-border/60 p-4">
+              <GuestPaymentNotice
+                payments={terminal.guestPayments}
+                currency={menu.currency}
+                onEnded={(message) => {
+                  setFinalizeError(message);
+                  void terminal.recheckWaiting();
+                }}
+              />
               {terminal.error && (
                 <p role="alert" data-testid="intent-error" className="mb-2 text-sm text-status-alert">
                   {terminal.error}

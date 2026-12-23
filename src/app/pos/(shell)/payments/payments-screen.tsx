@@ -18,6 +18,7 @@ import { useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { PosApiError, refundDuePayment, type PaymentHistoryEntry, type PaymentHistoryView } from "../../api";
 import { ManagerPinDialog, type ManagerApprovalResult } from "../../components/manager-pin-dialog";
+import { LIVE_REFUND_WARNING, LivePaymentTag, useMarkLivePayments } from "../../components/live-payment";
 import { REFUND_REASON_OPTIONS } from "../../orders/[orderId]/refund/refund-config-panel";
 import { usePosLoad } from "../../use-pos-load";
 import { TENDER_METHOD_LABEL } from "../../orders/[orderId]/settle/bill-state";
@@ -54,6 +55,7 @@ function formatDay(isoDay: string): string {
 export function PaymentsScreen({ outletId }: Readonly<{ outletId: string }>) {
   const { loading, failed, data, retry } = usePosLoad<PaymentHistoryView>(`outlets/${encodeURIComponent(outletId)}/payments`);
   const [refundingId, setRefundingId] = useState<string | null>(null);
+  const markLive = useMarkLivePayments([...(data?.payments ?? []), ...(data?.refundsDue ?? [])].some((payment) => payment.livemode === true));
   const refunding = data?.refundsDue?.find((refund) => refund.id === refundingId);
 
   async function approveRefundDue(pin: string, reasonCode: string): Promise<ManagerApprovalResult> {
@@ -117,6 +119,7 @@ export function PaymentsScreen({ outletId }: Readonly<{ outletId: string }>) {
                     {refund.billNumber !== null && <span>Bill #{refund.billNumber}</span>}
                     {(refund.tableLabel || refund.tokenNumber !== null) && <span>{refund.tableLabel ? `Table ${refund.tableLabel}` : `Token ${refund.tokenNumber}`}</span>}
                     <span>{methodLabel(refund.method)}</span>
+                    {markLive && refund.livemode && <LivePaymentTag testId={`pos-payments-refund-due-live-${refund.id}`} />}
                     <span className="font-medium tabular-nums">{formatMinor(refund.amountMinor, data.currency)}</span>
                     <button
                       type="button"
@@ -171,7 +174,9 @@ export function PaymentsScreen({ outletId }: Readonly<{ outletId: string }>) {
                     <tr key={payment.id} className="h-11 border-b border-border/20" data-testid={`pos-payment-row-${payment.id}`}>
                       <td className="px-3 tabular-nums text-muted-foreground">{formatTime(payment.createdAt)}</td>
                       <td className="px-3">{billLabel(payment)}</td>
-                      <td className="px-3">{methodLabel(payment.method)}</td>
+                      <td className="px-3">
+                        {methodLabel(payment.method)} {markLive && payment.livemode && <LivePaymentTag testId={`pos-payment-live-${payment.id}`} />}
+                      </td>
                       <td className="px-3 text-right font-medium tabular-nums">{formatMinor(payment.amountMinor, data.currency)}</td>
                       <td className="px-3 text-muted-foreground">{payment.reference ?? "—"}</td>
                       <td className="px-3">{payment.takenBy?.name ?? "—"}</td>
@@ -203,6 +208,7 @@ export function PaymentsScreen({ outletId }: Readonly<{ outletId: string }>) {
         }}
         actionTitle="Refund"
         summary={refunding && data ? `Refund ${formatMinor(refunding.amountMinor, data.currency)} to ${methodLabel(refunding.method)}` : undefined}
+        warning={markLive && refunding?.livemode ? LIVE_REFUND_WARNING : undefined}
         reasonCodeOptions={REFUND_REASON_OPTIONS}
         onApprove={approveRefundDue}
       />

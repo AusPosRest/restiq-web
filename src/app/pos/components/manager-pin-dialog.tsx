@@ -63,6 +63,8 @@ export interface ManagerPinDialogProps {
   reasonCodeOptions?: ManagerPinDialogReasonCode[];
   /** restiq-web#500: what is being approved, e.g. "Refund Rs 120.00 to Cash" - the screen behind is dimmed. */
   summary?: string;
+  /** restiq-web#594: something the approver must not miss, e.g. that this refund is real money. */
+  warning?: string;
 }
 
 export const DEFAULT_MANAGER_REASON_CODES: ManagerPinDialogReasonCode[] = [
@@ -86,6 +88,7 @@ function DialogBody({
   onApprove,
   reasonCodeOptions = DEFAULT_MANAGER_REASON_CODES,
   summary,
+  warning,
 }: Readonly<Omit<ManagerPinDialogProps, "open">>) {
   const [pin, setPin] = useState("");
   const [reasonCode, setReasonCode] = useState("");
@@ -169,6 +172,11 @@ function DialogBody({
             <Dialog.Description data-testid="manager-pin-summary" className="mt-2 text-base font-semibold tabular-nums text-foreground">
               {summary}
             </Dialog.Description>
+          )}
+          {warning && (
+            <p data-testid="manager-pin-warning" className="mt-2 rounded-lg border border-status-alert px-3 py-2 text-sm font-bold text-status-alert">
+              {warning}
+            </p>
           )}
 
           <div className="mt-4 flex flex-col gap-4">
