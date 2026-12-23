@@ -14,6 +14,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { listHubRejections, type HubStatus } from "./api";
 import { HubLockBanner, OfflineIndicatorPill } from "./(shell)/status/offline-indicator-pill";
 import { useHubStatus } from "./(shell)/status/use-hub-status";
+import { withoutTrailingSlash } from "@/lib/direct-api";
 import { POS_LOGIN_PATH } from "@/lib/pos-session";
 
 interface HubContext {
@@ -24,7 +25,8 @@ interface HubContext {
 const Hub = createContext<HubContext>({ hub: null, canSeeSyncIssues: false });
 
 export function HubStatusProvider({ children }: Readonly<{ children: React.ReactNode }>) {
-  const hub = useHubStatus(usePathname() !== POS_LOGIN_PATH);
+  // restiq-web#608: the app build's paths end in a slash ("/pos/login/").
+  const hub = useHubStatus(withoutTrailingSlash(usePathname() ?? "") !== POS_LOGIN_PATH);
   const onHub = hub !== null;
   const [canSeeSyncIssues, setCanSeeSyncIssues] = useState(false);
 

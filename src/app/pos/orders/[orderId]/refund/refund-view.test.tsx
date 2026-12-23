@@ -191,7 +191,7 @@ describe("RefundView - back link (restiq-web#470)", () => {
     stubFetch();
     const { unmount } = render(<RefundView orderId={ORDER_ID} billId={BILL_ID} />);
     const back = await screen.findByTestId("back-to-bill");
-    expect(back.getAttribute("href")).toBe(`/pos/orders/${ORDER_ID}/settle`);
+    expect(back.getAttribute("href")).toBe(`/pos/orders/settle?orderId=${ORDER_ID}`);
     expect(back.textContent).toContain("Back to bill");
     unmount();
     render(<RefundView orderId={ORDER_ID} billId={BILL_ID} fromPayments />);

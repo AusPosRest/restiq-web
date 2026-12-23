@@ -16,6 +16,9 @@
 # next.js
 /.next/
 /out/
+# the app build (restiq-web#608): its output and its working copy
+/out-app/
+/.app-build/
 
 # production
 /build

@@ -1723,3 +1723,42 @@ HUB-BUILD-PLAN W1-W3, built against the H6 contract (backend not built yet).
   423, hub pill + lock banner and 404 cases in `table-map.test.tsx`.
 - **Backend dependency:** H6 must put `settle_bills` on `hub/rejections` (and
   acknowledge), or every staff member will see the link.
+
+## App build: static bundle that calls the API directly (issue #608)
+
+- **Intent:** tills, kitchen displays and device enrolment keep working when the web host is
+  down. The same screens are built a second way, as a static folder inside the Android app, and
+  need only the API. Decision record: `docs/DECISIONS.md` ADR-018.
+- **Two builds, one switch:** `src/lib/direct-api.ts` exports `DIRECT_API`
+  (`NEXT_PUBLIC_DIRECT_API === "1"`), `DIRECT_API_URL` and `apiEndpoint(hostedPath, apiPath)`.
+  Hosted build: off, nothing changes. App build: `posApi`, `kdsApi`, device enrol, the PIN pad
+  (login, select-outlet), sign-out and `TenantTestBadge` call `${NEXT_PUBLIC_API_URL}/pos/v1/...`,
+  `/kitchen/v1/...`, `/device/v1/...` with `Authorization: Bearer`.
+- **Session:** `src/app/pos/pos-session.tsx` (`PosSessionProvider`, `usePosSession()`,
+  `usePosSignIn()`) holds `{staff, outlet}` for every `/pos` and `/kds` screen. Hosted: the `pos`
+  and `kds` layouts read the `pos_staff` cookie once and pass it in; the PIN pad sets it after
+  sign-in. App build: `src/lib/pos-stored-session.ts` keeps `{token, staff, outlet}` in
+  `localStorage` (`pos:session`); the provider reads it after hydration and is the guard (no
+  session or an expired token goes to `/pos/login?next=...[&expired=1]`, same rules as
+  `decidePosRoute`). `posSignOut()` is the one sign-out for the shift bar, Lock and the KDS header.
+- **Addresses:** the order, bill and station ids moved from the path to the query so the pages can
+  be exported: `/pos/orders?orderId=`, `/pos/orders/settle?orderId=`,
+  `/pos/orders/refund?orderId=&billId=&from=`, `/pos/bills/invoice?billId=`,
+  `/kds/station?stationId=`. `next.config.ts` redirects the old addresses in the hosted build.
+  The screens' own files are still under `orders/[orderId]/` and `bills/[billId]/` (no page there).
+- **PIN pad in the app build:** the tenant comes from the till's enrolment
+  (`pos:terminal-binding`). With none, it shows "This till isn't linked to a restaurant yet..."
+  on a PIN and a "Set up this device" link (`pos-setup-device`) to `/device`.
+- **Build:** `pnpm build:app:release` (Play; calls `restiq-backend.fly.dev`, not through Cloudflare)
+  or `NEXT_PUBLIC_API_URL=... pnpm build:app` (testing) runs `scripts/build-app.mjs`: a
+  pruned copy in `.app-build/` (`pos`, `kds`, `device`, the root layout, `components`, `lib`, a
+  start page that renders `device/app-start.tsx`; no route handlers, no `proxy.ts`, no icon or
+  manifest routes), `node_modules` linked, `next build` with `output: "export"` and
+  `trailingSlash: true`. Result: `out-app/` (git-ignored). The script stops with a message when
+  `NEXT_PUBLIC_API_URL` is not set.
+- **Tests:** `src/app/pos/app-build.test.tsx` (the app build: store, helpers, guard, PIN pad,
+  enrolment, start page), `src/app/pos/pos-session.test.tsx` and
+  `src/lib/pos-stored-session.test.ts` (hosted: nothing stored, no token sent),
+  `src/lib/direct-api.test.ts`, `src/app/pos/login/login-panel.test.tsx`.
+- **Not in the app build:** kiosk, guest QR, owner and operator consoles. Printing from an
+  Android WebView needs the host app (`window.print()` does nothing there).

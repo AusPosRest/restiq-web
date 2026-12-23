@@ -131,7 +131,7 @@ describe("TableMap", () => {
 
     await user.click(screen.getByTestId("table-tile-t1"));
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/pos/orders/order-new"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/pos/orders?orderId=order-new"));
     const startCall = fetchMock.mock.calls.find(([url]) => (url as string).endsWith(`/tables/t1/order`));
     expect((startCall?.[1] as RequestInit | undefined)?.method).toBe("POST");
   });
@@ -193,7 +193,7 @@ describe("TableMap", () => {
     await waitFor(() => expect(screen.getByTestId("table-map")).toBeTruthy());
 
     await user.click(screen.getByTestId("table-tile-t1"));
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/pos/orders/order-t1"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/pos/orders?orderId=order-t1"));
     push.mockClear();
 
     // A second tap on the same tile must resolve from the tile's own local
@@ -217,7 +217,7 @@ describe("TableMap", () => {
 
     await user.click(screen.getByTestId("table-tile-t4"));
 
-    expect(push).toHaveBeenCalledWith("/pos/orders/order-t4");
+    expect(push).toHaveBeenCalledWith("/pos/orders?orderId=order-t4");
     expect(screen.queryByTestId("transfer-ownership-dialog")).toBeNull();
   });
 
@@ -251,7 +251,7 @@ describe("TableMap", () => {
     await user.click(screen.getByTestId("transfer-confirm"));
 
     await waitFor(() => expect(screen.queryByTestId("transfer-ownership-dialog")).toBeNull());
-    expect(push).toHaveBeenCalledWith("/pos/orders/order-t9");
+    expect(push).toHaveBeenCalledWith("/pos/orders?orderId=order-t9");
     const transferCall = fetchMock.mock.calls.find(([url]) => (url as string).endsWith("/orders/order-t9/transfer"));
     expect(JSON.parse((transferCall?.[1] as RequestInit).body as string)).toEqual({ newOwnerStaffId: CURRENT_STAFF_ID });
   });
@@ -381,7 +381,7 @@ describe("TableMap - keeps itself fresh (restiq-web#472)", () => {
 
     fireEvent.click(screen.getByTestId("table-tile-t9"));
     const link = screen.getByTestId("transfer-take-payment");
-    expect(link.getAttribute("href")).toBe("/pos/orders/order-t9/settle");
+    expect(link.getAttribute("href")).toBe("/pos/orders/settle?orderId=order-t9");
     await tick(30_000);
     expect(tableCalls(fetchMock)).toBe(1);
     expect(fetchMock.mock.calls.some(([url]) => url.endsWith("/transfer"))).toBe(false);

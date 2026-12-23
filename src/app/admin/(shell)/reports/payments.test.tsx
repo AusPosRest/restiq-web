@@ -159,7 +159,7 @@ describe("Payments", () => {
 
     const row = screen.getByTestId("payments-row-bill-1");
     expect(within(row).getByTestId("payments-row-bill-1-link").textContent).toBe("#501");
-    expect(within(row).getByTestId("payments-row-bill-1-link").getAttribute("href")).toBe("/pos/bills/bill-1/invoice");
+    expect(within(row).getByTestId("payments-row-bill-1-link").getAttribute("href")).toBe("/pos/bills/invoice?billId=bill-1");
     expect(row.textContent).toContain("CGST (2.5%)");
     expect(row.textContent).toContain("SGST (2.5%)");
     // PE-23: plain tender names, never raw keys.

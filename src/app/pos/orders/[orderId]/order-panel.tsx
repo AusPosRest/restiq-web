@@ -265,7 +265,7 @@ export function OrderPanel({
             </>
           ) : (
             <Button asChild size="lg" variant={closed ? "outline" : "default"} className="w-full" data-testid="go-to-settle">
-              <Link href={`/pos/orders/${orderId}/settle`}>{closed ? "View bill" : "Pay"}</Link>
+              <Link href={`/pos/orders/settle?orderId=${encodeURIComponent(orderId)}`}>{closed ? "View bill" : "Pay"}</Link>
             </Button>
           )}
         </div>

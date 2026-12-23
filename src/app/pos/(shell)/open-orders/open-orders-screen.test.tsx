@@ -171,7 +171,7 @@ describe("OpenOrdersScreen", () => {
     await user.click(screen.getByTestId("transfer-confirm"));
 
     await waitFor(() => expect(screen.queryByTestId("transfer-ownership-dialog")).toBeNull());
-    expect(push).toHaveBeenCalledWith("/pos/orders/order-1");
+    expect(push).toHaveBeenCalledWith("/pos/orders?orderId=order-1");
   });
 
   it("cancelling the transfer dialog leaves the order untouched", async () => {
@@ -285,6 +285,6 @@ describe("OpenOrdersScreen - currency, unsent items, take payment (restiq-web#47
     const user = userEvent.setup();
     renderScreen([order({ ownerId: "staff-priya" })]);
     await user.click(await screen.findByTestId("open-order-take-over-order-1"));
-    expect((await screen.findByTestId("transfer-take-payment")).getAttribute("href")).toBe("/pos/orders/order-1/settle");
+    expect((await screen.findByTestId("transfer-take-payment")).getAttribute("href")).toBe("/pos/orders/settle?orderId=order-1");
   });
 });

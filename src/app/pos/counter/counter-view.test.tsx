@@ -309,7 +309,7 @@ describe("CounterView - ring up and settle in one continuous flow", () => {
     // No mutation UI survives finalization, same AD-14 discipline as bill-settle-view.
     expect(screen.queryByTestId("tender-keypad")).toBeNull();
     expect(screen.queryByTestId("item-grid")).toBeNull();
-    expect(screen.getByTestId("print-invoice-link").getAttribute("href")).toBe("/pos/bills/bill-order-47/invoice");
+    expect(screen.getByTestId("print-invoice-link").getAttribute("href")).toBe("/pos/bills/invoice?billId=bill-order-47");
     expect(screen.getByTestId("print-invoice-link").textContent).toBe("Print receipt");
 
     // Paid -> Start next order: a fresh, empty counter (restiq-web#469).

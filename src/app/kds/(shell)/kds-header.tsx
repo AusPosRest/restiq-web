@@ -22,6 +22,7 @@ import { Dialog } from "radix-ui";
 import { LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TenantTestBadge } from "@/components/tenant-test-badge";
+import { posSignOut } from "@/lib/pos-stored-session";
 
 export type KdsMode = "station" | "expo" | "bumped" | "all-day";
 
@@ -57,7 +58,7 @@ export function KdsHeader({ activeMode, stationName }: Readonly<{ activeMode: Kd
   const [confirming, setConfirming] = useState(false);
 
   async function signOut(): Promise<void> {
-    await fetch("/pos/auth/logout", { method: "POST" }).catch(() => undefined);
+    await posSignOut();
     router.replace("/pos/login");
   }
 

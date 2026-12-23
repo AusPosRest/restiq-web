@@ -26,7 +26,7 @@
 // opened with no binding (e.g. a bare /pos/login in dev).
 import { NextResponse } from "next/server";
 import { apiUrl } from "@/lib/api-url";
-import { API_FAILED_MESSAGE } from "@/lib/api-messages";
+import { API_FAILED_MESSAGE, TILL_NOT_LINKED_MESSAGE } from "@/lib/api-messages";
 import { clientIpHeaders } from "@/lib/client-ip-headers";
 import { fetchTenantByHost, hostOf } from "@/lib/tenant-by-host";
 import { posLoginResponse } from "../session-cookies";
@@ -61,7 +61,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   // A terminal's own binding wins, then the POS_TENANT_ID setting, then the restaurant whose address this is (D14).
   const tenantId = (requestedTenantId as string | undefined) ?? process.env.POS_TENANT_ID ?? (await fetchTenantByHost(hostOf(request.headers)))?.tenantId;
   if (!url || !tenantId) {
-    return errorResponse(500, { error: { code: "misconfigured", message: "This till isn't linked to a restaurant yet. Set it up with a code from the owner console's Devices page." } });
+    return errorResponse(500, { error: { code: "misconfigured", message: TILL_NOT_LINKED_MESSAGE } });
   }
 
   let upstream: Response;

@@ -13,6 +13,7 @@
 // its own localStorage read behind an always-null first render.
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { apiEndpoint } from "@/lib/direct-api";
 import { saveDeviceSecret } from "@/lib/device-secret";
 import {
   clearStoredDevice,
@@ -59,7 +60,8 @@ const INITIAL_ENROL_STATE: ScreenState = { step: "enrol", code: "", label: "", e
 async function submitEnrol(code: string, label: string): Promise<{ device: DeviceView } | { errorBody: ErrorBody }> {
   const trimmedLabel = label.trim();
   // A thrown fetch (offline, dropped connection) takes the normal error path (#490).
-  const res = await fetch("/device/api/enroll", {
+  // restiq-web#608: the app build calls the API itself; enrolment is public, the code is the credential.
+  const res = await fetch(apiEndpoint("/device/api/enroll", "/device/v1/enroll"), {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({

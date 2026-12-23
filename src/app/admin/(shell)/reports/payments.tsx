@@ -289,7 +289,7 @@ function PaymentRowLine({ row, timeZone, currency }: Readonly<{ row: PaymentRow;
       <td className="px-4 text-muted-foreground">{formatBillTime(row.finalizedAt, timeZone, currency)}</td>
       <td className="px-4">
         <Link
-          href={`/pos/bills/${row.billId}/invoice`}
+          href={`/pos/bills/invoice?billId=${encodeURIComponent(row.billId)}`}
           data-testid={`payments-row-${row.billId}-link`}
           className="font-medium text-primary underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >

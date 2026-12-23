@@ -13,6 +13,11 @@
 //    a wrong password, a bad handoff code) are not the session ending and must sign nobody out;
 //  - the cookie itself has expired, so src/proxy.ts redirects the request to the sign-in page and
 //    fetch follows it: a 200 full of HTML, which the callers used to read as an empty answer.
+//
+// restiq-web#608: the app build (static export, no proxy) only ever sees the first way. Its pages
+// are folders ("/pos/login/"), so paths are compared without the last slash and the sign-in address
+// is written with it - the Android app's asset loader, like some static hosts, has nothing at "/pos/login".
+import { DIRECT_API, withoutTrailingSlash } from "./direct-api";
 
 const SESSION_ENDED_CODES = new Set(["unauthorized", "session_revoked", "device_revoked"]);
 
@@ -25,11 +30,12 @@ export function leaveIfSessionEnded(res: Pick<Response, "status" | "redirected" 
   const refused = res.status === 401 && typeof code === "string" && SESSION_ENDED_CODES.has(code);
   const sentToSignIn = res.redirected && new URL(res.url, window.location.href).pathname === loginPath;
   if (!refused && !sentToSignIn) return false;
-  const { pathname, search } = window.location;
+  const { search } = window.location;
+  const pathname = withoutTrailingSlash(window.location.pathname);
   if (pathname === loginPath) return false;
   const notice = refused && code === "device_revoked" ? "removed=1" : "expired=1";
   // A full navigation, on purpose: this runs outside React (no router), and nothing held in memory should outlive the session.
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-  window.location.assign(`${loginPath}?next=${encodeURIComponent(pathname + search)}&${notice}`);
+  window.location.assign(`${loginPath}${DIRECT_API ? "/" : ""}?next=${encodeURIComponent(pathname + search)}&${notice}`);
   return true;
 }
